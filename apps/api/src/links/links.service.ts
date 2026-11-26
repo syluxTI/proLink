@@ -1,0 +1,216 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { linkSelect } from '../profiles/profiles.service.js';
+import { resolveLink } from './platforms.js';
+import type { CreateLinkDto, LayoutDto, ReorderLinksDto, TrailerRequestDto, UpdateLinkDto } from './dto/link.dto.js';
+import { PreviewService, type LinkPreview } from '../trailers/preview.service.js';
+import { TrailerService } from '../trailers/trailer.service.js';
+import { Prisma as PrismaNs, type Prisma } from '../generated/prisma/client.js';
+
+const MAX_LINKS = 50;
+
+@Injectable()
+export class LinksService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly previews: PreviewService,
+    private readonly trailers: TrailerService,
+  ) {}
+
+  get claudeEnabled(): boolean {
+    return this.trailers.claudeEnabled;
+  }
+
+  async list(userId: string) {
+    const profile = await this.requireProfile(userId);
+    return this.prisma.link.findMany({ where: { profileId: profile.id }, select: linkSelect, orderBy: { position: 'asc' } });
+  }
+
+  async create(userId: string, dto: CreateLinkDto) {
+    const profile = await this.requireProfile(userId);
+    const resolved = this.resolve(dto.platform, dto);
+    const preview = await this.previews.fetchPreview(resolved.url);
+    return this.prisma.$transaction(async (tx) => {
+      const count = await tx.link.count({ where: { profileId: profile.id } });
+      if (count >= MAX_LINKS) {
+        throw new BadRequestException(`You can have at most ${MAX_LINKS} links`);
+      }
+      const last = await tx.link.findFirst({ where: { profileId: profile.id }, orderBy: { position: 'desc' }, select: { position: true } });
+      return tx.link.create({
+        data: {
+          profileId: profile.id,
+          platform: dto.platform,
+          label: dto.label || null,
+          handle: resolved.handle,
+          url: resolved.url,
+          position: (last?.position ?? -1) + 1,
+          tileSize: dto.tileSize ?? 'S',
+          coverUrl: dto.coverUrl ?? null,
+          coverType: dto.coverType ?? (dto.coverUrl && /\.(mp4|webm)$/i.test(dto.coverUrl) ? 'VIDEO' : 'IMAGE'),
+          coverMuted: dto.coverMuted ?? true,
+          preview: preview ? (preview as unknown as Prisma.InputJsonValue) : undefined,
+          previewFetchedAt: preview ? new Date() : null,
+          isActive: dto.isActive ?? true,
+        },
+        select: linkSelect,
+      });
+    });
+  }
+
+  async update(userId: string, linkId: string, dto: UpdateLinkDto) {
+    const profile = await this.requireProfile(userId);
+    const current = await this.prisma.link.findFirst({ where: { id: linkId, profileId: profile.id } });
+    if (!current) {
+      throw new NotFoundException('Link not found');
+    }
+    const platform = dto.platform ?? current.platform;
+    const needsResolve = dto.platform !== undefined || dto.url !== undefined || dto.handle !== undefined;
+    const resolved = needsResolve
+      ? this.resolve(platform, {
+          url: dto.url ?? (dto.handle !== undefined || dto.platform !== undefined ? undefined : current.url),
+          handle: dto.handle === null ? undefined : (dto.handle ?? current.handle ?? undefined),
+        })
+      : { url: current.url, handle: current.handle };
+
+    return this.prisma.link.update({
+      where: { id: current.id },
+      data: {
+        platform,
+        label: dto.label === undefined ? current.label : dto.label || null,
+        handle: resolved.handle,
+        url: resolved.url,
+        isActive: dto.isActive ?? current.isActive,
+        tileSize: dto.tileSize ?? current.tileSize,
+        coverUrl: dto.coverUrl === undefined ? current.coverUrl : dto.coverUrl,
+        coverType: dto.coverType ?? (dto.coverUrl ? (/\.(mp4|webm)$/i.test(dto.coverUrl) ? 'VIDEO' : 'IMAGE') : current.coverType),
+        coverMuted: dto.coverMuted ?? current.coverMuted,
+        ...(resolved.url !== current.url ? await this.previewPatch(resolved.url) : {}),
+      },
+      select: linkSelect,
+    });
+  }
+
+  private async previewPatch(url: string): Promise<Prisma.LinkUpdateInput> {
+    const preview = await this.previews.fetchPreview(url);
+    return { preview: preview ? (preview as unknown as Prisma.InputJsonValue) : PrismaNs.DbNull, previewFetchedAt: preview ? new Date() : null };
+  }
+
+  async refreshPreview(userId: string, linkId: string) {
+    const profile = await this.requireProfile(userId);
+    const link = await this.prisma.link.findFirst({ where: { id: linkId, profileId: profile.id }, select: { id: true, url: true } });
+    if (!link) throw new NotFoundException('Link not found');
+    return this.prisma.link.update({ where: { id: link.id }, data: await this.previewPatch(link.url), select: linkSelect });
+  }
+
+  async updateLayout(userId: string, dto: LayoutDto) {
+    const profile = await this.requireProfile(userId);
+    const ids = dto.items.map((i) => i.id);
+    if (new Set(ids).size !== ids.length) throw new BadRequestException('Duplicated ids in layout');
+    const owned = await this.prisma.link.findMany({ where: { profileId: profile.id }, select: { id: true } });
+    const ownedIds = new Set(owned.map((l) => l.id));
+    if (owned.length !== ids.length || ids.some((id) => !ownedIds.has(id))) {
+      throw new BadRequestException('Layout must include every link exactly once');
+    }
+    await this.prisma.$transaction(
+      dto.items.map((item, index) => this.prisma.link.update({ where: { id: item.id }, data: { position: index, tileSize: item.tileSize } })),
+    );
+    return this.list(userId);
+  }
+
+  async generateTrailer(userId: string, linkId: string, dto: TrailerRequestDto) {
+    const profile = await this.prisma.profile.findUnique({
+      where: { userId },
+      select: { id: true, displayName: true, headline: true, bio: true, accentColor: true, tasteNotes: true },
+    });
+    if (!profile) throw new NotFoundException('Create your profile before adding links');
+    const link = await this.prisma.link.findFirst({ where: { id: linkId, profileId: profile.id } });
+    if (!link) throw new NotFoundException('Link not found');
+    const pageText = link.url.startsWith('http') ? await this.previews.fetchPageText(link.url) : null;
+    let preview = (link.preview as unknown as LinkPreview | null) ?? null;
+    if (!preview && link.url.startsWith('http')) {
+      preview = await this.previews.fetchPreview(link.url);
+      if (preview) {
+        await this.prisma.link.update({ where: { id: link.id }, data: { preview: preview as unknown as Prisma.InputJsonValue, previewFetchedAt: new Date() } });
+      }
+    }
+    await this.prisma.linkTrailer.upsert({
+      where: { linkId: link.id },
+      create: { linkId: link.id, status: 'PENDING', notes: dto.notes ?? null },
+      update: { status: 'PENDING', notes: dto.notes ?? null, error: null },
+    });
+    try {
+      const result = await this.trailers.generate({
+        displayName: profile.displayName,
+        headline: profile.headline,
+        bio: profile.bio,
+        accentColor: profile.accentColor,
+        tasteNotes: profile.tasteNotes,
+        platform: link.platform,
+        label: link.label,
+        handle: link.handle,
+        url: link.url,
+        preview,
+        pageText,
+        notes: dto.notes ?? null,
+        mode: dto.mode ?? 'standard',
+      });
+      await this.prisma.linkTrailer.update({
+        where: { linkId: link.id },
+        data: { status: 'READY', source: result.source, model: result.model, script: result.script as unknown as Prisma.InputJsonValue, error: null },
+      });
+    } catch (error) {
+      await this.prisma.linkTrailer.update({ where: { linkId: link.id }, data: { status: 'FAILED', error: (error as Error).message.slice(0, 300) } });
+      throw new BadRequestException('Não foi possível gerar o trailer agora.');
+    }
+    return this.prisma.link.findUniqueOrThrow({ where: { id: link.id }, select: linkSelect });
+  }
+
+  async removeTrailer(userId: string, linkId: string) {
+    const profile = await this.requireProfile(userId);
+    const link = await this.prisma.link.findFirst({ where: { id: linkId, profileId: profile.id }, select: { id: true } });
+    if (!link) throw new NotFoundException('Link not found');
+    await this.prisma.linkTrailer.deleteMany({ where: { linkId: link.id } });
+    return this.prisma.link.findUniqueOrThrow({ where: { id: link.id }, select: linkSelect });
+  }
+
+  async remove(userId: string, linkId: string): Promise<void> {
+    const profile = await this.requireProfile(userId);
+    const result = await this.prisma.link.deleteMany({ where: { id: linkId, profileId: profile.id } });
+    if (result.count === 0) {
+      throw new NotFoundException('Link not found');
+    }
+  }
+
+  async reorder(userId: string, dto: ReorderLinksDto) {
+    const profile = await this.requireProfile(userId);
+    const unique = new Set(dto.ids);
+    if (unique.size !== dto.ids.length) {
+      throw new BadRequestException('Duplicated ids in reorder request');
+    }
+    const owned = await this.prisma.link.findMany({ where: { profileId: profile.id }, select: { id: true } });
+    const ownedIds = new Set(owned.map((l) => l.id));
+    if (owned.length !== dto.ids.length || dto.ids.some((id) => !ownedIds.has(id))) {
+      throw new BadRequestException('Reorder request must include every link exactly once');
+    }
+    await this.prisma.$transaction(
+      dto.ids.map((id, index) => this.prisma.link.update({ where: { id }, data: { position: index } })),
+    );
+    return this.list(userId);
+  }
+
+  private resolve(platform: CreateLinkDto['platform'], input: { url?: string; handle?: string }) {
+    try {
+      return resolveLink(platform, input);
+    } catch (error) {
+      throw new BadRequestException((error as Error).message);
+    }
+  }
+
+  private async requireProfile(userId: string): Promise<{ id: string }> {
+    const profile = await this.prisma.profile.findUnique({ where: { userId }, select: { id: true } });
+    if (!profile) {
+      throw new NotFoundException('Create your profile before adding links');
+    }
+    return profile;
+  }
+}

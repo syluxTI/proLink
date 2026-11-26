@@ -1,0 +1,73 @@
+@if (page(); as data) {
+  <app-bio-background class="backdrop" [background]="data.background" [accent]="data.accentColor" />
+
+  <main class="page">
+    <header class="hero">
+      @if (data.avatarUrl; as avatar) {
+        <img class="avatar" [src]="avatar" [alt]="data.displayName" referrerpolicy="no-referrer" />
+      } @else {
+        <div class="avatar placeholder">{{ initials() }}</div>
+      }
+      <h1 class="name">{{ data.displayName }}</h1>
+      @if (data.headline) {
+        <p class="headline">{{ data.headline }}</p>
+      }
+      @if (data.bio) {
+        <p class="bio">{{ data.bio }}</p>
+      }
+      <div class="actions">
+        <button type="button" class="pill" (click)="share()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l4 4h-3v8h-2V7H8l4-4zm-7 9h2v7h10v-7h2v9H5v-9z" fill="currentColor"/></svg>
+          Compartilhar
+        </button>
+        <button type="button" class="pill" (click)="copy()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7V5a2 2 0 012-2h9a2 2 0 012 2v9a2 2 0 01-2 2h-2v-2h2V5h-9v2H8zm-3 2h9a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2v-9a2 2 0 012-2zm0 2v9h9v-9H5z" fill="currentColor"/></svg>
+          {{ '@' + data.username }}
+        </button>
+      </div>
+    </header>
+
+    @if (data.links.length > 0) {
+      <section class="gallery" role="list" aria-label="Redes">
+        @for (link of data.links; track link.id) {
+          <button type="button" class="tile" [class]="'tile size-' + link.tileSize" role="listitem" (click)="open(link)" [attr.aria-label]="'Abrir ' + labelFor(link)">
+            <app-mini-screen [link]="link" [playing]="opened() === null" />
+          </button>
+        }
+      </section>
+    } @else {
+      <p class="empty">Esta página ainda não tem redes.</p>
+    }
+
+    <footer class="foot">
+      <a routerLink="/" class="badge">Crie a sua no <strong>Lync</strong></a>
+    </footer>
+  </main>
+
+  @if (opened(); as link) {
+    <div class="lightbox" role="dialog" aria-modal="true" [attr.aria-label]="labelFor(link)">
+      <div class="scrim" (click)="close()"></div>
+      <div class="lightbox-card">
+        <button type="button" class="close" (click)="close()" aria-label="Fechar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+        </button>
+        <div class="lightbox-screen">
+          <app-mini-screen [link]="link" [playing]="true" />
+        </div>
+        <div class="lightbox-info">
+          <app-platform-icon [platform]="link.platform" [size]="40" />
+          <div>
+            <h2>{{ labelFor(link) }}</h2>
+            <p class="muted">{{ handleFor(link) }}</p>
+          </div>
+        </div>
+        <a class="cta" [href]="link.url" target="_blank" rel="noopener noreferrer nofollow" (click)="track(link)">
+          {{ ctaFor(link) }}
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+      </div>
+    </div>
+  }
+} @else if (status() === 'loading') {
+  <div class="loading" aria-busy="true"><span class="spinner"></span></div>
+}

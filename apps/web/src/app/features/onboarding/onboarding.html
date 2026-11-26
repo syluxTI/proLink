@@ -1,0 +1,55 @@
+<main class="page">
+  @defer (on idle) {
+    <app-aurora-scene accent="#0066FF" [intensity]="0.7" [interactive]="false" />
+  }
+  <div class="container inner">
+  <section class="form-col" appReveal=".form > *, .eyebrow, h1, .lead" [revealY]="22">
+    <p class="eyebrow">Quase lá</p>
+    <h1>Escolha o endereço da sua página.</h1>
+    <p class="muted lead">Você pode mudar depois. Esse é o link que vai na sua bio.</p>
+
+    <form (ngSubmit)="submit()" class="form">
+      <div class="field">
+        <label for="username">Seu endereço</label>
+        <div class="url-input" [class.ok]="availability() === 'available'" [class.bad]="availability() === 'taken' || availability() === 'invalid'">
+          <span class="prefix">{{ origin }}/</span>
+          <input id="username" name="username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30" required [ngModel]="username()" (ngModelChange)="username.set($event)" placeholder="seunome" />
+        </div>
+        @switch (availability()) {
+          @case ('checking') { <span class="hint">Verificando…</span> }
+          @case ('available') { <span class="hint ok">{{ availabilityMessage() }}</span> }
+          @case ('taken') { <span class="error">{{ availabilityMessage() }}</span> }
+          @case ('invalid') { <span class="error">{{ availabilityMessage() }}</span> }
+          @default { <span class="hint">Letras minúsculas, números, ponto, hífen ou underline.</span> }
+        }
+      </div>
+
+      <div class="field">
+        <label for="displayName">Nome de exibição</label>
+        <input id="displayName" name="displayName" type="text" maxlength="60" required [ngModel]="displayName()" (ngModelChange)="displayName.set($event)" placeholder="Como você quer aparecer" />
+      </div>
+
+      <div class="field">
+        <label for="headline">Título <span class="opt">opcional</span></label>
+        <input id="headline" name="headline" type="text" maxlength="90" [ngModel]="headline()" (ngModelChange)="headline.set($event)" placeholder="Ex.: Nutricionista · CRN 1234" />
+      </div>
+
+      @if (error(); as message) {
+        <p class="error-box" role="alert">{{ message }}</p>
+      }
+
+      <button type="submit" class="btn btn-primary btn-lg" appMagnetic [magneticStrength]="0.15" [disabled]="!valid() || submitting() || availability() === 'taken' || availability() === 'checking'">
+        {{ submitting() ? 'Criando…' : 'Criar minha página' }}
+      </button>
+    </form>
+  </section>
+
+  <aside class="preview-col" aria-label="Pré-visualização">
+    <div appTilt [tiltMax]="8">
+      <app-device-frame [width]="320">
+        <app-bio-screen [data]="preview()" />
+      </app-device-frame>
+    </div>
+  </aside>
+  </div>
+</main>

@@ -1,0 +1,39 @@
+import type { Routes } from '@angular/router';
+import { authGuard, guestGuard, onboardingGuard } from './core/auth/auth.guard';
+
+export const routes: Routes = [
+  {
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
+    title: 'Lync — Todas as suas redes em uma tela',
+  },
+  {
+    path: 'entrar',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/login/login').then((m) => m.Login),
+    title: 'Entrar — Lync',
+  },
+  {
+    path: 'app/comecar',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/onboarding/onboarding').then((m) => m.Onboarding),
+    title: 'Criar sua página — Lync',
+  },
+  {
+    path: 'app',
+    canActivate: [onboardingGuard],
+    loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard),
+    title: 'Painel — Lync',
+  },
+  {
+    path: '404',
+    loadComponent: () => import('./features/not-found/not-found').then((m) => m.NotFound),
+    title: 'Página não encontrada — Lync',
+  },
+  {
+    path: ':username',
+    loadComponent: () => import('./features/public-page/public-page').then((m) => m.PublicPage),
+  },
+  { path: '**', redirectTo: '404' },
+];

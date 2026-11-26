@@ -1,0 +1,330 @@
+import { CdkDrag, CdkDropList, type CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
+import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input, output, signal, untracked } from '@angular/core';
+import { animate, spring, stagger, utils } from 'animejs';
+import type { PublicLink, Theme } from '../../core/api/api.types';
+import type { PageBackground } from '../../core/api/trailer.types';
+import { BioBackground } from '../bio-background/bio-background';
+import { MotionService } from '../../core/motion/motion';
+import { displayHandle, platformMeta } from '../../core/platforms/platforms';
+import { MiniScreen } from '../mini-screen/mini-screen';
+import { PlatformIcon } from '../platform-icon/platform-icon';
+
+export interface BioData {
+  username: string;
+  displayName: string;
+  headline: string | null;
+  bio: string | null;
+  avatarUrl: string | null;
+  theme: Theme;
+  accentColor: string;
+  background?: PageBackground | null;
+  links: PublicLink[];
+}
+
+@Component({
+  selector: 'app-bio-screen',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [PlatformIcon, MiniScreen, CdkDropList, CdkDrag, BioBackground],
+  host: {
+    '[class.light]': 'isLight()',
+    '[class.editing]': 'editable()',
+    '[class.bare]': 'bare()',
+    '[class.locked]': 'lockScroll()',
+    '[style.--accent]': 'data().accentColor',
+    '(keydown.escape)': 'close()',
+  },
+  template: `
+    @if (data().background) {
+      <app-bio-background class="screen-bg" [background]="data().background" [accent]="data().accentColor" [interactive]="false" />
+    }
+    <div class="statusbar" aria-hidden="true">
+      <span class="time">{{ time() }}</span>
+      <span class="indicators">
+        <span class="bars"><i></i><i></i><i></i><i></i></span>
+        <span class="battery"><i></i></span>
+      </span>
+    </div>
+
+    <div class="home" [class.pushed]="opened() !== null" [attr.aria-hidden]="opened() !== null">
+      <header class="profile">
+        @if (data().avatarUrl; as avatar) {
+          <img class="avatar" [src]="avatar" [alt]="data().displayName" referrerpolicy="no-referrer" loading="lazy" />
+        } @else {
+          <div class="avatar placeholder">{{ initials() }}</div>
+        }
+        <div class="who">
+          <h1 class="name">{{ data().displayName || 'Seu nome' }}</h1>
+          @if (data().headline) {
+            <p class="headline">{{ data().headline }}</p>
+          }
+        </div>
+      </header>
+      @if (data().bio) {
+        <p class="bio">{{ data().bio }}</p>
+      }
+
+      @if (data().links.length > 0 || editable()) {
+        <div
+          class="gallery"
+          cdkDropList
+          cdkDropListOrientation="mixed"
+          [cdkDropListDisabled]="!editable()"
+          (cdkDropListDropped)="drop($event)"
+          role="list"
+        >
+          @for (link of data().links; track link.id) {
+            <div
+              class="tile"
+              [class]="'tile size-' + link.tileSize"
+              cdkDrag
+              [cdkDragDisabled]="!editable()"
+              [cdkDragStartDelay]="dragDelay"
+              [attr.data-id]="link.id"
+              role="listitem"
+              [style.animation-delay.ms]="($index % 3) * -140"
+            >
+              <button type="button" class="tile-btn" (click)="open(link, $event)" [attr.aria-label]="(editable() ? 'Editar ' : 'Abrir ') + labelFor(link)">
+                <app-mini-screen [link]="link" [playing]="!editable() && opened() === null" />
+              </button>
+              @if (editable()) {
+                <button type="button" class="badge remove" (click)="remove.emit(link)" aria-label="Remover">
+                  <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+                </button>
+                <button type="button" class="badge size" (click)="cycleSize.emit(link)" aria-label="Mudar tamanho">
+                  <svg viewBox="0 0 24 24"><path d="M9 5H5v4m10-4h4v4M9 19H5v-4m10 4h4v-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button type="button" class="badge magic" [class.has]="link.trailer" (click)="trailerRequest.emit(link)" aria-label="Trailer com Claude">
+                  <svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8L12 3zm6.5 10l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3z" fill="currentColor"/></svg>
+                </button>
+              }
+            </div>
+          }
+          @if (editable()) {
+            <button type="button" class="tile add size-S" (click)="add.emit()" aria-label="Adicionar rede">
+              <span>+</span>
+              <small>Adicionar</small>
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="empty">
+          <div class="empty-grid" aria-hidden="true">
+            @for (i of [0, 1, 2, 3]; track i) {
+              <span></span>
+            }
+          </div>
+          <p>Suas redes vão aparecer aqui.</p>
+        </div>
+      }
+
+      <footer class="dock">
+        <button type="button" class="dock-btn" (click)="share.emit(); bounce($event)" aria-label="Compartilhar página">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l4 4h-3v8h-2V7H8l4-4zm-7 9h2v7h10v-7h2v9H5v-9z"/></svg>
+        </button>
+        <span class="dock-handle">{{ '@' + (data().username || 'voce') }}</span>
+        <button type="button" class="dock-btn" (click)="copy.emit(); bounce($event)" aria-label="Copiar link da página">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7V5a2 2 0 012-2h9a2 2 0 012 2v9a2 2 0 01-2 2h-2v-2h2V5h-9v2H8zm-3 2h9a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2v-9a2 2 0 012-2zm0 2v9h9v-9H5z"/></svg>
+        </button>
+      </footer>
+    </div>
+
+    @if (opened(); as link) {
+      <section class="app-screen" [style.background]="metaFor(link).gradient" [style.transform-origin]="origin()" aria-live="polite">
+        <div class="app-top">
+          <button type="button" class="back" (click)="close()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Início
+          </button>
+        </div>
+        <div class="app-hero">
+          @if (link.trailer) {
+            <div class="hero-player">
+              <app-mini-screen [link]="link" [playing]="true" />
+            </div>
+          } @else {
+            <app-platform-icon class="hero-icon" [platform]="link.platform" [size]="92" />
+          }
+          <h2 class="hero-title">{{ labelFor(link) }}</h2>
+          <p class="handle hero-handle">{{ handleFor(link) }}</p>
+        </div>
+        <div class="sheet">
+          <p class="sheet-title">{{ data().displayName }} no {{ metaFor(link).name }}</p>
+          <p class="sheet-url">{{ prettyUrl(link.url) }}</p>
+          <a class="cta" [href]="link.url" target="_blank" rel="noopener noreferrer nofollow" (click)="linkOpen.emit(link)">
+            {{ metaFor(link).cta }}
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        </div>
+        <span class="home-indicator" aria-hidden="true"></span>
+      </section>
+    }
+  `,
+  styleUrl: './bio-screen.scss',
+})
+export class BioScreen {
+  readonly data = input.required<BioData>();
+  readonly editable = input(false);
+  readonly bare = input(false);
+  readonly lockScroll = input(false);
+  readonly dragDelay = { touch: 180, mouse: 0 };
+  readonly linkOpen = output<PublicLink>();
+  readonly share = output<void>();
+  readonly copy = output<void>();
+  readonly reorder = output<PublicLink[]>();
+  readonly remove = output<PublicLink>();
+  readonly cycleSize = output<PublicLink>();
+  readonly trailerRequest = output<PublicLink>();
+  readonly edit = output<PublicLink>();
+  readonly add = output<void>();
+
+  readonly opened = signal<PublicLink | null>(null);
+  readonly origin = signal('50% 60%');
+  readonly time = signal(formatTime(new Date()));
+
+  readonly isLight = computed(() => this.data().theme === 'LIGHT');
+  readonly initials = computed(() =>
+    (this.data().displayName || '?')
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p) => p.charAt(0).toUpperCase())
+      .join(''),
+  );
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly motion = inject(MotionService);
+  private closing = false;
+  private lastLinkIds = '';
+
+  constructor() {
+    const tick = setInterval(() => this.time.set(formatTime(new Date())), 30_000);
+    if (typeof tick === 'object' && 'unref' in tick) (tick as { unref(): void }).unref();
+
+    afterRenderEffect(() => {
+      const ids = this.data().links.map((l) => l.id).join('|');
+      untracked(() => {
+        if (ids === this.lastLinkIds) return;
+        const previous = this.lastLinkIds;
+        this.lastLinkIds = ids;
+        const grew = ids.split('|').filter(Boolean).length > previous.split('|').filter(Boolean).length;
+        if (previous === '' || grew) this.animateTiles();
+        else utils.set(this.host.nativeElement.querySelectorAll('.tile:not(.add)'), { opacity: 1 });
+      });
+    });
+
+    afterRenderEffect(() => {
+      const link = this.opened();
+      untracked(() => {
+        if (link) this.animateOpen();
+      });
+    });
+  }
+
+  open(link: PublicLink, event?: MouseEvent): void {
+    if (this.editable()) {
+      this.edit.emit(link);
+      return;
+    }
+    if (this.closing) return;
+    const target = (event?.currentTarget as HTMLElement | null) ?? null;
+    if (target) {
+      const hostRect = this.host.nativeElement.getBoundingClientRect();
+      const rect = target.getBoundingClientRect();
+      const x = ((rect.left + rect.width / 2 - hostRect.left) / hostRect.width) * 100;
+      const y = ((rect.top + rect.height / 2 - hostRect.top) / hostRect.height) * 100;
+      this.origin.set(`${x.toFixed(1)}% ${y.toFixed(1)}%`);
+    }
+    this.opened.set(link);
+  }
+
+  close(): void {
+    const screen = this.host.nativeElement.querySelector<HTMLElement>('.app-screen');
+    if (!this.opened() || this.closing) return;
+    if (!screen || this.motion.reducedMotion()) {
+      this.opened.set(null);
+      return;
+    }
+    this.closing = true;
+    animate(screen, {
+      scale: [1, 0.3],
+      opacity: [1, 0],
+      borderRadius: ['0px', '40px'],
+      duration: 320,
+      ease: 'inOutQuart',
+      onComplete: () => {
+        this.closing = false;
+        this.opened.set(null);
+      },
+    });
+  }
+
+  drop(event: CdkDragDrop<PublicLink[]>): void {
+    if (event.previousIndex === event.currentIndex) return;
+    const next = [...this.data().links];
+    moveItemInArray(next, event.previousIndex, event.currentIndex);
+    this.reorder.emit(next);
+  }
+
+  bounce(event: MouseEvent): void {
+    if (this.motion.reducedMotion()) return;
+    animate(event.currentTarget as HTMLElement, { scale: [1, 0.82, 1.08, 1], duration: 520, ease: 'outElastic(1, .6)' });
+  }
+
+  metaFor(link: PublicLink) {
+    return platformMeta(link.platform);
+  }
+
+  labelFor(link: PublicLink): string {
+    return link.label?.trim() || platformMeta(link.platform).name;
+  }
+
+  handleFor(link: PublicLink): string {
+    return displayHandle(link.platform, link.handle, link.url);
+  }
+
+  prettyUrl(url: string): string {
+    return url.replace(/^https?:\/\//, '').replace(/^mailto:/, '').replace(/\/$/, '');
+  }
+
+  private animateTiles(): void {
+    const tiles = this.host.nativeElement.querySelectorAll<HTMLElement>('.tile:not(.add)');
+    if (tiles.length === 0) return;
+    if (this.motion.reducedMotion()) {
+      utils.set(tiles, { opacity: 1, translateY: 0, scale: 1 });
+      return;
+    }
+    utils.set(tiles, { opacity: 0, translateY: 22, scale: 0.86 });
+    animate(tiles, {
+      opacity: [0, 1],
+      translateY: [22, 0],
+      scale: [0.86, 1],
+      delay: stagger(70, { start: 120 }),
+      duration: 800,
+      ease: spring({ stiffness: 230, damping: 19 }),
+      onComplete: () => utils.set(tiles, { opacity: 1, translateY: 0, scale: 1 }),
+    });
+  }
+
+  private animateOpen(): void {
+    const root = this.host.nativeElement;
+    const screen = root.querySelector<HTMLElement>('.app-screen');
+    if (!screen) return;
+    if (this.motion.reducedMotion()) {
+      utils.set(screen, { opacity: 1, scale: 1 });
+      return;
+    }
+    const hero = screen.querySelector('.hero-icon, .hero-player');
+    const texts = screen.querySelectorAll('.hero-title, .hero-handle');
+    const sheet = screen.querySelector('.sheet');
+    const back = screen.querySelector('.back');
+    utils.set(screen, { opacity: 0, scale: 0.35, borderRadius: '40px' });
+    animate(screen, { opacity: [0, 1], scale: [0.35, 1], borderRadius: ['40px', '0px'], duration: 520, ease: 'outQuint' });
+    if (hero) animate(hero, { scale: [0.5, 1], rotate: [-6, 0], opacity: [0, 1], duration: 800, delay: 120, ease: spring({ stiffness: 220, damping: 14 }) });
+    if (texts.length) animate(texts, { translateY: [16, 0], opacity: [0, 1], delay: stagger(70, { start: 220 }), duration: 600, ease: 'outCubic' });
+    if (sheet) animate(sheet, { translateY: [60, 0], opacity: [0, 1], duration: 700, delay: 180, ease: spring({ stiffness: 200, damping: 20 }) });
+    if (back) animate(back, { translateX: [-12, 0], opacity: [0, 1], duration: 500, delay: 250, ease: 'outCubic' });
+  }
+}
+
+function formatTime(date: Date): string {
+  return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}

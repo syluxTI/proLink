@@ -1,0 +1,135 @@
+.page {
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+
+  app-aurora-scene {
+    position: fixed;
+    mask-image: radial-gradient(80% 80% at 70% 30%, #000 30%, transparent 100%);
+  }
+}
+
+.inner {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 48px;
+  align-items: center;
+  padding-block: 48px;
+}
+
+.form-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  h1 {
+    font-size: clamp(32px, 4.5vw, 48px);
+  }
+
+  .lead {
+    font-size: 17px;
+    margin-bottom: 16px;
+  }
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 460px;
+
+  .opt {
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--text-3);
+    margin-left: 4px;
+  }
+}
+
+.url-input {
+  display: flex;
+  align-items: center;
+  background: var(--surface-2);
+  border-radius: var(--radius-s);
+  border: 1px solid transparent;
+  overflow: hidden;
+  transition: border-color 0.2s;
+
+  &:focus-within {
+    border-color: var(--accent);
+    background: var(--surface);
+  }
+
+  &.ok {
+    border-color: var(--success);
+  }
+
+  &.bad {
+    border-color: var(--danger);
+  }
+
+  .prefix {
+    padding: 12px 0 12px 14px;
+    color: var(--text-3);
+    font-size: 16px;
+    white-space: nowrap;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    background: transparent !important;
+    border: 0 !important;
+    padding-left: 2px !important;
+  }
+}
+
+.hint.ok {
+  color: var(--success);
+}
+
+.error-box {
+  font-size: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+
+.preview-col {
+  display: flex;
+  justify-content: center;
+}
+
+@media (max-width: 900px) {
+  .inner {
+    grid-template-columns: 1fr;
+    gap: 32px;
+    align-items: start;
+  }
+
+  .preview-col {
+    order: -1;
+    app-device-frame {
+      --device-width: 260px;
+    }
+  }
+}
+
+@media (max-width: 900px) {
+  .inner {
+    padding-block: 24px 48px;
+  }
+
+  .form-col h1 {
+    font-size: 30px;
+  }
+
+  .preview-col app-device-frame {
+    --device-width: 220px !important;
+  }
+}

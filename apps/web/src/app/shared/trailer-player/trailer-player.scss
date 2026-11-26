@@ -1,0 +1,340 @@
+:host {
+  --c1: #0066ff;
+  --c2: #5e5ce6;
+  --c3: #ff2d55;
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: #fff;
+  container-type: size;
+  isolation: isolate;
+  font-family: var(--font);
+}
+
+.bg {
+  position: absolute;
+  inset: -40%;
+  z-index: -2;
+  background: conic-gradient(from 180deg at 50% 50%, var(--c1), var(--c2), var(--c3), var(--c1));
+  filter: saturate(1.1) blur(0.5px);
+  will-change: transform;
+}
+
+.glow {
+  position: absolute;
+  inset: 20% -10%;
+  z-index: -1;
+  background: radial-gradient(50% 60% at 50% 50%, rgba(255, 255, 255, 0.35), transparent 70%);
+  mix-blend-mode: soft-light;
+  will-change: transform;
+}
+
+:host::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0%, rgba(0, 0, 0, 0.3) 100%);
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 2cqh;
+  padding: 10cqw 9cqw 14cqh;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  will-change: transform, opacity;
+
+  &[data-kind='title'],
+  &[data-kind='stat'],
+  &[data-kind='cta'] {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding-bottom: 16cqh;
+  }
+}
+
+.t-title {
+  font-size: clamp(13px, min(11.5cqw, 26cqh), 34px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+  text-wrap: balance;
+
+  .ch {
+    display: inline-block;
+    white-space: pre;
+    will-change: transform, opacity;
+  }
+}
+
+.t-sub {
+  font-size: clamp(9px, min(5.4cqw, 12cqh), 15px);
+  opacity: 0.85;
+  font-weight: 500;
+}
+
+.t-statement {
+  font-size: clamp(12px, min(8.6cqw, 22cqh), 26px);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.t-label {
+  font-size: clamp(8px, 4.8cqw, 13px);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  opacity: 0.8;
+  font-weight: 600;
+}
+
+.t-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.6cqh;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 2.4cqw;
+    font-size: clamp(10px, min(6.4cqw, 14cqh), 18px);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+
+    i {
+      width: 2cqw;
+      height: 2cqw;
+      min-width: 4px;
+      min-height: 4px;
+      border-radius: 50%;
+      background: #fff;
+      flex: 0 0 auto;
+    }
+  }
+}
+
+.t-value {
+  font-size: clamp(22px, min(20cqw, 40cqh), 64px);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.t-mark {
+  position: absolute;
+  top: 6cqh;
+  left: 7cqw;
+  font-size: clamp(26px, 26cqw, 90px);
+  line-height: 1;
+  opacity: 0.25;
+  font-family: Georgia, serif;
+}
+
+.t-quote {
+  font-size: clamp(11px, min(7cqw, 17cqh), 20px);
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.t-cta {
+  display: inline-flex;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  align-items: center;
+  gap: 2.5cqw;
+  padding: 2.4cqh 5cqw;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #111;
+  font-size: clamp(10px, 6.4cqw, 17px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-shadow: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  white-space: nowrap;
+
+  app-platform-icon {
+    --icon-size: clamp(14px, 8cqw, 26px) !important;
+  }
+}
+
+.t-emoji {
+  position: absolute;
+  top: 6cqh;
+  right: 7cqw;
+  font-size: clamp(14px, 9cqw, 28px);
+}
+
+.progress {
+  position: absolute;
+  left: 7cqw;
+  right: 7cqw;
+  bottom: 5cqh;
+  display: flex;
+  gap: 1.2cqw;
+
+  span {
+    flex: 1;
+    height: 2px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.3);
+    overflow: hidden;
+
+    i {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: #fff;
+    }
+
+    &.done i {
+      width: 100%;
+    }
+
+    &.active i {
+      animation: fill linear forwards;
+    }
+  }
+}
+
+@keyframes fill {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+:host(.mood-calm) .bg {
+  filter: saturate(0.75) brightness(0.95);
+}
+
+:host(.mood-bold) .t-title,
+:host(.mood-bold) .t-statement {
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+}
+
+:host(.mood-elegant) .t-title,
+:host(.mood-elegant) .t-quote {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+:host(.mood-tech) .t-label,
+:host(.mood-tech) .t-sub {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  text-transform: none;
+}
+
+:host(.mood-playful) .bg {
+  filter: saturate(1.35);
+}
+
+:host(.mood-warm) .bg {
+  filter: saturate(1.05) sepia(0.15);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress span.active i {
+    animation: none;
+    width: 100%;
+  }
+}
+
+@container (max-height: 110px) {
+  .scene {
+    padding-top: 6cqw;
+    gap: 1cqh;
+  }
+  .t-sub {
+    display: none;
+  }
+  .t-list li {
+    font-size: clamp(9px, 9cqh, 14px);
+  }
+  .t-mark {
+    display: none;
+  }
+}
+
+:host(.mood-hype) {
+  .bg {
+    filter: saturate(1.6) contrast(1.1);
+    animation: hype-spin 6s linear infinite;
+  }
+  .glow {
+    opacity: 0.9;
+  }
+  .t-title,
+  .t-statement {
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: -0.04em;
+    line-height: 0.95;
+    text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35), 0 0 24px rgba(255, 255, 255, 0.25);
+  }
+  .t-title {
+    font-size: clamp(16px, min(14cqw, 30cqh), 44px);
+  }
+  .t-statement {
+    font-size: clamp(14px, min(11cqw, 26cqh), 36px);
+  }
+  .t-value {
+    font-size: clamp(26px, min(26cqw, 46cqh), 80px);
+    font-weight: 900;
+  }
+  .t-list li {
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+  .t-emoji {
+    font-size: clamp(18px, 12cqw, 40px);
+    animation: hype-pop 0.9s ease-in-out infinite alternate;
+  }
+  .t-cta {
+    font-weight: 900;
+    text-transform: uppercase;
+  }
+  .progress span i {
+    background: #fff;
+  }
+}
+
+@keyframes hype-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes hype-pop {
+  from {
+    transform: scale(1) rotate(-6deg);
+  }
+  to {
+    transform: scale(1.2) rotate(6deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host(.mood-hype) .bg,
+  :host(.mood-hype) .t-emoji {
+    animation: none;
+  }
+}

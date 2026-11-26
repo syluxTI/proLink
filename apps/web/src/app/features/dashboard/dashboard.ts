@@ -1,0 +1,497 @@
+import { CdkDrag, CdkDragHandle, CdkDropList, type CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
+import { DOCUMENT } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import { animate, stagger } from 'animejs';
+import { MotionService } from '../../core/motion/motion';
+import { CountUpDirective } from '../../shared/motion/count-up.directive';
+import { MagneticDirective } from '../../shared/motion/magnetic.directive';
+import { TiltDirective } from '../../shared/motion/tilt.directive';
+import { AuroraScene } from '../../shared/scene/aurora-scene';
+import { BioBackground } from '../../shared/bio-background/bio-background';
+import { ImagePicker } from '../../shared/image-picker/image-picker';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { errorMessage, type Link, type Profile, type Theme } from '../../core/api/api.types';
+import { LinksService } from '../../core/api/links.service';
+import { ProfileService } from '../../core/api/profile.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { displayHandle, platformMeta } from '../../core/platforms/platforms';
+import { BioScreen, type BioData } from '../../shared/bio-screen/bio-screen';
+import { DeviceFrame } from '../../shared/device-frame/device-frame';
+import { PlatformIcon } from '../../shared/platform-icon/platform-icon';
+import { ToastService } from '../../shared/toast/toast';
+import { TopNav } from '../../shared/top-nav/top-nav';
+import { LinkEditor, type LinkEditorResult } from './link-editor/link-editor';
+import { TrailerSheet } from './trailer-sheet/trailer-sheet';
+import type { PublicLink } from '../../core/api/api.types';
+import { BACKGROUND_PRESETS, BACKGROUND_STYLES, defaultBackground, nextTileSize, type BackgroundStyle, type PageBackground } from '../../core/api/trailer.types';
+
+const ACCENTS = ['#0066FF', '#5E5CE6', '#AF52DE', '#FF2D55', '#FF9500', '#34C759', '#00C7BE', '#1D1D1F'];
+
+@Component({
+  selector: 'app-dashboard',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FormsModule, RouterLink, TopNav, DeviceFrame, BioScreen, PlatformIcon, LinkEditor, CdkDropList, CdkDrag, CdkDragHandle, CountUpDirective, MagneticDirective, TiltDirective, AuroraScene, TrailerSheet, BioBackground, ImagePicker],
+  templateUrl: './dashboard.html',
+  styleUrl: './dashboard.scss',
+})
+export class Dashboard {
+  private readonly auth = inject(AuthService);
+  private readonly profiles = inject(ProfileService);
+  private readonly linksApi = inject(LinksService);
+  private readonly toast = inject(ToastService);
+  private readonly document = inject(DOCUMENT);
+  private readonly motion = inject(MotionService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  readonly accents = ACCENTS;
+  readonly themes: { value: Theme; label: string }[] = [
+    { value: 'SYSTEM', label: 'Automático' },
+    { value: 'LIGHT', label: 'Claro' },
+    { value: 'DARK', label: 'Escuro' },
+  ];
+
+  readonly profile = signal<Profile | null>(null);
+  readonly links = signal<Link[]>([]);
+  readonly loading = signal(true);
+  readonly loadError = signal<string | null>(null);
+
+  readonly username = signal('');
+  readonly displayName = signal('');
+  readonly headline = signal('');
+  readonly bio = signal('');
+  readonly avatarUrl = signal('');
+  readonly accentColor = signal('#0066FF');
+  readonly theme = signal<Theme>('SYSTEM');
+  readonly isPublished = signal(true);
+  readonly saving = signal(false);
+  readonly saveError = signal<string | null>(null);
+
+  readonly editorOpen = signal(false);
+  readonly editingLink = signal<Link | null>(null);
+  readonly editorBusy = signal(false);
+  readonly editorError = signal<string | null>(null);
+  readonly busyLinkId = signal<string | null>(null);
+  readonly editMode = signal(false);
+  readonly tab = signal<'telas' | 'redes' | 'perfil'>('telas');
+  readonly compact = computed(() => this.motion.compact());
+  readonly dragDelay = { touch: 180, mouse: 0 };
+  readonly claudeEnabled = signal(false);
+  readonly trailerLink = signal<Link | null>(null);
+  readonly trailerBusy = signal(false);
+  readonly trailerError = signal<string | null>(null);
+  readonly tasteNotes = signal('');
+  private pendingHype: Link | null = null;
+  readonly background = signal<PageBackground>(defaultBackground('#0066FF'));
+  readonly backgroundStyles = BACKGROUND_STYLES;
+  readonly backgroundPresets = BACKGROUND_PRESETS;
+  private layoutTimer: ReturnType<typeof setTimeout> | null = null;
+
+  readonly dirty = computed(() => {
+    const p = this.profile();
+    if (!p) return false;
+    return (
+      this.username().trim().toLowerCase() !== p.username ||
+      this.displayName().trim() !== p.displayName ||
+      this.headline().trim() !== (p.headline ?? '') ||
+      this.bio().trim() !== (p.bio ?? '') ||
+      this.avatarUrl().trim() !== (p.avatarUrl ?? '') ||
+      this.accentColor().toUpperCase() !== p.accentColor.toUpperCase() ||
+      this.theme() !== p.theme ||
+      this.isPublished() !== p.isPublished ||
+      this.tasteNotes().trim() !== (p.tasteNotes ?? '') ||
+      JSON.stringify(this.background()) !== JSON.stringify(p.background ?? defaultBackground(p.accentColor))
+    );
+  });
+
+  readonly preview = computed<BioData>(() => ({
+    username: this.username().trim().toLowerCase() || 'voce',
+    displayName: this.displayName().trim(),
+    headline: this.headline().trim() || null,
+    bio: this.bio().trim() || null,
+    avatarUrl: this.avatarUrl().trim() || null,
+    theme: this.theme(),
+    accentColor: this.accentColor(),
+    background: this.background(),
+    links: this.links()
+      .filter((l) => l.isActive)
+      .map((l) => ({
+        id: l.id,
+        platform: l.platform,
+        label: l.label,
+        handle: l.handle,
+        url: l.url,
+        tileSize: l.tileSize,
+        coverUrl: l.coverUrl,
+        preview: l.preview,
+        trailer: l.trailer?.status === 'READY' ? l.trailer.script : null,
+      })),
+  }));
+
+  readonly pageUrl = computed(() => `${this.document.location.origin}/${this.profile()?.username ?? ''}`);
+  readonly totalClicks = computed(() => this.links().reduce((sum, l) => sum + l.clicks, 0));
+
+  constructor() {
+    this.document.body.classList.add('has-tabbar');
+    inject(DestroyRef).onDestroy(() => this.document.body.classList.remove('has-tabbar'));
+    void this.load();
+    this.linksApi
+      .capabilities()
+      .then((c) => this.claudeEnabled.set(c.claude))
+      .catch(() => undefined);
+  }
+
+  private async load(): Promise<void> {
+    this.loading.set(true);
+    try {
+      const profile = await this.profiles.getMine();
+      this.applyProfile(profile);
+      afterNextRender(() => this.enter(), { injector: this.injector });
+    } catch (error) {
+      this.loadError.set(errorMessage(error, 'Não foi possível carregar seu perfil.'));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  private enter(): void {
+    if (this.motion.reducedMotion()) return;
+    const root = this.host.nativeElement;
+    animate(root.querySelectorAll('.page-head, .stats .stat, .block'), {
+      opacity: [0, 1],
+      translateY: [22, 0],
+      delay: stagger(70),
+      duration: 800,
+      ease: 'outCubic',
+    });
+    const rows = root.querySelectorAll('.link-row');
+    if (rows.length > 0) {
+      animate(rows, { opacity: [0, 1], translateX: [-14, 0], delay: stagger(50, { start: 150 }), duration: 600, ease: 'outCubic' });
+    }
+  }
+
+  private rowFor(id: string): Element | null {
+    return this.host.nativeElement.querySelector('.link-row[data-id="' + id + '"]');
+  }
+
+  private applyProfile(profile: Profile): void {
+    this.profile.set(profile);
+    this.links.set(profile.links);
+    this.username.set(profile.username);
+    this.displayName.set(profile.displayName);
+    this.headline.set(profile.headline ?? '');
+    this.bio.set(profile.bio ?? '');
+    this.avatarUrl.set(profile.avatarUrl ?? '');
+    this.accentColor.set(profile.accentColor);
+    this.theme.set(profile.theme);
+    this.isPublished.set(profile.isPublished);
+    this.tasteNotes.set(profile.tasteNotes ?? '');
+    this.background.set(profile.background ?? defaultBackground(profile.accentColor));
+    this.auth.patchUser({ hasProfile: true, username: profile.username });
+  }
+
+  async saveProfile(): Promise<void> {
+    if (!this.dirty() || this.saving()) return;
+    this.saving.set(true);
+    this.saveError.set(null);
+    try {
+      const updated = await this.profiles.update({
+        username: this.username().trim().toLowerCase(),
+        displayName: this.displayName().trim(),
+        headline: this.headline().trim() || null,
+        bio: this.bio().trim() || null,
+        avatarUrl: this.avatarUrl().trim() || null,
+        accentColor: this.accentColor(),
+        theme: this.theme(),
+        isPublished: this.isPublished(),
+        tasteNotes: this.tasteNotes().trim() || null,
+        background: this.background(),
+      });
+      this.applyProfile(updated);
+      this.toast.success('Perfil salvo.');
+    } catch (error) {
+      this.saveError.set(errorMessage(error, 'Não foi possível salvar.'));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  discard(): void {
+    const profile = this.profile();
+    if (profile) this.applyProfile(profile);
+  }
+
+  openEditor(link: Link | null = null): void {
+    this.editingLink.set(link);
+    this.editorError.set(null);
+    this.editorOpen.set(true);
+  }
+
+  closeEditor(): void {
+    if (this.editorBusy()) return;
+    this.editorOpen.set(false);
+    this.editingLink.set(null);
+  }
+
+  async handleEditorSave(result: LinkEditorResult): Promise<void> {
+    this.editorBusy.set(true);
+    this.editorError.set(null);
+    try {
+      if (result.id) {
+        const updated = await this.linksApi.update(result.id, {
+          platform: result.payload.platform,
+          label: result.payload.label ?? null,
+          handle: result.payload.handle ?? null,
+          url: result.payload.url,
+          coverUrl: result.payload.coverUrl ?? null,
+          coverType: result.payload.coverType,
+          coverMuted: result.payload.coverMuted,
+        });
+        this.links.update((list) => list.map((l) => (l.id === updated.id ? updated : l)));
+        this.toast.success('Link atualizado.');
+        if (result.generateTrailer) this.pendingHype = updated;
+      } else {
+        const created = await this.linksApi.create(result.payload);
+        this.links.update((list) => [...list, created]);
+        this.toast.success(`${platformMeta(created.platform).name} adicionado.`);
+        if (result.generateTrailer) this.pendingHype = created;
+        afterNextRender(
+          () => {
+            const row = this.rowFor(created.id);
+            if (row && !this.motion.reducedMotion()) animate(row, { opacity: [0, 1], scale: [0.95, 1], translateY: [12, 0], duration: 600, ease: 'outBack' });
+            else if (row) (row as HTMLElement).style.opacity = '1';
+          },
+          { injector: this.injector },
+        );
+      }
+      this.editorOpen.set(false);
+      this.editingLink.set(null);
+      const hype = this.pendingHype;
+      this.pendingHype = null;
+      if (hype) {
+        this.openTrailer(hype);
+        void this.generateTrailer(hype.trailer?.notes ?? '', 'hype');
+      }
+    } catch (error) {
+      this.editorError.set(errorMessage(error, 'Não foi possível salvar o link.'));
+    } finally {
+      this.editorBusy.set(false);
+    }
+  }
+
+  async toggleLink(link: Link): Promise<void> {
+    this.busyLinkId.set(link.id);
+    try {
+      const updated = await this.linksApi.update(link.id, { isActive: !link.isActive });
+      this.links.update((list) => list.map((l) => (l.id === updated.id ? updated : l)));
+    } catch (error) {
+      this.toast.error(errorMessage(error));
+    } finally {
+      this.busyLinkId.set(null);
+    }
+  }
+
+  async removeLink(link: Link): Promise<void> {
+    if (!confirm(`Remover ${this.labelFor(link)} da sua página?`)) return;
+    this.busyLinkId.set(link.id);
+    try {
+      await this.linksApi.remove(link.id);
+      const row = this.rowFor(link.id);
+      if (row && !this.motion.reducedMotion()) {
+        await animate(row, { opacity: 0, translateX: 30, duration: 280, ease: 'inQuad' }).then();
+      }
+      this.links.update((list) => list.filter((l) => l.id !== link.id));
+      this.toast.show('Link removido.');
+    } catch (error) {
+      this.toast.error(errorMessage(error));
+    } finally {
+      this.busyLinkId.set(null);
+    }
+  }
+
+  async drop(event: CdkDragDrop<Link[]>): Promise<void> {
+    if (event.previousIndex === event.currentIndex) return;
+    const previous = this.links();
+    const next = [...previous];
+    moveItemInArray(next, event.previousIndex, event.currentIndex);
+    const state = this.motion.flip.getState(this.host.nativeElement.querySelectorAll('.link-row'));
+    this.links.set(next);
+    afterNextRender(
+      () => this.motion.flip.from(state, { duration: 0.45, ease: 'power2.inOut', onComplete: () => this.motion.gsap.set('.link-row', { clearProps: 'transform,opacity' }) }),
+      { injector: this.injector },
+    );
+    try {
+      const ordered = await this.linksApi.reorder(next.map((l) => l.id));
+      this.links.set(ordered);
+    } catch (error) {
+      this.links.set(previous);
+      this.toast.error(errorMessage(error, 'Não foi possível reordenar.'));
+    }
+  }
+
+  async copyUrl(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(this.pageUrl());
+      this.toast.success('Link copiado!');
+    } catch {
+      this.toast.error('Não foi possível copiar.');
+    }
+  }
+
+  async sharePage(): Promise<void> {
+    const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
+    if (nav.share) {
+      try {
+        await nav.share({ title: this.displayName(), url: this.pageUrl() });
+        return;
+      } catch {
+        return;
+      }
+    }
+    await this.copyUrl();
+  }
+
+  setBackgroundStyle(style: BackgroundStyle): void {
+    this.background.update((b) => ({ ...b, style }));
+  }
+
+  setBackgroundColor(index: number, value: string): void {
+    this.background.update((b) => {
+      const colors = [...b.colors];
+      while (colors.length <= index) colors.push(colors[colors.length - 1] ?? '#000000');
+      colors[index] = value.toUpperCase();
+      return { ...b, colors };
+    });
+  }
+
+  applyPreset(colors: string[]): void {
+    this.background.update((b) => ({ ...b, colors: [...colors] }));
+  }
+
+  setBackgroundOverlay(value: number): void {
+    this.background.update((b) => ({ ...b, overlay: Math.min(0.9, Math.max(0, value)) }));
+  }
+
+  setBackgroundAngle(value: number): void {
+    this.background.update((b) => ({ ...b, angle: Math.min(360, Math.max(0, value)) }));
+  }
+
+  setBackgroundImage(url: string): void {
+    this.background.update((b) => ({ ...b, imageUrl: url.trim() || null }));
+  }
+
+  backgroundColor(index: number): string {
+    const colors = this.background().colors;
+    return colors[index] ?? colors[colors.length - 1] ?? '#000000';
+  }
+
+  setTab(tab: 'telas' | 'redes' | 'perfil'): void {
+    this.tab.set(tab);
+    this.document.defaultView?.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  toggleEdit(): void {
+    this.editMode.update((v) => !v);
+    this.toast.show(this.editMode() ? 'Arraste para reordenar. Toque nos ícones para redimensionar ou gerar o trailer.' : 'Layout salvo.');
+  }
+
+  private linkById(id: string): Link | null {
+    return this.links().find((l) => l.id === id) ?? null;
+  }
+
+  onGalleryReorder(ordered: PublicLink[]): void {
+    const byId = new Map(this.links().map((l) => [l.id, l]));
+    const active = ordered.map((p) => byId.get(p.id)).filter((l): l is Link => Boolean(l));
+    const inactive = this.links().filter((l) => !l.isActive);
+    this.links.set([...active, ...inactive]);
+    this.scheduleLayoutSave();
+  }
+
+  onGalleryCycleSize(target: PublicLink): void {
+    this.links.update((list) => list.map((l) => (l.id === target.id ? { ...l, tileSize: nextTileSize(l.tileSize) } : l)));
+    this.scheduleLayoutSave();
+  }
+
+  onGalleryRemove(target: PublicLink): void {
+    const link = this.linkById(target.id);
+    if (link) void this.removeLink(link);
+  }
+
+  onGalleryEdit(target: PublicLink): void {
+    const link = this.linkById(target.id);
+    if (link) this.openTrailer(link);
+  }
+
+  openTrailer(link: Link): void {
+    this.trailerError.set(null);
+    this.trailerLink.set(link);
+  }
+
+  onGalleryTrailer(target: PublicLink): void {
+    const link = this.linkById(target.id);
+    if (link) this.openTrailer(link);
+  }
+
+  closeTrailer(): void {
+    if (this.trailerBusy()) return;
+    this.trailerLink.set(null);
+  }
+
+  async generateTrailer(notes: string, mode: 'standard' | 'hype' = 'standard'): Promise<void> {
+    const link = this.trailerLink();
+    if (!link) return;
+    this.trailerBusy.set(true);
+    this.trailerError.set(null);
+    try {
+      const updated = await this.linksApi.generateTrailer(link.id, notes || undefined, mode);
+      this.links.update((list) => list.map((l) => (l.id === updated.id ? updated : l)));
+      this.trailerLink.set(updated);
+      this.toast.success(updated.trailer?.source === 'claude' ? (mode === 'hype' ? 'Lync AI montou seu trailer.' : 'Trailer gerado com o Claude.') : 'Trailer gerado.');
+    } catch (error) {
+      this.trailerError.set(errorMessage(error, 'Não foi possível gerar o trailer.'));
+    } finally {
+      this.trailerBusy.set(false);
+    }
+  }
+
+  async removeTrailer(): Promise<void> {
+    const link = this.trailerLink();
+    if (!link) return;
+    this.trailerBusy.set(true);
+    try {
+      const updated = await this.linksApi.removeTrailer(link.id);
+      this.links.update((list) => list.map((l) => (l.id === updated.id ? updated : l)));
+      this.trailerLink.set(updated);
+      this.toast.show('Trailer removido.');
+    } catch (error) {
+      this.trailerError.set(errorMessage(error));
+    } finally {
+      this.trailerBusy.set(false);
+    }
+  }
+
+  private scheduleLayoutSave(): void {
+    if (this.layoutTimer) clearTimeout(this.layoutTimer);
+    this.layoutTimer = setTimeout(() => void this.saveLayout(), 600);
+  }
+
+  private async saveLayout(): Promise<void> {
+    const items = this.links().map((l) => ({ id: l.id, tileSize: l.tileSize }));
+    if (items.length === 0) return;
+    try {
+      const saved = await this.linksApi.updateLayout(items);
+      this.links.set(saved);
+    } catch (error) {
+      this.toast.error(errorMessage(error, 'Não foi possível salvar o layout.'));
+    }
+  }
+
+  labelFor(link: Link): string {
+    return link.label?.trim() || platformMeta(link.platform).name;
+  }
+
+  handleFor(link: Link): string {
+    return displayHandle(link.platform, link.handle, link.url);
+  }
+}

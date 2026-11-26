@@ -1,0 +1,185 @@
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, inject, input, signal, untracked } from '@angular/core';
+import { animate, spring, stagger, utils } from 'animejs';
+import type { Platform } from '../../core/api/api.types';
+import type { TrailerScene, TrailerScript } from '../../core/api/trailer.types';
+import { MotionService } from '../../core/motion/motion';
+import { platformMeta } from '../../core/platforms/platforms';
+import { PlatformIcon } from '../platform-icon/platform-icon';
+
+@Component({
+  selector: 'app-trailer-player',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [PlatformIcon],
+  host: {
+    '[style.--c1]': 'palette()[0]',
+    '[style.--c2]': 'palette()[1]',
+    '[style.--c3]': 'palette()[2]',
+    '[class]': "'mood-' + script().mood",
+  },
+  template: `
+    <div class="bg" aria-hidden="true"></div>
+    <div class="glow" aria-hidden="true"></div>
+    <div class="scene" [attr.data-kind]="scene().kind">
+      @switch (scene().kind) {
+        @case ('title') {
+          <h3 class="t-title"><span class="chars">@for (ch of chars(); track $index) {<span class="ch">{{ ch }}</span>}</span></h3>
+          @if (scene().sub) {
+            <p class="t-sub">{{ scene().sub }}</p>
+          }
+        }
+        @case ('statement') {
+          <p class="t-statement">{{ scene().text }}</p>
+          @if (scene().sub) {
+            <p class="t-sub">{{ scene().sub }}</p>
+          }
+        }
+        @case ('list') {
+          <p class="t-label">{{ scene().text }}</p>
+          <ul class="t-list">
+            @for (item of scene().items ?? []; track $index) {
+              <li><i></i>{{ item }}</li>
+            }
+          </ul>
+        }
+        @case ('stat') {
+          <p class="t-value">{{ scene().value ?? scene().text }}</p>
+          <p class="t-sub">{{ scene().value ? scene().text : (scene().sub ?? '') }}</p>
+        }
+        @case ('quote') {
+          <span class="t-mark" aria-hidden="true">“</span>
+          <p class="t-quote">{{ scene().text }}</p>
+          @if (scene().sub) {
+            <p class="t-sub">{{ scene().sub }}</p>
+          }
+        }
+        @case ('cta') {
+          <span class="t-cta">
+            <app-platform-icon [platform]="platform()" [size]="26" />
+            {{ scene().text }}
+          </span>
+          @if (scene().sub) {
+            <p class="t-sub">{{ scene().sub }}</p>
+          }
+        }
+      }
+      @if (scene().emoji) {
+        <span class="t-emoji" aria-hidden="true">{{ scene().emoji }}</span>
+      }
+    </div>
+    <div class="progress" aria-hidden="true">
+      @for (s of script().scenes; track $index) {
+        <span [class.done]="$index < index()" [class.active]="$index === index()"><i [style.animation-duration.ms]="s.durationMs"></i></span>
+      }
+    </div>
+  `,
+  styleUrl: './trailer-player.scss',
+})
+export class TrailerPlayer {
+  readonly script = input.required<TrailerScript>();
+  readonly platform = input.required<Platform>();
+  readonly playing = input(true);
+
+  readonly index = signal(0);
+  readonly scene = computed<TrailerScene>(() => this.script().scenes[this.index()] ?? this.script().scenes[0]!);
+  readonly chars = computed(() => Array.from(this.scene().text));
+  readonly palette = computed(() => {
+    const p = this.script().palette;
+    const meta = platformMeta(this.platform());
+    return [p[0] ?? meta.color, p[1] ?? p[0] ?? meta.color, p[2] ?? p[0] ?? meta.color];
+  });
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly motion = inject(MotionService);
+  private readonly destroyRef = inject(DestroyRef);
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private visible = true;
+
+  constructor() {
+    const io = new IntersectionObserver(([entry]) => {
+      this.visible = entry?.isIntersecting ?? true;
+      this.schedule();
+    });
+    io.observe(this.host.nativeElement);
+    this.destroyRef.onDestroy(() => {
+      io.disconnect();
+      if (this.timer) clearTimeout(this.timer);
+    });
+
+    afterRenderEffect(() => {
+      this.index();
+      this.script();
+      untracked(() => this.enter());
+    });
+
+    afterRenderEffect(() => {
+      this.playing();
+      untracked(() => this.schedule());
+    });
+  }
+
+  private schedule(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    if (!this.playing() || !this.visible || this.motion.reducedMotion()) return;
+    const duration = this.scene().durationMs;
+    this.timer = setTimeout(() => this.next(), duration);
+  }
+
+  private next(): void {
+    const sceneEl = this.host.nativeElement.querySelector<HTMLElement>('.scene');
+    const advance = () => this.index.update((i) => (i + 1) % this.script().scenes.length);
+    if (!sceneEl || this.motion.reducedMotion()) {
+      advance();
+      return;
+    }
+    animate(sceneEl, { opacity: [1, 0], translateY: [0, -10], scale: [1, 0.97], duration: 260, ease: 'inQuad', onComplete: advance });
+  }
+
+  private enter(): void {
+    const root = this.host.nativeElement;
+    const sceneEl = root.querySelector<HTMLElement>('.scene');
+    if (!sceneEl) return;
+    if (this.motion.reducedMotion()) {
+      utils.set(sceneEl, { opacity: 1, translateY: 0, scale: 1 });
+      return;
+    }
+    utils.set(sceneEl, { opacity: 1, translateY: 0, scale: 1 });
+    const kind = this.scene().kind;
+    const bg = root.querySelector('.bg');
+    if (bg) animate(bg, { rotate: `+=${35 + this.index() * 7}`, duration: this.scene().durationMs + 400, ease: 'inOutSine' });
+    const glow = root.querySelector('.glow');
+    if (glow) animate(glow, { translateX: [`${(this.index() % 2 ? -1 : 1) * 30}%`, `${(this.index() % 2 ? 1 : -1) * 30}%`], scale: [1, 1.25], duration: this.scene().durationMs + 400, ease: 'inOutSine' });
+
+    if (kind === 'title') {
+      const chars = sceneEl.querySelectorAll('.ch');
+      animate(chars, { opacity: [0, 1], translateY: ['60%', '0%'], rotate: [8, 0], delay: stagger(28), duration: 700, ease: 'outExpo' });
+      const sub = sceneEl.querySelector('.t-sub');
+      if (sub) animate(sub, { opacity: [0, 1], translateY: [10, 0], duration: 600, delay: 350, ease: 'outCubic' });
+      return;
+    }
+    if (kind === 'list') {
+      const label = sceneEl.querySelector('.t-label');
+      if (label) animate(label, { opacity: [0, 1], translateY: [8, 0], duration: 450, ease: 'outCubic' });
+      animate(sceneEl.querySelectorAll('li'), { opacity: [0, 1], translateX: [-18, 0], delay: stagger(110, { start: 150 }), duration: 600, ease: 'outCubic' });
+      return;
+    }
+    if (kind === 'stat') {
+      const value = sceneEl.querySelector('.t-value');
+      if (value) animate(value, { opacity: [0, 1], scale: [0.6, 1], duration: 900, ease: spring({ stiffness: 180, damping: 12 }) });
+      const sub = sceneEl.querySelector('.t-sub');
+      if (sub) animate(sub, { opacity: [0, 1], translateY: [8, 0], duration: 500, delay: 250, ease: 'outCubic' });
+      return;
+    }
+    if (kind === 'cta') {
+      const cta = sceneEl.querySelector('.t-cta');
+      if (cta) {
+        animate(cta, { opacity: [0, 1], scale: [0.7, 1], duration: 800, ease: spring({ stiffness: 220, damping: 13 }) });
+        animate(cta, { scale: [1, 1.04, 1], duration: 1400, delay: 900, loop: true, ease: 'inOutSine' });
+      }
+      const sub = sceneEl.querySelector('.t-sub');
+      if (sub) animate(sub, { opacity: [0, 1], duration: 500, delay: 400 });
+      return;
+    }
+    animate(sceneEl.children, { opacity: [0, 1], translateY: [14, 0], delay: stagger(90), duration: 650, ease: 'outCubic' });
+  }
+}

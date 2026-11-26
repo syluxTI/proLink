@@ -1,0 +1,154 @@
+import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { TokenService, type ClientMeta, type IssuedRefreshToken } from './token.service.js';
+import type { VerifiedIdentity } from './providers/identity.types.js';
+import type { AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
+
+export interface SessionResult {
+  accessToken: string;
+  expiresIn: number;
+  refresh: IssuedRefreshToken;
+  user: SessionUser;
+}
+
+export interface SessionUser {
+  id: string;
+  email: string;
+  name: string | null;
+  avatarUrl: string | null;
+  role: 'USER' | 'ADMIN';
+  hasProfile: boolean;
+  username: string | null;
+}
+
+@Injectable()
+export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tokens: TokenService,
+  ) {}
+
+  async loginWithIdentity(identity: VerifiedIdentity, meta: ClientMeta): Promise<SessionResult> {
+    const user = await this.prisma.$transaction(async (tx) => {
+      const linked = await tx.identity.findUnique({
+        where: { provider_providerUserId: { provider: identity.provider, providerUserId: identity.providerUserId } },
+        include: { user: { include: { profile: { select: { username: true } } } } },
+      });
+      if (linked) {
+        if (linked.user.deletedAt) {
+          throw new ForbiddenException('This account has been deactivated');
+        }
+        return tx.user.update({
+          where: { id: linked.userId },
+          data: {
+            lastLoginAt: new Date(),
+            name: linked.user.name ?? identity.name ?? null,
+            avatarUrl: linked.user.avatarUrl ?? identity.avatarUrl ?? null,
+            emailVerified: linked.user.emailVerified || identity.emailVerified,
+          },
+          include: { profile: { select: { username: true } } },
+        });
+      }
+
+      const byEmail = await tx.user.findUnique({
+        where: { email: identity.email },
+        include: { profile: { select: { username: true } } },
+      });
+      if (byEmail) {
+        if (byEmail.deletedAt) {
+          throw new ForbiddenException('This account has been deactivated');
+        }
+        if (!identity.emailVerified) {
+          throw new ForbiddenException('E-mail must be verified by the provider to link this account');
+        }
+        await tx.identity.create({
+          data: { provider: identity.provider, providerUserId: identity.providerUserId, userId: byEmail.id },
+        });
+        return tx.user.update({
+          where: { id: byEmail.id },
+          data: {
+            lastLoginAt: new Date(),
+            name: byEmail.name ?? identity.name ?? null,
+            avatarUrl: byEmail.avatarUrl ?? identity.avatarUrl ?? null,
+          },
+          include: { profile: { select: { username: true } } },
+        });
+      }
+
+      return tx.user.create({
+        data: {
+          email: identity.email,
+          emailVerified: identity.emailVerified,
+          name: identity.name ?? null,
+          avatarUrl: identity.avatarUrl ?? null,
+          lastLoginAt: new Date(),
+          identities: {
+            create: { provider: identity.provider, providerUserId: identity.providerUserId },
+          },
+        },
+        include: { profile: { select: { username: true } } },
+      });
+    });
+
+    this.logger.log(`User ${user.id} signed in via ${identity.provider}`);
+    return this.buildSession(
+      {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        avatarUrl: user.avatarUrl,
+        role: user.role,
+        hasProfile: user.profile !== null,
+        username: user.profile?.username ?? null,
+      },
+      meta,
+    );
+  }
+
+  async refresh(presented: string, meta: ClientMeta): Promise<SessionResult> {
+    const { userId, refresh } = await this.tokens.rotateRefreshToken(presented, meta);
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { profile: { select: { username: true } } },
+    });
+    if (!user || user.deletedAt) {
+      await this.tokens.revokeAllForUser(userId);
+      throw new ForbiddenException('This account is no longer active');
+    }
+    const sessionUser: SessionUser = {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      avatarUrl: user.avatarUrl,
+      role: user.role,
+      hasProfile: user.profile !== null,
+      username: user.profile?.username ?? null,
+    };
+    const accessToken = await this.tokens.signAccessToken(this.toAuthenticated(sessionUser));
+    return { accessToken, expiresIn: this.tokens.accessTtlSeconds, refresh, user: sessionUser };
+  }
+
+  async logout(presented: string | undefined): Promise<void> {
+    if (presented) {
+      await this.tokens.revokeRefreshToken(presented);
+    }
+  }
+
+  async logoutEverywhere(userId: string): Promise<void> {
+    await this.tokens.revokeAllForUser(userId);
+  }
+
+  private async buildSession(user: SessionUser, meta: ClientMeta): Promise<SessionResult> {
+    const [accessToken, refresh] = await Promise.all([
+      this.tokens.signAccessToken(this.toAuthenticated(user)),
+      this.tokens.issueRefreshToken(user.id, meta),
+    ]);
+    return { accessToken, expiresIn: this.tokens.accessTtlSeconds, refresh, user };
+  }
+
+  private toAuthenticated(user: SessionUser): AuthenticatedUser {
+    return { id: user.id, email: user.email, role: user.role };
+  }
+}

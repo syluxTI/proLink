@@ -1,0 +1,147 @@
+<app-top-nav class="floating-nav" />
+
+<div class="smooth-wrapper" #wrapper>
+<div class="smooth-content" #content>
+<main>
+  <section class="hero">
+    @defer (on idle) {
+      <app-aurora-scene accent="#0066FF" [intensity]="0.9" />
+      @if (!compact()) {
+        <app-hero-scene />
+      }
+    }
+    <div class="hero-content container">
+      <p class="eyebrow intro" data-lag="0.08">Sua bio na internet</p>
+      <h1 #heroTitle aria-label="Todas as suas redes. Uma única tela.">
+        <span class="line"><span class="word">Todas</span> <span class="word">as</span> <span class="word">suas</span> <span class="word">redes.</span></span>
+        <span class="line"><span class="word">Uma</span> <span class="word">única</span> <span class="word gradient">tela.</span></span>
+      </h1>
+      <p class="lead intro" data-lag="0.12">
+        Entre com Google ou Apple, adicione suas redes e compartilhe um link só. Quem abrir vê suas redes como apps em uma
+        tela, do jeito que você organizou.
+      </p>
+      <div class="cta-row intro" data-lag="0.18">
+        @if (auth.isAuthenticated()) {
+          <a routerLink="/app" class="btn btn-primary btn-lg" appMagnetic>Abrir meu painel</a>
+        } @else {
+          <a routerLink="/entrar" class="btn btn-primary btn-lg" appMagnetic>Criar minha página</a>
+        }
+        <a href="#como-funciona" class="btn btn-glass btn-lg" appMagnetic [magneticStrength]="0.2" (click)="scrollToStory($event)">Ver como funciona</a>
+      </div>
+      <div class="scroll-cue intro" aria-hidden="true"><span></span></div>
+    </div>
+  </section>
+
+  <section class="showcase" aria-label="Exemplos de páginas" #showcase>
+    <div class="phones">
+      @for (demo of demos; track demo.username; let i = $index) {
+        <div class="phone" [class.center]="i === 1" [class.side]="i !== 1">
+          <app-device-frame [width]="i === 1 ? 350 : 300">
+            <app-bio-screen [data]="i === 1 ? demos[centerDemo()] : demo" [lockScroll]="true" (share)="demoAction()" (copy)="demoAction()" />
+          </app-device-frame>
+        </div>
+      }
+    </div>
+    <p class="showcase-hint muted">Toque em uma telinha para abrir.</p>
+  </section>
+
+  <section id="como-funciona" class="story container" #story>
+    <div class="story-steps">
+      <div class="story-head" appReveal data-lag="0.1">
+        <p class="eyebrow">Como funciona</p>
+        <h2>Pronta em três passos.</h2>
+      </div>
+      @for (step of storySteps; track step.title; let i = $index) {
+        <article class="story-step" [class.active]="storyIndex() === i" [attr.data-lag]="0.12 + i * 0.05">
+          <span class="num">{{ i + 1 }}</span>
+          <h3>{{ step.title }}</h3>
+          <p class="muted">{{ step.text }}</p>
+        </article>
+      }
+    </div>
+    <div class="story-device">
+      <div class="sticky" #storyDevice>
+        @if (compact()) {
+          <app-device-frame [width]="330">
+            <app-bio-screen [data]="demos[storyDemo()]" [lockScroll]="true" (share)="demoAction()" (copy)="demoAction()" />
+          </app-device-frame>
+        } @else {
+          <div class="device-slot" aria-hidden="true"></div>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="marquee" aria-label="Plataformas suportadas" data-lag="0.08">
+    <div class="marquee-track">
+      @for (platform of platforms; track $index) {
+        <span class="chip">
+          <app-platform-icon [platform]="platform.key" [size]="30" />
+          {{ platform.name }}
+        </span>
+      }
+    </div>
+  </section>
+
+  <section class="bento container">
+    <div class="bento-head" appReveal>
+      <p class="eyebrow">Por que não uma lista?</p>
+      <h2>O link que todo mundo usa parece igual para todo mundo.</h2>
+    </div>
+    <div class="bento-grid" appReveal=".tile">
+      <article class="tile wide" data-lag="0.1">
+        <h3>Cada rede, uma tela.</h3>
+        <p class="muted">Em vez de uma pilha de botões, cada rede abre como um app, com a cor e o contexto da plataforma.</p>
+        <div class="tile-art icons" aria-hidden="true">
+          <app-platform-icon platform="INSTAGRAM" [size]="64" />
+          <app-platform-icon platform="WHATSAPP" [size]="64" />
+          <app-platform-icon platform="YOUTUBE" [size]="64" />
+          <app-platform-icon platform="LINKEDIN" [size]="64" />
+        </div>
+      </article>
+      <article class="tile" data-lag="0.22">
+        <h3>Sua cor, seu tema.</h3>
+        <p class="muted">Escolha a cor de destaque e o tema claro ou escuro. A página inteira acompanha.</p>
+        <div class="tile-art swatches" aria-hidden="true">
+          <span style="background: #0066ff"></span><span style="background: #5e5ce6"></span><span style="background: #ff2d55"></span><span style="background: #ff9500"></span><span style="background: #34c759"></span>
+        </div>
+      </article>
+      <article class="tile" data-lag="0.34">
+        <h3>Segura por padrão.</h3>
+        <p class="muted">Sessão protegida, links validados, sem rastreadores de terceiros.</p>
+        <div class="tile-art lock" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M7 10V8a5 5 0 0110 0v2h1a2 2 0 012 2v7a2 2 0 01-2 2H6a2 2 0 01-2-2v-7a2 2 0 012-2h1zm2 0h6V8a3 3 0 00-6 0v2z" fill="currentColor"/></svg>
+        </div>
+      </article>
+      <article class="tile wide" data-lag="0.16">
+        <h3>Métricas que importam.</h3>
+        <p class="muted">Visitas da página e cliques por rede, direto no painel. Sem painel confuso, sem scripts externos.</p>
+        <div class="tile-art bars" aria-hidden="true">
+          <span style="--h: 40%"></span><span style="--h: 70%"></span><span style="--h: 55%"></span><span style="--h: 90%"></span><span style="--h: 65%"></span><span style="--h: 100%"></span>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="final">
+    <div class="container final-inner">
+      @defer (on viewport) {
+        <app-aurora-scene accent="#5E5CE6" [intensity]="0.8" />
+      } @placeholder {
+        <span></span>
+      }
+      <div class="final-content" appReveal data-lag="0.2">
+        <h2>Amanhã sua bio já pode estar no ar.</h2>
+        <p>Leva menos tempo do que escolher a foto de perfil.</p>
+        <a routerLink="/entrar" class="btn btn-primary btn-lg" appMagnetic>Começar agora</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer container">
+  <img src="lync.png" alt="Lync" class="footer-logo" width="72" height="22" loading="lazy" />
+  <span class="muted">Angular · NestJS · Postgres · Three.js · GSAP · anime.js</span>
+</footer>
+</div>
+</div>

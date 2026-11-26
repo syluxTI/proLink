@@ -1,0 +1,53 @@
+<main class="page">
+  @defer (on idle) {
+    <app-aurora-scene accent="#0066FF" [intensity]="0.85" />
+  }
+  <a routerLink="/" class="back btn btn-glass btn-sm">‹ Voltar</a>
+  <section class="glass panel" #panel>
+    <img src="lync.png" alt="Lync" class="logo" width="160" height="50" />
+    <h1>Entrar no Lync</h1>
+    <p class="muted">Use sua conta Google ou Apple. Criamos sua página na hora.</p>
+
+    @if (!providers()) {
+      <div class="skeleton" aria-busy="true"></div>
+    } @else {
+      <div class="providers">
+        @if (providers()!.google) {
+          <div class="google-host" #googleHost [class.busy]="loading() === 'google'"></div>
+        }
+        @if (providers()!.apple) {
+          <button type="button" class="apple-btn" (click)="signInWithApple()" [disabled]="loading() !== null" appMagnetic [magneticStrength]="0.15">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="applePath" fill="currentColor"/></svg>
+            {{ loading() === 'apple' ? 'Abrindo a Apple…' : 'Continuar com Apple' }}
+          </button>
+        }
+        @if (!providers()!.google && !providers()!.apple && !providers()!.dev) {
+          <p class="notice">Nenhum provedor de login está configurado. Defina GOOGLE_CLIENT_ID ou APPLE_CLIENT_ID no servidor.</p>
+        }
+      </div>
+
+      @if (providers()!.dev) {
+        <form class="dev" (ngSubmit)="signInWithDev()">
+          <p class="dev-title">Login de desenvolvimento</p>
+          <div class="field">
+            <label for="dev-email">E-mail</label>
+            <input id="dev-email" type="email" name="email" required autocomplete="off" [ngModel]="devEmail()" (ngModelChange)="devEmail.set($event)" placeholder="voce@exemplo.com" />
+          </div>
+          <div class="field">
+            <label for="dev-name">Nome</label>
+            <input id="dev-name" type="text" name="name" autocomplete="off" [ngModel]="devName()" (ngModelChange)="devName.set($event)" placeholder="Opcional" />
+          </div>
+          <button type="submit" class="btn btn-secondary" [disabled]="loading() !== null || !devEmail().trim()">
+            {{ loading() === 'dev' ? 'Entrando…' : 'Entrar sem provedor' }}
+          </button>
+        </form>
+      }
+    }
+
+    @if (error(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+
+    <p class="legal muted">Ao continuar, você concorda que seu nome, e-mail e foto do provedor sejam usados para criar sua conta.</p>
+  </section>
+</main>

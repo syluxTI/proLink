@@ -1,0 +1,73 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { USERNAME_PATTERN } from '../common/utils/username.js';
+
+@Injectable()
+export class PublicService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async getPage(rawUsername: string) {
+    const username = rawUsername.trim().toLowerCase();
+    if (!USERNAME_PATTERN.test(username)) {
+      throw new NotFoundException('Page not found');
+    }
+    const profile = await this.prisma.profile.findUnique({
+      where: { username },
+      select: {
+        id: true,
+        username: true,
+        displayName: true,
+        headline: true,
+        bio: true,
+        avatarUrl: true,
+        theme: true,
+        accentColor: true,
+        background: true,
+        isPublished: true,
+        links: {
+          where: { isActive: true },
+          orderBy: { position: 'asc' },
+          select: {
+            id: true,
+            platform: true,
+            label: true,
+            handle: true,
+            url: true,
+            tileSize: true,
+            coverUrl: true,
+            coverType: true,
+            coverMuted: true,
+            preview: true,
+            trailer: { select: { status: true, script: true } },
+          },
+        },
+      },
+    });
+    if (!profile || !profile.isPublished) {
+      throw new NotFoundException('Page not found');
+    }
+    void this.prisma.profile.update({ where: { id: profile.id }, data: { views: { increment: 1 } } }).catch(() => undefined);
+    const { isPublished: _published, id: _id, links, ...page } = profile;
+    return {
+      ...page,
+      links: links.map(({ trailer, ...link }) => ({ ...link, trailer: trailer?.status === 'READY' ? trailer.script : null })),
+    };
+  }
+
+  async registerClick(rawUsername: string, linkId: string, meta: { referrer?: string; userAgent?: string }): Promise<void> {
+    const username = rawUsername.trim().toLowerCase();
+    const link = await this.prisma.link.findFirst({
+      where: { id: linkId, isActive: true, profile: { username, isPublished: true } },
+      select: { id: true },
+    });
+    if (!link) {
+      throw new NotFoundException('Link not found');
+    }
+    await this.prisma.$transaction([
+      this.prisma.link.update({ where: { id: link.id }, data: { clicks: { increment: 1 } } }),
+      this.prisma.linkClick.create({
+        data: { linkId: link.id, referrer: meta.referrer?.slice(0, 512) ?? null, userAgent: meta.userAgent?.slice(0, 255) ?? null },
+      }),
+    ]);
+  }
+}

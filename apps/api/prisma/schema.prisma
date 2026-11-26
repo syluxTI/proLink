@@ -1,0 +1,188 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  runtime  = "nodejs"
+  moduleFormat = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AuthProvider {
+  GOOGLE
+  APPLE
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Theme {
+  LIGHT
+  DARK
+  SYSTEM
+}
+
+enum TileSize {
+  S
+  W
+  T
+  L
+}
+
+enum CoverType {
+  IMAGE
+  VIDEO
+}
+
+enum TrailerStatus {
+  PENDING
+  READY
+  FAILED
+}
+
+enum Platform {
+  INSTAGRAM
+  TIKTOK
+  YOUTUBE
+  X
+  LINKEDIN
+  GITHUB
+  WHATSAPP
+  TELEGRAM
+  FACEBOOK
+  THREADS
+  PINTEREST
+  SPOTIFY
+  TWITCH
+  DISCORD
+  BEHANCE
+  DRIBBBLE
+  MEDIUM
+  SUBSTACK
+  EMAIL
+  WEBSITE
+  CUSTOM
+}
+
+model User {
+  id            String         @id @default(uuid()) @db.Uuid
+  email         String         @unique
+  emailVerified Boolean        @default(false)
+  name          String?
+  avatarUrl     String?
+  role          Role           @default(USER)
+  lastLoginAt   DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  deletedAt     DateTime?
+  identities    Identity[]
+  profile       Profile?
+  refreshTokens RefreshToken[]
+
+  @@index([deletedAt])
+}
+
+model Identity {
+  id             String       @id @default(uuid()) @db.Uuid
+  provider       AuthProvider
+  providerUserId String
+  userId         String       @db.Uuid
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+}
+
+model Profile {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @unique @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  username    String   @unique
+  displayName String
+  headline    String?
+  bio         String?
+  avatarUrl   String?
+  theme       Theme    @default(DARK)
+  accentColor String   @default("#0066FF")
+  tasteNotes  String?
+  background  Json?
+  isPublished Boolean  @default(true)
+  views       Int      @default(0)
+  links       Link[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Link {
+  id        String      @id @default(uuid()) @db.Uuid
+  profileId String      @db.Uuid
+  profile   Profile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  platform  Platform
+  label     String?
+  handle    String?
+  url       String
+  position  Int
+  tileSize  TileSize    @default(S)
+  coverUrl  String?
+  coverType CoverType   @default(IMAGE)
+  coverMuted Boolean    @default(true)
+  preview   Json?
+  previewFetchedAt DateTime?
+  isActive  Boolean     @default(true)
+  clicks    Int         @default(0)
+  events    LinkClick[]
+  trailer   LinkTrailer?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([profileId, position])
+}
+
+model LinkTrailer {
+  id        String        @id @default(uuid()) @db.Uuid
+  linkId    String        @unique @db.Uuid
+  link      Link          @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  status    TrailerStatus @default(PENDING)
+  source    String        @default("local")
+  model     String?
+  notes     String?
+  script    Json?
+  error     String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+}
+
+model LinkClick {
+  id        BigInt   @id @default(autoincrement())
+  linkId    String   @db.Uuid
+  link      Link     @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  referrer  String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([linkId, createdAt])
+}
+
+model RefreshToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash    String    @unique
+  familyId     String    @db.Uuid
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?   @db.Uuid
+  userAgent    String?
+  ip           String?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+}

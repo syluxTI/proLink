@@ -1,0 +1,206 @@
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { animate, stagger } from 'animejs';
+import type { ScrollSmoother } from 'gsap/ScrollSmoother';
+import { AuthService } from '../../core/auth/auth.service';
+import { MotionService } from '../../core/motion/motion';
+import { PLATFORM_LIST } from '../../core/platforms/platforms';
+import { BioScreen } from '../../shared/bio-screen/bio-screen';
+import { DeviceFrame } from '../../shared/device-frame/device-frame';
+import { MagneticDirective } from '../../shared/motion/magnetic.directive';
+import { RevealDirective } from '../../shared/motion/reveal.directive';
+import { PlatformIcon } from '../../shared/platform-icon/platform-icon';
+import { AuroraScene } from '../../shared/scene/aurora-scene';
+import { HeroScene } from '../../shared/scene/hero-scene';
+import { ToastService } from '../../shared/toast/toast';
+import { TopNav } from '../../shared/top-nav/top-nav';
+import { DEMO_BIOS } from './demo-data';
+
+@Component({
+  selector: 'app-landing',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink, TopNav, DeviceFrame, BioScreen, PlatformIcon, AuroraScene, HeroScene, MagneticDirective, RevealDirective],
+  templateUrl: './landing.html',
+  styleUrl: './landing.scss',
+})
+export class Landing {
+  readonly auth = inject(AuthService);
+  private readonly toast = inject(ToastService);
+  private readonly motion = inject(MotionService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly demos = DEMO_BIOS;
+  readonly platforms = [...PLATFORM_LIST, ...PLATFORM_LIST];
+  readonly compact = computed(() => this.motion.compact());
+  readonly storyIndex = signal(0);
+  readonly storyDemo = computed(() => (this.storyIndex() + 1) % this.demos.length);
+  readonly centerDemo = computed(() => (this.compact() ? 1 : this.storyDemo()));
+  readonly storySteps = [
+    { title: 'Entre em segundos', text: 'Login com Google ou Apple. Sem senha para lembrar, sem formulário longo.' },
+    { title: 'Adicione suas redes', text: 'Instagram, WhatsApp, LinkedIn, YouTube, GitHub e mais. Só o @ já basta.' },
+    { title: 'Compartilhe um link', text: 'Seu endereço fica em lync/seunome. Coloque na bio e pronto.' },
+  ];
+
+  readonly heroTitle = viewChild<ElementRef<HTMLElement>>('heroTitle');
+  readonly storySection = viewChild<ElementRef<HTMLElement>>('story');
+  readonly storyDevice = viewChild<ElementRef<HTMLElement>>('storyDevice');
+  readonly showcase = viewChild<ElementRef<HTMLElement>>('showcase');
+  readonly wrapper = viewChild<ElementRef<HTMLElement>>('wrapper');
+  readonly content = viewChild<ElementRef<HTMLElement>>('content');
+  private smoother?: ScrollSmoother;
+
+  private ctx?: gsap.Context;
+
+  constructor() {
+    afterNextRender(() => this.setupMotion());
+    this.destroyRef.onDestroy(() => {
+      this.smoother?.kill();
+      this.ctx?.revert();
+    });
+  }
+
+  demoAction(): void {
+    this.toast.show('Na sua página isso compartilha o seu link.');
+  }
+
+  scrollToStory(event: Event): void {
+    const target = this.storySection()?.nativeElement;
+    if (!target) return;
+    event.preventDefault();
+    if (this.smoother) {
+      this.smoother.scrollTo(target, true, 'top 72px');
+    } else {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  private setupMotion(): void {
+    const root = this.host.nativeElement;
+    const gsap = this.motion.gsap;
+    const reduced = this.motion.reducedMotion();
+
+    const title = this.heroTitle()?.nativeElement;
+    if (title && !reduced) {
+      const words = Array.from(title.querySelectorAll<HTMLElement>('.word'));
+      animate(words, {
+        y: ['110%', '0%'],
+        rotate: [6, 0],
+        opacity: [0, 1],
+        delay: stagger(70, { start: 150 }),
+        duration: 1100,
+        ease: 'outExpo',
+      });
+      animate(root.querySelectorAll('.hero .intro'), {
+        y: [24, 0],
+        opacity: [0, 1],
+        delay: stagger(110, { start: 550 }),
+        duration: 900,
+        ease: 'outCubic',
+      });
+    }
+
+    if (reduced) return;
+
+    const wrapper = this.wrapper()?.nativeElement;
+    const content = this.content()?.nativeElement;
+    if (wrapper && content && !this.compact()) {
+      this.smoother = this.motion.smoother.create({
+        wrapper,
+        content,
+        smooth: 1.3,
+        effects: true,
+        smoothTouch: false,
+        normalizeScroll: false,
+      });
+    }
+
+    this.ctx = gsap.context(() => {
+      gsap.from('.showcase .phone', {
+        y: 140,
+        opacity: 0,
+        rotateX: 18,
+        stagger: 0.12,
+        duration: 1.4,
+        ease: 'power3.out',
+        delay: 0.5,
+        clearProps: 'opacity,transform',
+      });
+
+      const story = this.storySection()?.nativeElement;
+      const storyDevice = this.storyDevice()?.nativeElement;
+      const showcase = this.showcase()?.nativeElement;
+      const center = root.querySelector<HTMLElement>('.showcase .phone.center');
+      const sides = gsap.utils.toArray<HTMLElement>('.showcase .phone.side');
+      const hint = root.querySelector<HTMLElement>('.showcase-hint');
+      if (story && storyDevice && showcase && center && !this.compact()) {
+        const navHeight = () => root.querySelector<HTMLElement>('app-top-nav .nav')?.offsetHeight ?? 56;
+        const measure = () => {
+          const from = center.getBoundingClientRect();
+          const slot = storyDevice.getBoundingClientRect();
+          const showcaseTop = showcase.getBoundingClientRect().top;
+          const fromTopInShowcase = from.top - showcaseTop;
+          const pinOffset = navHeight();
+          const restTop = Math.max(pinOffset + 12, (window.innerHeight - slot.height) / 2 + pinOffset / 2);
+          return {
+            x: slot.left + slot.width / 2 - (from.left + from.width / 2),
+            y: restTop + slot.height / 2 - (pinOffset + fromTopInShowcase + from.height / 2),
+            scale: slot.width / from.width,
+          };
+        };
+        this.motion.scrollTrigger.create({
+          trigger: showcase,
+          start: () => `top ${navHeight()}px`,
+          endTrigger: story,
+          end: 'bottom bottom',
+          pin: true,
+          pinSpacing: false,
+          anticipatePin: 1,
+          onToggle: (self) => showcase.classList.toggle('pinned', self.isActive),
+        });
+        gsap
+          .timeline({
+            defaults: { ease: 'none' },
+            scrollTrigger: {
+              trigger: showcase,
+              start: () => `top ${navHeight()}px`,
+              endTrigger: story,
+              end: 'top 20%',
+              scrub: 1.2,
+              invalidateOnRefresh: true,
+            },
+          })
+          .to(sides, { y: 220, autoAlpha: 0, duration: 0.45, stagger: 0.05 }, 0)
+          .to(hint, { autoAlpha: 0, duration: 0.2 }, 0)
+          .to(center, { x: () => measure().x, y: () => measure().y, scale: () => measure().scale, transformOrigin: '50% 50%', duration: 1 }, 0.05);
+      }
+
+      if (story) {
+        const steps = gsap.utils.toArray<HTMLElement>('.story-step', story);
+        steps.forEach((step, index) => {
+          this.motion.scrollTrigger.create({
+            trigger: step,
+            start: 'top 55%',
+            end: 'bottom 55%',
+            onToggle: (self) => {
+              if (self.isActive) this.storyIndex.set(index);
+            },
+          });
+        });
+      }
+
+      gsap.to('.marquee-track', {
+        xPercent: -50,
+        ease: 'none',
+        duration: 40,
+        repeat: -1,
+      });
+
+      gsap.to('.final-inner', {
+        backgroundPosition: '100% 50%',
+        ease: 'none',
+        scrollTrigger: { trigger: '.final', start: 'top bottom', end: 'bottom top', scrub: true },
+      });
+    }, root);
+  }
+}

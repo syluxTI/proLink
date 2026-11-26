@@ -1,0 +1,123 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { errorMessage } from '../../core/api/api.types';
+import { ProfileService } from '../../core/api/profile.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { BioScreen } from '../../shared/bio-screen/bio-screen';
+import { DeviceFrame } from '../../shared/device-frame/device-frame';
+import { ToastService } from '../../shared/toast/toast';
+import { AuroraScene } from '../../shared/scene/aurora-scene';
+import { TiltDirective } from '../../shared/motion/tilt.directive';
+import { RevealDirective } from '../../shared/motion/reveal.directive';
+import { MagneticDirective } from '../../shared/motion/magnetic.directive';
+
+const USERNAME_PATTERN = /^[a-z0-9](?:[a-z0-9._-]{1,28}[a-z0-9])$/;
+
+@Component({
+  selector: 'app-onboarding',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FormsModule, DeviceFrame, BioScreen, AuroraScene, TiltDirective, RevealDirective, MagneticDirective],
+  templateUrl: './onboarding.html',
+  styleUrl: './onboarding.scss',
+})
+export class Onboarding {
+  private readonly auth = inject(AuthService);
+  private readonly profiles = inject(ProfileService);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
+
+  readonly username = signal(suggestUsername(this.auth.user()?.email ?? ''));
+  readonly displayName = signal(this.auth.user()?.name ?? '');
+  readonly headline = signal('');
+  readonly availability = signal<'idle' | 'checking' | 'available' | 'taken' | 'invalid'>('idle');
+  readonly availabilityMessage = signal('');
+  readonly submitting = signal(false);
+  readonly error = signal<string | null>(null);
+
+  readonly normalized = computed(() => this.username().trim().toLowerCase());
+  readonly valid = computed(() => USERNAME_PATTERN.test(this.normalized()) && this.displayName().trim().length > 0);
+  readonly origin = typeof location !== 'undefined' ? location.host : 'lync';
+
+  readonly preview = computed(() => ({
+    username: this.normalized() || 'voce',
+    displayName: this.displayName().trim(),
+    headline: this.headline().trim() || null,
+    bio: null,
+    avatarUrl: this.auth.user()?.avatarUrl ?? null,
+    theme: 'SYSTEM' as const,
+    accentColor: '#0066FF',
+    links: [],
+  }));
+
+  private checkTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor() {
+    if (this.auth.user()?.hasProfile) {
+      void this.router.navigateByUrl('/app');
+    }
+    effect(() => {
+      const value = this.normalized();
+      untracked(() => this.scheduleCheck(value));
+    });
+  }
+
+  private scheduleCheck(value: string): void {
+    if (this.checkTimer) clearTimeout(this.checkTimer);
+    if (!value) {
+      this.availability.set('idle');
+      return;
+    }
+    if (!USERNAME_PATTERN.test(value)) {
+      this.availability.set('invalid');
+      this.availabilityMessage.set('Use 3 a 30 caracteres: letras minúsculas, números, ponto, hífen ou underline.');
+      return;
+    }
+    this.availability.set('checking');
+    this.checkTimer = setTimeout(async () => {
+      try {
+        const result = await this.profiles.checkUsername(value);
+        if (this.normalized() !== value) return;
+        this.availability.set(result.available ? 'available' : 'taken');
+        this.availabilityMessage.set(result.available ? 'Disponível' : 'Esse nome já está em uso.');
+      } catch (error) {
+        if (this.normalized() !== value) return;
+        this.availability.set('invalid');
+        this.availabilityMessage.set(errorMessage(error, 'Nome inválido.'));
+      }
+    }, 350);
+  }
+
+  async submit(): Promise<void> {
+    if (!this.valid() || this.submitting()) return;
+    this.submitting.set(true);
+    this.error.set(null);
+    try {
+      const profile = await this.profiles.create({
+        username: this.normalized(),
+        displayName: this.displayName().trim(),
+        headline: this.headline().trim() || null,
+        avatarUrl: this.auth.user()?.avatarUrl ?? null,
+      });
+      this.auth.patchUser({ hasProfile: true, username: profile.username });
+      this.toast.success('Sua página foi criada!');
+      await this.router.navigateByUrl('/app');
+    } catch (error) {
+      this.error.set(errorMessage(error, 'Não foi possível criar sua página.'));
+    } finally {
+      this.submitting.set(false);
+    }
+  }
+}
+
+function suggestUsername(email: string): string {
+  const local = email.split('@')[0] ?? '';
+  const cleaned = local
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9._-]/g, '')
+    .replace(/[._-]{2,}/g, '.')
+    .replace(/^[._-]+|[._-]+$/g, '');
+  return cleaned.slice(0, 30);
+}

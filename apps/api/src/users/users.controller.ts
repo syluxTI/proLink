@@ -1,0 +1,53 @@
+import { Controller, Delete, Get, HttpCode, HttpStatus, NotFoundException, Res } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
+import { CurrentUser, type AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { TokenService } from '../auth/token.service.js';
+
+@ApiTags('users')
+@ApiBearerAuth()
+@Controller('me')
+export class UsersController {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tokens: TokenService,
+  ) {}
+
+  @Get()
+  async me(@CurrentUser() current: AuthenticatedUser) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: current.id },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        avatarUrl: true,
+        role: true,
+        createdAt: true,
+        identities: { select: { provider: true, createdAt: true } },
+        profile: { select: { username: true } },
+      },
+    });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    const { profile, ...rest } = user;
+    return { ...rest, hasProfile: profile !== null, username: profile?.username ?? null };
+  }
+
+  @Delete()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deleteAccount(@CurrentUser() current: AuthenticatedUser, @Res({ passthrough: true }) res: Response) {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.profile.deleteMany({ where: { userId: current.id } });
+      await tx.identity.deleteMany({ where: { userId: current.id } });
+      await tx.user.update({
+        where: { id: current.id },
+        data: { deletedAt: new Date(), email: `deleted+${current.id}@lync.invalid`, name: null, avatarUrl: null },
+      });
+    });
+    await this.tokens.revokeAllForUser(current.id);
+    res.clearCookie('pl_rt', { path: '/api/auth' });
+  }
+}
