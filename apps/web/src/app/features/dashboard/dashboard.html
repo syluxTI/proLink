@@ -4,9 +4,11 @@
   }
 </app-top-nav>
 
+<app-texture />
+
 <main class="container page" [class.tab-telas]="tab() === 'telas'" [class.tab-redes]="tab() === 'redes'" [class.tab-perfil]="tab() === 'perfil'">
   @defer (on idle) {
-    <app-aurora-scene class="page-aurora" [accent]="accentColor()" [intensity]="0.5" [interactive]="false" />
+    <app-aurora-scene class="page-aurora" accent="#F0EEE6" [intensity]="0.4" [interactive]="false" />
   }
   @if (loading()) {
     <div class="loading" aria-busy="true"><span class="spinner"></span></div>
@@ -31,9 +33,9 @@
       </header>
 
       <div class="stats pane pane-redes pane-perfil">
-        <div class="stat"><span class="value" [appCountUp]="profile()!.views">0</span><span class="label">visitas</span></div>
-        <div class="stat"><span class="value" [appCountUp]="totalClicks()">0</span><span class="label">cliques</span></div>
-        <div class="stat"><span class="value" [appCountUp]="links().length">0</span><span class="label">redes</span></div>
+        <div class="stat"><span class="value" [appCountUp]="profile()!.views">0</span><span class="label micro">visitas</span></div>
+        <div class="stat"><span class="value" [appCountUp]="totalClicks()">0</span><span class="label micro">cliques</span></div>
+        <div class="stat"><span class="value" [appCountUp]="links().length">0</span><span class="label micro">redes</span></div>
       </div>
 
       <section class="card block pane pane-redes">
@@ -85,7 +87,7 @@
         <div class="block-head">
           <h2>Perfil</h2>
           @if (dirty()) {
-            <span class="unsaved">Alterações não salvas</span>
+            <span class="unsaved micro">Alterações não salvas</span>
           }
         </div>
 

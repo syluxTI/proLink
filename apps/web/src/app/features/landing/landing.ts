@@ -10,6 +10,8 @@ import { DeviceFrame } from '../../shared/device-frame/device-frame';
 import { MagneticDirective } from '../../shared/motion/magnetic.directive';
 import { RevealDirective } from '../../shared/motion/reveal.directive';
 import { PlatformIcon } from '../../shared/platform-icon/platform-icon';
+import { Logo } from '../../shared/brand/logo';
+import { Texture } from '../../shared/texture/texture';
 import { AuroraScene } from '../../shared/scene/aurora-scene';
 import { HeroScene } from '../../shared/scene/hero-scene';
 import { ToastService } from '../../shared/toast/toast';
@@ -19,7 +21,7 @@ import { DEMO_BIOS } from './demo-data';
 @Component({
   selector: 'app-landing',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TopNav, DeviceFrame, BioScreen, PlatformIcon, AuroraScene, HeroScene, MagneticDirective, RevealDirective],
+  imports: [RouterLink, TopNav, Texture, Logo, DeviceFrame, BioScreen, PlatformIcon, AuroraScene, HeroScene, MagneticDirective, RevealDirective],
   templateUrl: './landing.html',
   styleUrl: './landing.scss',
 })
@@ -39,7 +41,7 @@ export class Landing {
   readonly storySteps = [
     { title: 'Entre em segundos', text: 'Login com Google ou Apple. Sem senha para lembrar, sem formulário longo.' },
     { title: 'Adicione suas redes', text: 'Instagram, WhatsApp, LinkedIn, YouTube, GitHub e mais. Só o @ já basta.' },
-    { title: 'Compartilhe um link', text: 'Seu endereço fica em lync/seunome. Coloque na bio e pronto.' },
+    { title: 'Compartilhe um link', text: 'Seu endereço fica em loopgate/seunome. Coloque na bio e pronto.' },
   ];
 
   readonly heroTitle = viewChild<ElementRef<HTMLElement>>('heroTitle');

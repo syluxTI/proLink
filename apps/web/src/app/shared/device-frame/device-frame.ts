@@ -29,11 +29,11 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       aspect-ratio: 9 / 19.2;
       border-radius: calc(var(--device-width) * 0.155);
       padding: calc(var(--device-width) * 0.028);
-      background: linear-gradient(160deg, #3a3a3c 0%, #1c1c1e 40%, #0b0b0c 100%);
+      background: linear-gradient(160deg, rgba(240, 238, 230, 0.22) 0%, rgba(240, 238, 230, 0.07) 40%, var(--ink) 100%);
       box-shadow:
-        inset 0 0 0 1.5px rgba(255, 255, 255, 0.12),
-        0 40px 100px rgba(0, 0, 0, 0.32),
-        0 10px 30px rgba(0, 0, 0, 0.18);
+        inset 0 0 0 1px rgba(240, 238, 230, 0.16),
+        0 50px 130px rgba(0, 0, 0, 0.7),
+        0 14px 40px rgba(0, 0, 0, 0.4);
     }
     .viewport {
       position: relative;
@@ -41,7 +41,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       height: 100%;
       border-radius: calc(var(--device-width) * 0.13);
       overflow: hidden;
-      background: #000;
+      background: var(--ink);
       box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.8);
     }
     .island {
@@ -59,7 +59,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     .button {
       position: absolute;
       width: 3px;
-      background: #2c2c2e;
+      background: rgba(240, 238, 230, 0.16);
       border-radius: 2px;
     }
     .power {

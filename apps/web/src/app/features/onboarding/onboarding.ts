@@ -7,6 +7,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { BioScreen } from '../../shared/bio-screen/bio-screen';
 import { DeviceFrame } from '../../shared/device-frame/device-frame';
 import { ToastService } from '../../shared/toast/toast';
+import { Texture } from '../../shared/texture/texture';
 import { AuroraScene } from '../../shared/scene/aurora-scene';
 import { TiltDirective } from '../../shared/motion/tilt.directive';
 import { RevealDirective } from '../../shared/motion/reveal.directive';
@@ -17,7 +18,7 @@ const USERNAME_PATTERN = /^[a-z0-9](?:[a-z0-9._-]{1,28}[a-z0-9])$/;
 @Component({
   selector: 'app-onboarding',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DeviceFrame, BioScreen, AuroraScene, TiltDirective, RevealDirective, MagneticDirective],
+  imports: [FormsModule, DeviceFrame, BioScreen, AuroraScene, Texture, TiltDirective, RevealDirective, MagneticDirective],
   templateUrl: './onboarding.html',
   styleUrl: './onboarding.scss',
 })
@@ -37,7 +38,7 @@ export class Onboarding {
 
   readonly normalized = computed(() => this.username().trim().toLowerCase());
   readonly valid = computed(() => USERNAME_PATTERN.test(this.normalized()) && this.displayName().trim().length > 0);
-  readonly origin = typeof location !== 'undefined' ? location.host : 'lync';
+  readonly origin = typeof location !== 'undefined' ? location.host : 'loopgate';
 
   readonly preview = computed(() => ({
     username: this.normalized() || 'voce',

@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, inject
 import { animate, stagger } from 'animejs';
 import { MotionService } from '../../core/motion/motion';
 import { MagneticDirective } from '../../shared/motion/magnetic.directive';
+import { Logo } from '../../shared/brand/logo';
+import { Texture } from '../../shared/texture/texture';
 import { AuroraScene } from '../../shared/scene/aurora-scene';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -14,7 +16,7 @@ import { ToastService } from '../../shared/toast/toast';
 @Component({
   selector: 'app-login',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, AuroraScene, MagneticDirective],
+  imports: [FormsModule, RouterLink, AuroraScene, MagneticDirective, Logo, Texture],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })

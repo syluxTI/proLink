@@ -126,7 +126,7 @@ export class PreviewService {
           redirect: 'manual',
           signal: controller.signal,
           headers: {
-            'user-agent': 'Mozilla/5.0 (compatible; LyncBot/1.0; +https://lync.app)',
+            'user-agent': 'Mozilla/5.0 (compatible; LoopGateBot/1.0; +https://loopgate.app)',
             accept: 'text/html,application/xhtml+xml',
             'accept-language': 'pt-BR,pt;q=0.9,en;q=0.8',
           },

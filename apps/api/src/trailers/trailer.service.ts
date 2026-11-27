@@ -30,7 +30,7 @@ export interface TrailerResult {
   model: string | null;
 }
 
-const HYPE_PROMPT = `Você é o Lync AI e escreve trailers ULTRARRÁPIDOS (estilo brainrot/dopamina) para apresentar a rede social ou site de uma pessoa dentro de uma mini tela.
+const HYPE_PROMPT = `Você é o LoopGate AI e escreve trailers ULTRARRÁPIDOS (estilo brainrot/dopamina) para apresentar a rede social ou site de uma pessoa dentro de uma mini tela.
 Objetivo: em poucos segundos quem assiste entende tudo o que a pessoa faz e por que vale seguir.
 Regras:
 - Português do Brasil. 9 a 12 cenas, cada uma com 700 a 1300 ms. Frases curtíssimas (até 4 palavras nas cenas statement/title, listas com 3 a 4 itens de 1 a 2 palavras).

@@ -1,11 +1,12 @@
 <app-top-nav class="floating-nav" />
+<app-texture />
 
 <div class="smooth-wrapper" #wrapper>
 <div class="smooth-content" #content>
 <main>
   <section class="hero">
     @defer (on idle) {
-      <app-aurora-scene accent="#0066FF" [intensity]="0.9" />
+      <app-aurora-scene accent="#F0EEE6" [intensity]="0.55" />
       @if (!compact()) {
         <app-hero-scene />
       }
@@ -126,7 +127,7 @@
   <section class="final">
     <div class="container final-inner">
       @defer (on viewport) {
-        <app-aurora-scene accent="#5E5CE6" [intensity]="0.8" />
+        <app-aurora-scene accent="#E7E4DA" [intensity]="0.5" />
       } @placeholder {
         <span></span>
       }
@@ -140,8 +141,8 @@
 </main>
 
 <footer class="footer container">
-  <img src="lync.png" alt="Lync" class="footer-logo" width="72" height="22" loading="lazy" />
-  <span class="muted">Angular · NestJS · Postgres · Three.js · GSAP · anime.js</span>
+  <app-logo class="footer-logo" [height]="24" />
+  <span class="micro">© 2026 LoopGate · Angular · NestJS · Postgres · Three.js · GSAP</span>
 </footer>
 </div>
 </div>

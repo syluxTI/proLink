@@ -41,6 +41,7 @@ export const RESERVED_USERNAMES = new Set([
   'terms',
   'privacy',
   'lync',
+  'loopgate',
   'www',
   'mail',
   'null',

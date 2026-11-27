@@ -4,28 +4,31 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
 import { NavigationEnd } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { Logo } from '../brand/logo';
 
 @Component({
   selector: 'app-top-nav',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, Logo],
   template: `
     <header class="nav">
-      <div class="container inner">
-        <a routerLink="/" class="brand" aria-label="Lync, página inicial">
-          <img src="lync.png" alt="Lync" class="wordmark" width="84" height="26" />
-        </a>
-        <nav class="actions">
-          <ng-content />
-          @if (auth.isAuthenticated()) {
-            @if (!onDashboard()) {
-              <a routerLink="/app" class="btn btn-primary btn-sm">Meu painel</a>
+      <div class="container shell">
+        <div class="pill">
+          <a routerLink="/" class="brand" aria-label="LoopGate, página inicial">
+            <app-logo />
+          </a>
+          <nav class="actions">
+            <ng-content />
+            @if (auth.isAuthenticated()) {
+              @if (!onDashboard()) {
+                <a routerLink="/app" class="btn btn-primary btn-sm">Meu painel</a>
+              }
+              <button type="button" class="btn btn-ghost btn-sm" (click)="auth.logout()">Sair</button>
+            } @else {
+              <a routerLink="/entrar" class="btn btn-primary btn-sm">Entrar</a>
             }
-            <button type="button" class="btn btn-ghost btn-sm" (click)="auth.logout()">Sair</button>
-          } @else {
-            <a routerLink="/entrar" class="btn btn-primary btn-sm">Entrar</a>
-          }
-        </nav>
+          </nav>
+        </div>
       </div>
     </header>
   `,
@@ -34,45 +37,59 @@ import { AuthService } from '../../core/auth/auth.service';
       position: sticky;
       top: 0;
       z-index: 50;
-      background: var(--glass);
-      backdrop-filter: saturate(180%) blur(20px);
-      -webkit-backdrop-filter: saturate(180%) blur(20px);
-      border-bottom: 1px solid var(--border);
+      padding-block: 14px;
     }
-    .inner {
+    .shell {
+      display: flex;
+    }
+    .pill {
+      flex: 1;
+      min-width: 0;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: 56px;
+      gap: 12px;
+      padding: 7px 7px 7px 20px;
+      border-radius: 999px;
+      background: rgba(7, 7, 8, 0.5);
+      backdrop-filter: blur(26px) saturate(180%);
+      -webkit-backdrop-filter: blur(26px) saturate(180%);
+      border: 1px solid var(--line);
+      box-shadow: inset 0 1px 0 rgba(240, 238, 230, 0.12), 0 20px 60px rgba(0, 0, 0, 0.5);
+    }
+    .brand app-logo {
+      --logo-height: 16px;
     }
     .brand {
       display: inline-flex;
       align-items: center;
+      transition: opacity 0.4s var(--ease);
     }
-    .wordmark {
-      height: 26px;
-      width: auto;
-      display: block;
+    .brand:hover {
+      opacity: 0.72;
     }
     .actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
     @media (max-width: 600px) {
-      .inner {
-        height: 52px;
+      .nav {
+        padding-block: 10px;
       }
-      .wordmark {
-        height: 22px;
+      .pill {
+        padding: 6px 6px 6px 16px;
+      }
+      .brand app-logo {
+        --logo-height: 14px;
       }
       .actions {
-        gap: 6px;
+        gap: 4px;
       }
       .actions .btn {
-        height: 36px;
-        padding-inline: 12px;
-        font-size: 13px;
+        height: 32px;
+        padding-inline: 14px;
+        font-size: 12px;
       }
     }
   `,

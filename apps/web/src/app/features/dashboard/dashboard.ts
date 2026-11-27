@@ -20,6 +20,7 @@ import { BioScreen, type BioData } from '../../shared/bio-screen/bio-screen';
 import { DeviceFrame } from '../../shared/device-frame/device-frame';
 import { PlatformIcon } from '../../shared/platform-icon/platform-icon';
 import { ToastService } from '../../shared/toast/toast';
+import { Texture } from '../../shared/texture/texture';
 import { TopNav } from '../../shared/top-nav/top-nav';
 import { LinkEditor, type LinkEditorResult } from './link-editor/link-editor';
 import { TrailerSheet } from './trailer-sheet/trailer-sheet';
@@ -31,7 +32,7 @@ const ACCENTS = ['#0066FF', '#5E5CE6', '#AF52DE', '#FF2D55', '#FF9500', '#34C759
 @Component({
   selector: 'app-dashboard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, TopNav, DeviceFrame, BioScreen, PlatformIcon, LinkEditor, CdkDropList, CdkDrag, CdkDragHandle, CountUpDirective, MagneticDirective, TiltDirective, AuroraScene, TrailerSheet, BioBackground, ImagePicker],
+  imports: [FormsModule, RouterLink, TopNav, Texture, DeviceFrame, BioScreen, PlatformIcon, LinkEditor, CdkDropList, CdkDrag, CdkDragHandle, CountUpDirective, MagneticDirective, TiltDirective, AuroraScene, TrailerSheet, BioBackground, ImagePicker],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
@@ -447,7 +448,7 @@ export class Dashboard {
       const updated = await this.linksApi.generateTrailer(link.id, notes || undefined, mode);
       this.links.update((list) => list.map((l) => (l.id === updated.id ? updated : l)));
       this.trailerLink.set(updated);
-      this.toast.success(updated.trailer?.source === 'claude' ? (mode === 'hype' ? 'Lync AI montou seu trailer.' : 'Trailer gerado com o Claude.') : 'Trailer gerado.');
+      this.toast.success(updated.trailer?.source === 'claude' ? (mode === 'hype' ? 'LoopGate AI montou seu trailer.' : 'Trailer gerado com o Claude.') : 'Trailer gerado.');
     } catch (error) {
       this.trailerError.set(errorMessage(error, 'Não foi possível gerar o trailer.'));
     } finally {

@@ -1,11 +1,12 @@
 <main class="page">
+  <app-texture />
   @defer (on idle) {
-    <app-aurora-scene accent="#0066FF" [intensity]="0.85" />
+    <app-aurora-scene accent="#F0EEE6" [intensity]="0.5" />
   }
   <a routerLink="/" class="back btn btn-glass btn-sm">‹ Voltar</a>
   <section class="glass panel" #panel>
-    <img src="lync.png" alt="Lync" class="logo" width="160" height="50" />
-    <h1>Entrar no Lync</h1>
+    <app-logo class="logo" [height]="26" />
+    <h1>Entrar no LoopGate</h1>
     <p class="muted">Use sua conta Google ou Apple. Criamos sua página na hora.</p>
 
     @if (!providers()) {
@@ -28,7 +29,7 @@
 
       @if (providers()!.dev) {
         <form class="dev" (ngSubmit)="signInWithDev()">
-          <p class="dev-title">Login de desenvolvimento</p>
+          <p class="dev-title micro">Login de desenvolvimento</p>
           <div class="field">
             <label for="dev-email">E-mail</label>
             <input id="dev-email" type="email" name="email" required autocomplete="off" [ngModel]="devEmail()" (ngModelChange)="devEmail.set($event)" placeholder="voce@exemplo.com" />

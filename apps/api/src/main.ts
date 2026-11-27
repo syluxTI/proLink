@@ -60,7 +60,7 @@ async function bootstrap(): Promise<void> {
   if (env.nodeEnv !== 'production') {
     const document = SwaggerModule.createDocument(
       app,
-      new DocumentBuilder().setTitle('Lync API').setVersion('1.0').addBearerAuth().build(),
+      new DocumentBuilder().setTitle('LoopGate API').setVersion('1.0').addBearerAuth().build(),
     );
     SwaggerModule.setup(`${env.apiPrefix}/docs`, app, document);
   }

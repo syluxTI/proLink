@@ -72,7 +72,7 @@ export class PublicPage {
       const data = await this.service.getPage(username);
       this.page.set(data);
       this.status.set('ready');
-      this.title.setTitle(`${data.displayName} — Lync`);
+      this.title.setTitle(`${data.displayName} — LoopGate`);
       afterNextRender(() => this.enter(), { injector: this.injector });
     } catch {
       this.status.set('missing');

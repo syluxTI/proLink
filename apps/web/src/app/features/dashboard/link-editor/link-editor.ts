@@ -72,12 +72,12 @@ export interface LinkEditorResult {
           <div class="field">
             <label>Capa da telinha <span class="opt">opcional</span></label>
             <app-image-picker kind="cover" placeholder="Imagem ou vídeo da telinha" [allowVideo]="true" [value]="cover()" [muted]="coverMuted()" (valueChange)="cover.set($event)" (mutedChange)="coverMuted.set($event)">
-              <button type="button" class="btn btn-sm lync" (click)="submit(true)" [disabled]="!canSubmit() || busy()" title="O Lync AI acessa o link, analisa o conteúdo e monta um trailer ultrarrápido">
+              <button type="button" class="btn btn-sm loopgate-ai" (click)="submit(true)" [disabled]="!canSubmit() || busy()" title="O LoopGate AI acessa o link, analisa o conteúdo e monta um trailer ultrarrápido">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8L12 3zm6.5 10l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3z" fill="currentColor"/></svg>
-                Deixe com o Lync AI
+                Deixe com o LoopGate AI
               </button>
             </app-image-picker>
-            <span class="hint">Vídeo de até 10 s roda em loop na telinha; o botão de áudio define se toca com som. Ou deixe o Lync AI analisar o link e criar um trailer ultrarrápido.</span>
+            <span class="hint">Vídeo de até 10 s roda em loop na telinha; o botão de áudio define se toca com som. Ou deixe o LoopGate AI analisar o link e criar um trailer ultrarrápido.</span>
           </div>
 
           <div class="field">

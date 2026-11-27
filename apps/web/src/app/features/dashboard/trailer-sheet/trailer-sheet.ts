@@ -41,7 +41,7 @@ import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
       <div class="field">
         <label>Ritmo</label>
         <div class="segmented" role="radiogroup" aria-label="Ritmo do trailer">
-          <button type="button" role="radio" [attr.aria-checked]="mode() === 'hype'" [class.active]="mode() === 'hype'" (click)="mode.set('hype')">⚡ Lync AI rápido</button>
+          <button type="button" role="radio" [attr.aria-checked]="mode() === 'hype'" [class.active]="mode() === 'hype'" (click)="mode.set('hype')">⚡ LoopGate AI rápido</button>
           <button type="button" role="radio" [attr.aria-checked]="mode() === 'standard'" [class.active]="mode() === 'standard'" (click)="mode.set('standard')">Clássico</button>
         </div>
         <span class="hint">O rápido tem 9 a 12 cenas de menos de 1,3 s, estilo brainrot: em segundos a pessoa entende toda a sua página.</span>
@@ -67,7 +67,7 @@ import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
           @if (busy()) {
             <span class="spinner small"></span> Gerando…
           } @else {
-            ✦ {{ link().trailer ? 'Gerar de novo' : mode() === 'hype' ? 'Deixe com o Lync AI' : claude() ? 'Gerar com Claude' : 'Gerar trailer' }}
+            ✦ {{ link().trailer ? 'Gerar de novo' : mode() === 'hype' ? 'Deixe com o LoopGate AI' : claude() ? 'Gerar com Claude' : 'Gerar trailer' }}
           }
         </button>
       </div>

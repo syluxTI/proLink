@@ -77,7 +77,7 @@ void main() {
   `,
 })
 export class AuroraScene {
-  readonly accent = input('#0066FF');
+  readonly accent = input('#F0EEE6');
   readonly intensity = input(1);
   readonly interactive = input(true);
 
@@ -206,7 +206,7 @@ export class AuroraScene {
     const c1 = new Color().setHSL(hsl.h, Math.min(1, hsl.s * 0.9), dark ? 0.32 : 0.74);
     const c2 = new Color().setHSL((hsl.h + 0.12) % 1, Math.min(1, hsl.s * 0.95), dark ? 0.27 : 0.8);
     const c3 = new Color().setHSL((hsl.h + 0.86) % 1, Math.min(1, hsl.s * 0.85), dark ? 0.22 : 0.84);
-    (this.material.uniforms['uBg']!.value as Color).set(dark ? '#000000' : '#f5f5f7');
+    (this.material.uniforms['uBg']!.value as Color).set(dark ? '#070708' : '#f0eee6');
     (this.material.uniforms['uC1']!.value as Color).copy(c1);
     (this.material.uniforms['uC2']!.value as Color).copy(c2);
     (this.material.uniforms['uC3']!.value as Color).copy(c3);

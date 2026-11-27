@@ -1,15 +1,14 @@
 {
-  "name": "lync",
+  "name": "loopgate",
   "version": "1.0.0",
   "private": true,
-  "description": "Lync: sua bio na internet, com todas as redes em uma tela.",
+  "description": "LoopGate: sua bio na internet, com todas as redes em uma tela.",
   "scripts": {
     "install:all": "npm --prefix apps/api install && npm --prefix apps/web install",
     "db:up": "docker compose up -d db",
     "db:migrate": "npm --prefix apps/api run prisma:migrate",
     "db:studio": "npm --prefix apps/api run prisma:studio",
-    "dev:api": "npm --prefix apps/api run start:dev",
-    "dev:web": "npm --prefix apps/web start",
+    "dev": "npm --prefix apps/web start && npm --prefix apps/api run start:dev",
     "build": "npm --prefix apps/api run build && npm --prefix apps/web run build",
     "test": "npm --prefix apps/api test",
     "lint": "npm --prefix apps/api run lint",

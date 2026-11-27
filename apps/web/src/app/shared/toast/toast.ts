@@ -51,24 +51,24 @@ export class ToastService {
       align-items: center;
     }
     .toast {
-      padding: 12px 18px;
+      padding: 12px 22px;
       border-radius: 999px;
-      background: var(--text);
-      color: var(--bg);
-      font-size: 14px;
+      background: var(--paper);
+      color: var(--ink);
+      font-size: 13px;
       font-weight: 500;
-      box-shadow: var(--shadow-m);
-      animation: toast-in 0.4s var(--ease) both;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+      animation: toast-in 0.55s var(--ease) both;
       max-width: 100%;
       text-align: center;
     }
     .toast.success {
-      background: var(--success);
-      color: #fff;
+      background: var(--ok);
+      color: var(--paper);
     }
     .toast.error {
-      background: var(--danger);
-      color: #fff;
+      background: var(--hot);
+      color: var(--ink);
     }
     @keyframes toast-in {
       from {
