@@ -57,7 +57,7 @@ export class ToastService {
       color: var(--accent-contrast);
       font-size: 13px;
       font-weight: 500;
-      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+      box-shadow: 0 24px 70px rgba(var(--shadow-rgb), var(--shadow-a-065, 0.65));
       animation: toast-in 0.55s var(--ease) both;
       max-width: 100%;
       text-align: center;

@@ -399,7 +399,7 @@
   padding: 16px;
   border-radius: var(--radius-l);
   background: var(--text);
-  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.62);
+  box-shadow: 0 28px 90px rgba(var(--shadow-rgb), var(--shadow-a-062, 0.62));
 
   figcaption {
     color: rgba(var(--bg-rgb), 0.45);
