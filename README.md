@@ -14,13 +14,13 @@ Sua bio na internet: a pessoa entra com Google ou Apple, cadastra as redes socia
 ## Estrutura
 
 ```
-lync/
+loopgate/
 ├── apps/
 │   ├── api/        NestJS + Prisma (porta 3000, prefixo /api)
-│   └── web/        Angular + nginx (porta 8080 no Docker, 4200 em dev)
+│   └── web/        Angular + nginx (porta 8080 no container, publicada em WEB_PORT; 4200 em dev)
 ├── docker-compose.yml
 ├── .env.example    variáveis do Compose (produção)
-└── package.json    atalhos (npm run dev:api, dev:web, up, down…)
+└── package.json    atalhos (npm run db:up, dev:api, dev:web, up, down, logs…)
 ```
 
 ### Motion e visual
@@ -33,7 +33,7 @@ lync/
 
 - A página pública é uma **galeria de mini telas**: cada rede vira um tile (tamanhos P, Larga, Alta, Grande) em uma grade dentro do aparelho. O tile mostra um **mini trailer em loop** quando existe, ou um preview estático (Open Graph da página + logo da plataforma).
 - **Página pública sem simulação de celular**: cabeçalho limpo e galeria em container centralizado no desktop (4 colunas, tiles grandes, lightbox ao tocar) e tela cheia compacta no celular (2 colunas, 6 px de espaçamento). **Fundo personalizável** por perfil (`background`): aurora, gradiente, cor sólida ou imagem, com até 3 cores, ângulo e escurecimento; a cor do texto se adapta à luminância do fundo.
-- **Lync AI (trailer ultrarrápido)**: no editor da rede, o botão "Deixe com o Lync AI" salva o link, o backend acessa a URL, extrai títulos e texto visível da página (além do Open Graph) e pede ao Claude um roteiro de 9 a 12 cenas de 0,7 a 1,3 s em `mood: hype`, com visual agressivo no player. Também disponível na sheet de trailer como ritmo "Lync AI rápido" (o clássico continua).
+- **LoopGate AI (trailer ultrarrápido)**: no editor da rede, o botão "Deixe com o LoopGate AI" salva o link, o backend acessa a URL, extrai títulos e texto visível da página (além do Open Graph) e pede ao Claude um roteiro de 9 a 12 cenas de 0,7 a 1,3 s em `mood: hype`, com visual agressivo no player. Também disponível na sheet de trailer como ritmo "LoopGate AI rápido" (o clássico continua).
 - **Vídeo na telinha**: a capa aceita vídeo MP4/WebM de até 10 s e 25 MB (duração validada no cliente e no servidor pelos átomos do MP4 / EBML do WebM, com `ffprobe` como reserva no Docker). Toca em loop no tile; um botão pequeno define áudio ativado/desativado (`coverMuted`). Navegadores só liberam som após interação, então o tile tenta tocar com som e cai para mudo se bloqueado.
 - **Upload de imagens** (foto de perfil, imagem de fundo e capa de cada telinha): `POST /api/me/uploads?kind=avatar|background|cover` (multipart, até 5 MB). O servidor valida o conteúdo real com `sharp`, redimensiona, remove metadados e converte para WebP; os arquivos ficam em `UPLOADS_DIR` (volume `uploads_data` no Docker) e são servidos em `/api/uploads/...` com cache longo e CSP restritiva. URLs https externas continuam aceitas.
 - **Modo de edição** no painel: botão "Editar layout" ativa o arraste direto no aparelho (CDK drag-drop + Flip), com badges para remover, mudar o tamanho (⤢) e gerar o trailer (✦).
@@ -54,6 +54,8 @@ lync/
 | `/`            | Landing com mockups interativos                      |
 | `/entrar`      | Login Google / Apple (+ login dev quando habilitado) |
 | `/planos`      | Planos, preços e como funciona o pagamento (público) |
+| `/privacidade` | Política de privacidade (público)                    |
+| `/termos`      | Termos de serviço (público)                          |
 | `/app/comecar` | Onboarding: escolha do endereço e nome               |
 | `/app`         | Painel: redes, perfil, tema, cor, prévia ao vivo     |
 | `/app/assinatura` | Assinatura: plano atual, checkout Pix e histórico |
@@ -120,11 +122,18 @@ Depois:
 
 ```bash
 npm run db:migrate
-npm run dev:api
-npm run dev:web
+```
+
+Os dois servidores ficam em primeiro plano, então rode cada um no seu terminal:
+
+```bash
+npm run dev:api   # NestJS em http://localhost:3000 (prefixo /api)
+npm run dev:web   # Angular em http://localhost:4200
 ```
 
 Abra `http://localhost:4200`. O dev server do Angular faz proxy de `/api` para `http://127.0.0.1:3000`.
+
+Se a API responder 503 `database unreachable`, verifique se a 5432 não está ocupada por outro stack do Postgres.
 
 ## Rodando com Docker (produção)
 
@@ -134,7 +143,7 @@ cp .env.example .env
 
 Preencha o `.env` da raiz:
 
-- `WEB_ORIGIN`: origem pública do site (ex.: `https://lync.seudominio.com`). Em produção a API exige `https`.
+- `WEB_ORIGIN`: origem pública do site (ex.: `https://loopgate.sylux.com.br`). Em produção a API exige `https`.
 - `JWT_ACCESS_SECRET`: 32+ caracteres aleatórios (`openssl rand -base64 48`).
 - `POSTGRES_PASSWORD`: senha forte do banco.
 - `GOOGLE_CLIENT_ID` e/ou `APPLE_CLIENT_ID`: ao menos um é obrigatório em produção.
@@ -146,7 +155,7 @@ npm run up
 npm run logs
 ```
 
-O site sobe em `http://localhost:8080` (coloque um proxy reverso com TLS na frente, como Caddy ou Traefik). A API aplica as migrations do Prisma automaticamente ao iniciar. O banco só é exposto em `127.0.0.1:5432`.
+O site sobe na porta do `WEB_PORT` do `.env` da raiz, `http://localhost:8080` por padrão (coloque um proxy reverso com TLS na frente, como Caddy ou Traefik). Se a 8080 do host já estiver ocupada, use outra — por exemplo `WEB_PORT=8089` e `WEB_ORIGIN=http://localhost:8089`. A API aplica as migrations do Prisma automaticamente ao iniciar. O banco só é exposto em `127.0.0.1:5432`.
 
 ## Credenciais de login
 
@@ -158,7 +167,7 @@ O site sobe em `http://localhost:8080` (coloque um proxy reverso com TLS na fren
 
 ### Apple
 
-1. Em [developer.apple.com](https://developer.apple.com/account/resources/identifiers/list/serviceId) crie um App ID com "Sign in with Apple" e depois um **Services ID** (ex.: `com.seudominio.lync.web`).
+1. Em [developer.apple.com](https://developer.apple.com/account/resources/identifiers/list/serviceId) crie um App ID com "Sign in with Apple" e depois um **Services ID** (ex.: `com.seudominio.loopgate.web`).
 2. Configure o Services ID com o domínio do site e a Return URL `https://seudominio.com/entrar`. A Apple não aceita `localhost`; para testar localmente use um túnel HTTPS (ngrok, cloudflared) e cadastre esse domínio.
 3. Copie o identificador do Services ID para `APPLE_CLIENT_ID`. O backend valida o identity token com as chaves públicas JWKS da Apple.
 
