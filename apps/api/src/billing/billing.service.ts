@@ -14,6 +14,7 @@ import { MailService } from '../mail/mail.service.js';
 import { buildWelcomeMail } from '../mail/templates/welcome.js';
 import { formatBrl, planCatalog, type PlanDefinition, type PlanEntitlements } from './plans.js';
 import { payerKey } from './payer-name.js';
+import { buildPixCode } from './pix-brcode.js';
 import type { CheckoutDto } from './dto/billing.dto.js';
 import type { Order, Payment, Subscription } from '../generated/prisma/client.js';
 import type { PlanCode, SubscriptionStatus } from '../generated/prisma/enums.js';
@@ -92,7 +93,7 @@ export class BillingService {
     });
     return {
       subscription: this.view(subscription),
-      pendingOrder: pending ? this.orderView(pending) : null,
+      pending: pending ? this.checkoutView(pending, this.plan(pending.plan)) : null,
       history: history.map((order) => this.orderView(order)),
       ...this.catalog(),
     };
@@ -287,6 +288,19 @@ export class BillingService {
     };
   }
 
+  private pixCode(order: Order): string | null {
+    const { key, receiver, city, postalCode } = this.env.pix;
+    if (!key || !receiver) return null;
+    return buildPixCode({
+      key,
+      receiverName: receiver,
+      city,
+      postalCode,
+      amountCents: order.amountCents,
+      txid: order.reference,
+    });
+  }
+
   private orderView(order: Order): OrderView {
     return {
       id: order.id,
@@ -311,6 +325,7 @@ export class BillingService {
         bank: this.env.pix.bank,
         key: this.env.pix.key,
         receiver: this.env.pix.receiver,
+        brcode: this.pixCode(order),
         amountCents: order.amountCents,
         amountLabel: formatBrl(order.amountCents),
         payerName: order.payerName,

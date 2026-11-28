@@ -9,19 +9,19 @@ export interface ParsedPayment {
 }
 
 const CREDIT_HINTS = [
-  /\brecebeu\b/i,
-  /\brecebid[oa]\b/i,
-  /\bentrou\b/i,
-  /\bcaiu\b/i,
-  /pix\s+recebido/i,
   /transfer[eê]ncia\s+recebida/i,
+  /valor\s+recebido/i,
+  /voc[eê]\s+recebeu\s+(?:uma\s+)?transfer[eê]ncia/i,
+  /pix\s+recebido/i,
+  /dep[oó]sito\s+recebido/i,
 ];
 
 const DEBIT_HINTS = [
-  /voc[eê]\s+(?:enviou|pagou|transferiu)/i,
-  /pix\s+enviado/i,
+  /transfer[eê]ncia\s+realizada/i,
   /transfer[eê]ncia\s+enviada/i,
-  /\benviad[oa]\s+(?:com\s+sucesso|para)\b/i,
+  /valor\s+enviado/i,
+  /pix\s+enviado/i,
+  /voc[eê]\s+(?:enviou|pagou|transferiu)/i,
   /\bpagamento\s+(?:efetuado|realizado)\b/i,
   /\bcompra\s+(?:aprovada|no\s+cr[eé]dito|no\s+d[eé]bito)\b/i,
   /\bfatura\b/i,
@@ -29,17 +29,25 @@ const DEBIT_HINTS = [
   /\bdebitad[oa]\b/i,
 ];
 
+const NAME_WORD = String.raw`[A-ZÀ-Ý][\p{L}'.-]+`;
+const PARTICLE = String.raw`(?:d[aeiou]s?|e|del|di|du|van|von|la|le)`;
+const NAME_RUN = `${NAME_WORD}(?:[ \\t]+(?:${PARTICLE}[ \\t]+)?${NAME_WORD}){1,6}`;
+
 const NAME_PATTERNS: RegExp[] = [
-  /(?:quem\s+(?:te\s+)?(?:enviou|pagou)|pagador|remetente|origem|enviad[oa]\s+por|nome\s+do\s+pagador)\s*[:-]?\s*([^\n]{3,80})/i,
-  /(?:voc[eê]\s+recebeu\s+(?:um\s+pix|uma\s+transfer[eê]ncia)?[^\n]{0,40}?\s)de\s+([^\n]{3,80})/i,
-  /\bde\s+([A-ZÀ-Ý][\p{L}'`´^~.]+(?:\s+[\p{L}'`´^~.]+){1,5})/u,
+  new RegExp(String.raw`voc[eê]\s+recebeu\s+(?:uma\s+)?transfer[eê]ncia\s+de\s+(${NAME_RUN})`, 'iu'),
+  new RegExp(String.raw`transfer[eê]ncia\s+recebida\s+de\s+(${NAME_RUN})`, 'iu'),
+  new RegExp(
+    String.raw`(?:quem\s+(?:te\s+)?(?:enviou|pagou)|pagador|remetente|origem|enviad[oa]\s+por|nome\s+do\s+pagador)\s*[:-]?\s*(${NAME_RUN})`,
+    'iu',
+  ),
+  new RegExp(String.raw`\bde\s+(${NAME_RUN})`, 'u'),
 ];
 
 const DOCUMENT_PATTERN =
   /\d{3}\.\s?\d{3}\.\s?\d{3}-\d{2}|\*{3}\.?\d{3}\.?\d{3}-?\*{2}|\d{3}\.\*{3}\.\d{3}-\d{2}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/;
 
 const NAME_STOPWORDS =
-  /^(?:nubank|nu\s+pagamentos|voc[eê]|pix|transfer[eê]ncia|sua\s+conta|conta|reais|hoje|ontem|valor|chave)\b/i;
+  /^(?:nubank|nu\s+pagamentos|nu\s+empresas|voc[eê]|pix|transfer[eê]ncia|sua\s+conta|conta|reais|hoje|ontem|valor|chave|equipe|ol[áa])\b/i;
 
 export function htmlToText(input: string): string {
   return input
@@ -47,23 +55,32 @@ export function htmlToText(input: string): string {
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/(p|div|tr|td|h[1-6]|li)>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
+    .replace(/&nbsp;|&zwnj;|&zwj;|&shy;/gi, ' ')
     .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"')
     .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
+    .replace(/&[a-z]{2,10};/gi, ' ')
+    .replace(/[​-‍﻿]/g, '')
     .replace(/[ \t ]+/g, ' ')
     .replace(/\n{2,}/g, '\n')
     .trim();
 }
 
-export function parseAmountCents(text: string): number | null {
-  const match = /R\$\s*([\d.]{1,12},\d{2})/.exec(text) ?? /R\$\s*(\d{1,9})(?![\d.,])/.exec(text);
-  if (!match) return null;
-  const digits = match[1].replace(/\./g, '').replace(',', '');
-  const cents = Number.parseInt(match[1].includes(',') ? digits : `${digits}00`, 10);
+function readMoney(raw: string): number | null {
+  const digits = raw.replace(/\./g, '').replace(',', '');
+  const cents = Number.parseInt(raw.includes(',') ? digits : `${digits}00`, 10);
   return Number.isFinite(cents) && cents > 0 ? cents : null;
+}
+
+export function parseAmountCents(text: string, kind: ParsedPaymentKind = 'UNKNOWN'): number | null {
+  if (kind === 'CREDIT') {
+    const anchored = /valor\s+recebido[\s\S]{0,60}?R\$\s*([\d.]{1,12},\d{2})/i.exec(text);
+    if (anchored) return readMoney(anchored[1]);
+  }
+  const match = /R\$\s*([\d.]{1,12},\d{2})/.exec(text) ?? /R\$\s*(\d{1,9})(?![\d.,])/.exec(text);
+  return match ? readMoney(match[1]) : null;
 }
 
 export function detectKind(text: string): ParsedPaymentKind {
@@ -76,10 +93,8 @@ export function detectKind(text: string): ParsedPaymentKind {
 
 function cleanName(raw: string): string | null {
   const name = raw
-    .replace(/\s*[-–—|(].*$/, '')
-    .replace(/\b(?:cpf|cnpj)\b.*$/i, '')
-    .replace(/[^\p{L}\s'`´^~.]/gu, ' ')
     .replace(/\s+/g, ' ')
+    .replace(/[.\s]+$/, '')
     .trim();
   if (name.length < 4 || name.length > 80) return null;
   if (NAME_STOPWORDS.test(name)) return null;
@@ -99,10 +114,11 @@ export function parsePayerName(text: string): string | null {
 
 export function parseNubankEmail(subject: string, body: string): ParsedPayment {
   const text = htmlToText(`${subject}\n${body}`);
+  const kind = detectKind(text);
   return {
-    kind: detectKind(text),
-    amountCents: parseAmountCents(text),
-    payerName: parsePayerName(text),
+    kind,
+    amountCents: parseAmountCents(text, kind),
+    payerName: kind === 'DEBIT' ? null : parsePayerName(text),
     payerDocument: DOCUMENT_PATTERN.exec(text)?.[0] ?? null,
     excerpt: text.slice(0, 400),
   };

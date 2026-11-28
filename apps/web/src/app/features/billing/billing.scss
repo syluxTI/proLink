@@ -382,3 +382,62 @@
     }
   }
 }
+
+.pay {
+  display: grid;
+  grid-template-columns: minmax(240px, 330px) 1fr;
+  gap: clamp(20px, 3vw, 36px);
+  align-items: start;
+}
+
+.qr {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  padding: 16px;
+  border-radius: var(--radius-l);
+  background: var(--paper);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.62);
+
+  figcaption {
+    color: rgba(7, 7, 8, 0.45);
+  }
+}
+
+.pay-side {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.copy-code {
+  align-self: flex-start;
+}
+
+.fallback {
+  line-height: 1.7;
+}
+
+.key-inline {
+  color: var(--text-2);
+  text-transform: none;
+  letter-spacing: 0.02em;
+  word-break: break-all;
+}
+
+@media (max-width: 720px) {
+  .pay {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .qr {
+    width: min(100%, 300px);
+  }
+
+  .copy-code {
+    align-self: stretch;
+  }
+}

@@ -66,6 +66,7 @@ export interface PixInstructions {
   method: 'PIX';
   bank: string;
   key: string;
+  brcode: string | null;
   receiver: string;
   amountCents: number;
   amountLabel: string;
@@ -83,7 +84,7 @@ export interface CheckoutResponse {
 
 export interface BillingOverview extends PlanCatalog {
   subscription: Subscription;
-  pendingOrder: Order | null;
+  pending: CheckoutResponse | null;
   history: Order[];
 }
 

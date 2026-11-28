@@ -19,7 +19,7 @@ export interface AppEnv {
   claudeModel: string;
   uploadsDir: string;
   publicUrl: string;
-  pix: { key?: string; receiver?: string; bank: string };
+  pix: { key?: string; receiver?: string; bank: string; city: string; postalCode?: string };
   annualTrafficBudgetCents: number;
   trialDays: number;
   payments: {
@@ -152,6 +152,8 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
       key: raw.PIX_KEY?.trim() || undefined,
       receiver: raw.PIX_RECEIVER_NAME?.trim() || undefined,
       bank: str(raw, 'PIX_BANK', 'Nubank'),
+      city: str(raw, 'PIX_CITY', 'SAO PAULO'),
+      postalCode: raw.PIX_POSTAL_CODE?.trim() || undefined,
     },
     annualTrafficBudgetCents: int(raw, 'ANNUAL_TRAFFIC_BUDGET_CENTS', 30000),
     trialDays: int(raw, 'TRIAL_DAYS', 30),

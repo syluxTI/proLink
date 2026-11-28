@@ -176,20 +176,40 @@
           </div>
         </header>
 
-        <div class="key">
-          <div>
-            <span class="micro">Chave Pix · {{ pix.bank }}</span>
-            <p class="key-value">{{ pix.key }}</p>
-            <span class="micro">{{ pix.receiver }}</span>
+        @if (pix.brcode; as brcode) {
+          <div class="pay">
+            <figure class="qr">
+              <app-pix-qr [payload]="brcode" />
+              <figcaption class="micro">Aponte a câmera do seu banco</figcaption>
+            </figure>
+            <div class="pay-side">
+              <ol class="steps">
+                <li>Abra o app do seu banco em <strong>Pix &rsaquo; Pagar com QR Code</strong> e aponte para o código.</li>
+                <li>O valor de <strong>{{ pix.amountLabel }}</strong> e o recebedor já vêm preenchidos — é só confirmar.</li>
+                <li>Pague pela conta de <strong>{{ pix.payerName }}</strong>: é esse nome que identifica a sua assinatura.</li>
+              </ol>
+              <button type="button" class="btn btn-glass copy-code" (click)="copyBrcode()">
+                {{ copiedCode() ? 'Código copiado' : 'Copiar código copia e cola' }}
+              </button>
+              <p class="micro fallback">Prefere digitar? Chave {{ pix.bank }}: <span class="key-inline">{{ pix.key }}</span></p>
+            </div>
           </div>
-          <button type="button" class="btn btn-glass btn-sm" (click)="copyKey()">{{ copied() ? 'Copiado' : 'Copiar chave' }}</button>
-        </div>
+        } @else {
+          <div class="key">
+            <div>
+              <span class="micro">Chave Pix · {{ pix.bank }}</span>
+              <p class="key-value">{{ pix.key }}</p>
+              <span class="micro">{{ pix.receiver }}</span>
+            </div>
+            <button type="button" class="btn btn-glass btn-sm" (click)="copyKey()">{{ copied() ? 'Copiado' : 'Copiar chave' }}</button>
+          </div>
 
-        <ol class="steps">
-          <li>Abra o app do seu banco e faça um Pix de <strong>{{ pix.amountLabel }}</strong> para a chave acima.</li>
-          <li>Use a conta de <strong>{{ pix.payerName }}</strong> — é esse nome que identifica o pagamento.</li>
-          <li>Volte aqui: a liberação acontece em até dois minutos depois da confirmação do banco.</li>
-        </ol>
+          <ol class="steps">
+            <li>Abra o app do seu banco e faça um Pix de <strong>{{ pix.amountLabel }}</strong> para a chave acima.</li>
+            <li>Use a conta de <strong>{{ pix.payerName }}</strong> — é esse nome que identifica o pagamento.</li>
+            <li>Volte aqui: a liberação acontece em até dois minutos depois da confirmação do banco.</li>
+          </ol>
+        }
 
         @if (expired()) {
           <p class="notice">

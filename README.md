@@ -198,13 +198,25 @@ pagamento é casado com ela e isso fica registrado no log. Para desligar esse at
 ### Configurando o Pix
 
 ```
-PIX_KEY=sua-chave@exemplo.com.br
-PIX_RECEIVER_NAME=Nome que aparece no Pix
+PIX_KEY=chave-aleatoria-ou-email-do-recebedor
+PIX_RECEIVER_NAME=Nome do titular como cadastrado no banco
+PIX_CITY=SAO PAULO
+PIX_POSTAL_CODE=05409000
 PIX_BANK=Nubank
 ```
 
 Sem `PIX_KEY` e `PIX_RECEIVER_NAME` a assinatura paga fica indisponível na interface (o plano de teste continua
 funcionando) e a API recusa o checkout.
+
+**O BR Code é gerado por cobrança, nunca colado pronto.** `apps/api/src/billing/pix-brcode.ts` monta o payload EMV
+(com CRC16-CCITT) usando o valor do plano e o `txid` derivado da referência da cobrança. Um código estático copiado
+do app do banco carrega o valor embutido no campo `54`, então serviria para um plano só — o anual cobraria o preço do
+mensal. O teste `pix-brcode.spec.ts` reproduz byte a byte um código emitido pelo banco, para garantir que a montagem
+continua compatível.
+
+No frontend, `apps/web/src/app/shared/pix-qr/pix-qr.ts` usa `qrcode-generator` apenas para obter a matriz e desenha o
+SVG próprio: cartão Paper (contraste que escaneia bem sobre o fundo escuro), módulos arredondados, olhos em
+quadrado-pílula e a marca do LoopGate no centro, com correção de erro `H` para tolerar o recorte central.
 
 ### Dando acesso à caixa de entrada (Gmail API)
 
@@ -237,8 +249,13 @@ Faltando qualquer um dos três, o watcher sobe desligado e avisa no log; o resto
 | Driver   | Variáveis                                                  | Quando usar                          |
 | -------- | ---------------------------------------------------------- | ------------------------------------ |
 | `log`    | —                                                          | Desenvolvimento: só escreve no log   |
-| `resend` | `RESEND_API_KEY`, `MAIL_FROM`                              | Produção com domínio verificado      |
+| `resend` | `RESEND_API_KEY`, `MAIL_FROM`, `MAIL_REPLY_TO`             | Produção com domínio verificado      |
 | `smtp`   | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | Caixa própria (ex.: e-mail da Hostinger) |
+
+Para o driver `resend`, o domínio remetente precisa estar verificado no Resend: três registros na zona do domínio
+(TXT `resend._domainkey` com o DKIM e os CNAMEs `rsend` e `send`). **Não adicione o MX de recebimento** que o Resend
+também oferece — ele aponta o domínio raiz para o Resend e derruba o e-mail que já existe ali. Sem domínio verificado
+só dá para enviar de `onboarding@resend.dev`, que entrega exclusivamente para o dono da conta.
 
 O template está em `apps/api/src/mail/templates/welcome.ts`: Ink/Paper, hierarquia só por opacidade, cantos de 24px e
 tabelas para sobreviver aos clientes de e-mail. Ele mostra o plano, o valor, o pagador identificado, o documento

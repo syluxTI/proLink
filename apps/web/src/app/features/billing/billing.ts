@@ -3,13 +3,14 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BillingService } from '../../core/api/billing.service';
-import { formatBrl, type BillingOverview, type Order, type PixInstructions, type Plan, type PlanCode } from '../../core/api/billing.types';
+import { formatBrl, type BillingOverview, type CheckoutResponse, type Order, type PixInstructions, type Plan, type PlanCode } from '../../core/api/billing.types';
 import { errorMessage } from '../../core/api/api.types';
 import { AuthService } from '../../core/auth/auth.service';
 import { ToastService } from '../../shared/toast/toast';
 import { TopNav } from '../../shared/top-nav/top-nav';
 import { Texture } from '../../shared/texture/texture';
 import { MagneticDirective } from '../../shared/motion/magnetic.directive';
+import { PixQr } from '../../shared/pix-qr/pix-qr';
 
 const POLL_MS = 8000;
 
@@ -18,7 +19,7 @@ type Stage = 'overview' | 'form' | 'pix';
 @Component({
   selector: 'app-billing',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, FormsModule, RouterLink, TopNav, Texture, MagneticDirective],
+  imports: [DatePipe, FormsModule, RouterLink, TopNav, Texture, MagneticDirective, PixQr],
   templateUrl: './billing.html',
   styleUrl: './billing.scss',
 })
@@ -40,6 +41,7 @@ export class Billing {
   readonly order = signal<Order | null>(null);
   readonly now = signal(Date.now());
   readonly copied = signal(false);
+  readonly copiedCode = signal(false);
 
   private poll: ReturnType<typeof setInterval> | null = null;
   private clock: ReturnType<typeof setInterval> | null = null;
@@ -96,8 +98,8 @@ export class Billing {
       const overview = await this.billing.overview();
       this.overview.set(overview);
       const wanted = this.route.snapshot.queryParamMap.get('plano');
-      if (overview.pendingOrder) {
-        this.resumePending(overview.pendingOrder, overview);
+      if (overview.pending) {
+        this.resumePending(overview.pending);
       } else if (wanted === 'MONTHLY' || wanted === 'ANNUAL') {
         this.select(wanted);
       }
@@ -108,25 +110,11 @@ export class Billing {
     }
   }
 
-  private resumePending(pending: Order, overview: BillingOverview): void {
-    const plan = overview.plans.find((p) => p.code === pending.plan);
-    if (!overview.payment.key || !overview.payment.receiver || !plan) return;
-    this.order.set(pending);
-    this.selected.set(pending.plan);
-    this.payerName.set(pending.payerName);
-    this.instructions.set({
-      method: 'PIX',
-      bank: overview.payment.bank,
-      key: overview.payment.key,
-      receiver: overview.payment.receiver,
-      amountCents: pending.amountCents,
-      amountLabel: pending.amountLabel,
-      payerName: pending.payerName,
-      reference: pending.reference,
-      expiresAt: pending.expiresAt,
-      windowMinutes: Math.round((new Date(pending.expiresAt).getTime() - new Date(pending.createdAt).getTime()) / 60000),
-      planName: plan.name,
-    });
+  private resumePending(pending: CheckoutResponse): void {
+    this.order.set(pending.order);
+    this.selected.set(pending.order.plan);
+    this.payerName.set(pending.order.payerName);
+    this.instructions.set(pending.instructions);
     this.stage.set('pix');
     this.startTimers();
   }
@@ -166,6 +154,18 @@ export class Billing {
       this.formError.set(errorMessage(error, 'Não foi possível abrir o pagamento.'));
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  async copyBrcode(): Promise<void> {
+    const code = this.instructions()?.brcode;
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      this.copiedCode.set(true);
+      setTimeout(() => this.copiedCode.set(false), 2400);
+    } catch {
+      this.toast.error('Copie o código manualmente.');
     }
   }
 

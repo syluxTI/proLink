@@ -213,7 +213,25 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  flex-wrap: wrap;
   padding-top: clamp(56px, 9vw, 110px);
+}
+
+.foot-links {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+
+  a {
+    font-size: 13px;
+    color: var(--text-2);
+    transition: color 0.35s var(--ease);
+  }
+
+  a:hover {
+    color: var(--text);
+  }
 }
 
 @media (max-width: 1000px) {

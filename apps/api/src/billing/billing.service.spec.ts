@@ -25,7 +25,13 @@ function env(): AppEnv {
     claudeModel: 'claude-opus-5',
     uploadsDir: './uploads',
     publicUrl: 'https://loopgate.sylux.com.br',
-    pix: { key: 'pix@sylux.com.br', receiver: 'Sylux Technologies', bank: 'Nubank' },
+    pix: {
+      key: 'b744f807-8a14-415b-a534-d8cd3d3b3975',
+      receiver: '68.946.553 LUIS HENRIQUE DA SILVA GOMES',
+      bank: 'Nubank',
+      city: 'SAO PAULO',
+      postalCode: '05409000',
+    },
     annualTrafficBudgetCents: 30000,
     trialDays: 30,
     payments: {
@@ -155,8 +161,10 @@ describe('BillingService', () => {
     const data = prisma.order.create.mock.calls[0][0].data;
     expect(data.amountCents).toBe(2700);
     expect(data.payerKey).toBe('jose silva junior');
-    expect(result.instructions.key).toBe('pix@sylux.com.br');
+    expect(result.instructions.key).toBe('b744f807-8a14-415b-a534-d8cd3d3b3975');
     expect(result.order.reference).toMatch(/^LG-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}$/);
+    expect(result.instructions.brcode).toContain('540527.00');
+    expect(result.instructions.brcode).toContain(result.order.reference.replace('-', ''));
   });
 
   it('reuses the open order when the same plan is picked again', async () => {

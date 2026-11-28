@@ -1,0 +1,37 @@
+<app-top-nav>
+  <a routerLink="/" class="btn btn-ghost btn-sm desktop-only">Início</a>
+</app-top-nav>
+
+<app-texture />
+
+<main class="container page">
+  <header class="intro" appReveal=".intro > *">
+    <p class="eyebrow">{{ doc().eyebrow }}</p>
+    <h1>{{ doc().title }}</h1>
+    <p class="lead">{{ doc().lead }}</p>
+    <p class="micro">Última revisão em {{ doc().updatedAt }}</p>
+  </header>
+
+  <article class="doc">
+    @for (section of doc().sections; track section.heading) {
+      <section class="block">
+        <h2>{{ section.heading }}</h2>
+        @for (paragraph of section.paragraphs; track paragraph) {
+          <p>{{ paragraph }}</p>
+        }
+        @if (section.bullets; as bullets) {
+          <ul>
+            @for (bullet of bullets; track bullet) {
+              <li>{{ bullet }}</li>
+            }
+          </ul>
+        }
+      </section>
+    }
+  </article>
+
+  <footer class="foot">
+    <a [routerLink]="'/' + other().slug" class="btn btn-secondary btn-sm">Ler também: {{ other().eyebrow }}</a>
+    <span class="micro">© 2026 Sylux Technologies</span>
+  </footer>
+</main>

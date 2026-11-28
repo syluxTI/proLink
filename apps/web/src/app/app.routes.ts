@@ -20,6 +20,18 @@ export const routes: Routes = [
     title: 'Planos — LoopGate',
   },
   {
+    path: 'privacidade',
+    data: { slug: 'privacidade' },
+    loadComponent: () => import('./features/legal/legal').then((m) => m.Legal),
+    title: 'Política de privacidade — LoopGate',
+  },
+  {
+    path: 'termos',
+    data: { slug: 'termos' },
+    loadComponent: () => import('./features/legal/legal').then((m) => m.Legal),
+    title: 'Termos de serviço — LoopGate',
+  },
+  {
     path: 'app/assinatura',
     canActivate: [authGuard],
     loadComponent: () => import('./features/billing/billing').then((m) => m.Billing),
