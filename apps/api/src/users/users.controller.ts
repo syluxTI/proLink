@@ -4,6 +4,7 @@ import type { Response } from 'express';
 import { CurrentUser, type AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TokenService } from '../auth/token.service.js';
+import { BillingService } from '../billing/billing.service.js';
 
 @ApiTags('users')
 @ApiBearerAuth()
@@ -12,6 +13,7 @@ export class UsersController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tokens: TokenService,
+    private readonly billing: BillingService,
   ) {}
 
   @Get()
@@ -33,7 +35,13 @@ export class UsersController {
       throw new NotFoundException('User not found');
     }
     const { profile, ...rest } = user;
-    return { ...rest, hasProfile: profile !== null, username: profile?.username ?? null };
+    const overview = await this.billing.overview(current.id);
+    return {
+      ...rest,
+      hasProfile: profile !== null,
+      username: profile?.username ?? null,
+      subscription: overview.subscription,
+    };
   }
 
   @Delete()
@@ -44,7 +52,7 @@ export class UsersController {
       await tx.identity.deleteMany({ where: { userId: current.id } });
       await tx.user.update({
         where: { id: current.id },
-        data: { deletedAt: new Date(), email: `deleted+${current.id}@lync.invalid`, name: null, avatarUrl: null },
+        data: { deletedAt: new Date(), email: `deleted+${current.id}@loopgate.invalid`, name: null, avatarUrl: null },
       });
     });
     await this.tokens.revokeAllForUser(current.id);

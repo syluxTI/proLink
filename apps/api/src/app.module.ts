@@ -10,6 +10,9 @@ import { ProfilesModule } from './profiles/profiles.module.js';
 import { LinksModule } from './links/links.module.js';
 import { PublicModule } from './public/public.module.js';
 import { UploadsModule } from './uploads/uploads.module.js';
+import { MailModule } from './mail/mail.module.js';
+import { BillingModule } from './billing/billing.module.js';
+import { PaymentsModule } from './payments/payments.module.js';
 import { HealthController } from './health/health.controller.js';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
@@ -31,6 +34,9 @@ import { TokenService } from './auth/token.service.js';
     LinksModule,
     PublicModule,
     UploadsModule,
+    MailModule,
+    BillingModule,
+    PaymentsModule,
   ],
   controllers: [HealthController],
   providers: [
@@ -50,6 +56,12 @@ export class AppModule implements OnModuleInit {
   onModuleInit(): void {
     if (!this.env.googleClientId) this.logger.warn('GOOGLE_CLIENT_ID not configured: Google sign-in disabled');
     if (!this.env.appleClientId) this.logger.warn('APPLE_CLIENT_ID not configured: Apple sign-in disabled');
+    if (!this.env.pix.key || !this.env.pix.receiver) {
+      this.logger.warn('PIX_KEY/PIX_RECEIVER_NAME not configured: paid checkout is unavailable');
+    }
+    if (this.env.mail.driver === 'log') {
+      this.logger.warn('MAIL_DRIVER=log: transactional e-mails are only written to the log');
+    }
     if (this.env.nodeEnv === 'production' && !this.env.cookieSecure) {
       this.logger.warn('COOKIE_SECURE=false in production: refresh cookies will be sent over plain HTTP');
     }

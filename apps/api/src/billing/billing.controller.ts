@@ -1,0 +1,51 @@
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { Public } from '../common/decorators/public.decorator.js';
+import { CurrentUser, type AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
+import { BillingService } from './billing.service.js';
+import { CheckoutDto } from './dto/billing.dto.js';
+
+@ApiTags('billing')
+@Controller('billing')
+export class BillingController {
+  constructor(private readonly billing: BillingService) {}
+
+  @Public()
+  @Get('plans')
+  @ApiOperation({ summary: 'Public plan catalogue and payment method' })
+  plans() {
+    return this.billing.catalog();
+  }
+
+  @ApiBearerAuth()
+  @Get('subscription')
+  @ApiOperation({ summary: 'Current subscription, open order and recent history' })
+  overview(@CurrentUser() user: AuthenticatedUser) {
+    return this.billing.overview(user.id);
+  }
+
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 12, ttl: 60_000 } })
+  @Post('checkout')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Open an order and return the Pix instructions' })
+  checkout(@CurrentUser() user: AuthenticatedUser, @Body() dto: CheckoutDto) {
+    return this.billing.checkout(user.id, dto);
+  }
+
+  @ApiBearerAuth()
+  @Get('orders/:id')
+  @ApiOperation({ summary: 'Poll an order while the payment is being matched' })
+  orderStatus(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.billing.orderStatus(user.id, id);
+  }
+
+  @ApiBearerAuth()
+  @Post('orders/:id/cancel')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Give up on an open order' })
+  cancelOrder(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.billing.cancelOrder(user.id, id);
+  }
+}

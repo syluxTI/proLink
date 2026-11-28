@@ -1,0 +1,209 @@
+<app-top-nav>
+  <a routerLink="/app" class="btn btn-ghost btn-sm">Painel</a>
+</app-top-nav>
+
+<app-texture />
+
+<main class="container page">
+  @if (loading()) {
+    <div class="loading" aria-busy="true"><span class="spinner"></span></div>
+  } @else if (error(); as message) {
+    <div class="card error-card">
+      <h2>Ops.</h2>
+      <p class="muted">{{ message }}</p>
+      <a routerLink="/app" class="btn btn-secondary">Voltar ao painel</a>
+    </div>
+  } @else {
+    <header class="head">
+      <div>
+        <p class="eyebrow">Assinatura</p>
+        <h1>Seu plano.</h1>
+      </div>
+      <a routerLink="/planos" class="btn btn-ghost btn-sm">Comparar planos</a>
+    </header>
+
+    @if (subscription(); as sub) {
+      <section class="card status" [class.expired]="sub.status === 'EXPIRED' || sub.status === 'CANCELED'">
+        <div class="status-main">
+          <span class="micro">{{ statusLabel() }}</span>
+          <h2>{{ sub.planName }}</h2>
+          <p class="muted">
+            @if (sub.status === 'EXPIRED' || sub.status === 'CANCELED') {
+              Sua página continua no ar, mas novas redes e trailers estão bloqueados até a renovação.
+            } @else if (sub.status === 'TRIALING') {
+              Teste em andamento — {{ sub.daysLeft }} {{ sub.daysLeft === 1 ? 'dia restante' : 'dias restantes' }}.
+            } @else {
+              Ativo — renova em {{ sub.daysLeft }} {{ sub.daysLeft === 1 ? 'dia' : 'dias' }}.
+            }
+          </p>
+        </div>
+        <dl class="status-facts">
+          <div>
+            <dt>Redes incluídas</dt>
+            <dd>{{ sub.entitlements.maxLinks === null ? 'Ilimitadas' : sub.entitlements.maxLinks }}</dd>
+          </div>
+          <div>
+            <dt>Trailers com IA</dt>
+            <dd>{{ sub.entitlements.aiTrailers ? 'Liberado' : 'Bloqueado' }}</dd>
+          </div>
+          <div>
+            <dt>Válido até</dt>
+            <dd>{{ sub.currentPeriodEnd | date: 'dd/MM/yyyy' }}</dd>
+          </div>
+        </dl>
+      </section>
+    }
+
+    @if (stage() === 'overview') {
+      @if (payment(); as method) {
+        @if (!method.configured) {
+          <p class="notice">
+            A chave Pix de recebimento ainda não foi configurada no servidor. Assim que ela entrar, a assinatura paga fica disponível aqui.
+          </p>
+        }
+      }
+
+      <section class="options" aria-label="Planos pagos">
+        @for (plan of paidPlans(); track plan.code) {
+          <article class="card option" [class.featured]="plan.highlight">
+            <header>
+              <h3>{{ plan.name }}</h3>
+              <p class="muted">{{ plan.tagline }}</p>
+            </header>
+            <p class="amount">{{ price(plan) }}<span class="period"> {{ plan.periodLabel }}</span></p>
+            <ul>
+              @for (feature of plan.features; track feature) {
+                <li>{{ feature }}</li>
+              }
+            </ul>
+            <button
+              type="button"
+              appMagnetic
+              class="btn"
+              [class.btn-primary]="plan.highlight"
+              [class.btn-secondary]="!plan.highlight"
+              [disabled]="!payment()?.configured"
+              (click)="select(plan.code)"
+            >
+              {{ subscription()?.plan === plan.code && subscription()?.status === 'ACTIVE' ? 'Renovar agora' : 'Assinar' }}
+            </button>
+          </article>
+        }
+      </section>
+
+      @if (history().length > 0) {
+        <section class="card history">
+          <h3>Histórico</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Referência</th>
+                <th>Plano</th>
+                <th>Valor</th>
+                <th>Situação</th>
+                <th>Data</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of history(); track item.id) {
+                <tr>
+                  <td class="mono">{{ item.reference }}</td>
+                  <td>{{ item.planName }}</td>
+                  <td>{{ item.amountLabel }}</td>
+                  <td>
+                    {{
+                      item.status === 'PAID'
+                        ? 'Pago'
+                        : item.status === 'EXPIRED'
+                          ? 'Expirou'
+                          : 'Cancelado'
+                    }}
+                  </td>
+                  <td>{{ (item.paidAt ?? item.createdAt) | date: 'dd/MM/yyyy HH:mm' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </section>
+      }
+    }
+
+    @if (stage() === 'form' && selectedPlan(); as plan) {
+      <section class="card checkout">
+        <p class="eyebrow">Plano {{ plan.name }} · {{ price(plan) }} {{ plan.periodLabel }}</p>
+        <h2>Quem vai pagar?</h2>
+        <p class="muted intro">
+          Escreva o nome completo exatamente como aparece na conta bancária. A confirmação do banco é lida automaticamente e esse nome é
+          o que amarra a transferência à sua assinatura.
+        </p>
+        <div class="field">
+          <label for="payer">Nome completo do pagador</label>
+          <input
+            id="payer"
+            type="text"
+            autocomplete="name"
+            placeholder="Maria Aparecida de Souza"
+            [ngModel]="payerName()"
+            (ngModelChange)="payerName.set($event)"
+            (keydown.enter)="submit()"
+          />
+          @if (formError(); as message) {
+            <span class="error">{{ message }}</span>
+          } @else {
+            <span class="hint">Pode ser outra pessoa — só precisa ser o titular da conta que faz o Pix.</span>
+          }
+        </div>
+        <div class="actions">
+          <button type="button" class="btn btn-ghost" (click)="back()" [disabled]="busy()">Voltar</button>
+          <button type="button" appMagnetic class="btn btn-primary" (click)="submit()" [disabled]="busy()">
+            {{ busy() ? 'Abrindo…' : 'Gerar Pix' }}
+          </button>
+        </div>
+      </section>
+    }
+
+    @if (stage() === 'pix' && instructions(); as pix) {
+      <section class="card pix">
+        <header class="pix-head">
+          <div>
+            <p class="eyebrow">Aguardando pagamento</p>
+            <h2>{{ pix.amountLabel }}</h2>
+            <p class="muted">Plano {{ pix.planName }} · referência {{ pix.reference }}</p>
+          </div>
+          <div class="timer" [class.over]="expired()">
+            <span class="micro">{{ expired() ? 'Janela encerrada' : 'Expira em' }}</span>
+            <strong>{{ remaining() }}</strong>
+          </div>
+        </header>
+
+        <div class="key">
+          <div>
+            <span class="micro">Chave Pix · {{ pix.bank }}</span>
+            <p class="key-value">{{ pix.key }}</p>
+            <span class="micro">{{ pix.receiver }}</span>
+          </div>
+          <button type="button" class="btn btn-glass btn-sm" (click)="copyKey()">{{ copied() ? 'Copiado' : 'Copiar chave' }}</button>
+        </div>
+
+        <ol class="steps">
+          <li>Abra o app do seu banco e faça um Pix de <strong>{{ pix.amountLabel }}</strong> para a chave acima.</li>
+          <li>Use a conta de <strong>{{ pix.payerName }}</strong> — é esse nome que identifica o pagamento.</li>
+          <li>Volte aqui: a liberação acontece em até dois minutos depois da confirmação do banco.</li>
+        </ol>
+
+        @if (expired()) {
+          <p class="notice">
+            A janela de {{ pix.windowMinutes }} minutos passou. Se você já pagou, aguarde — a conciliação ainda roda. Se não, gere um
+            novo Pix.
+          </p>
+        }
+
+        <div class="actions">
+          <button type="button" class="btn btn-ghost" (click)="cancel()" [disabled]="busy()">Cancelar cobrança</button>
+          <button type="button" class="btn btn-secondary" (click)="check()">Já paguei, verificar</button>
+        </div>
+        <p class="micro waiting"><span class="dot"></span> Verificando a caixa de entrada automaticamente</p>
+      </section>
+    }
+  }
+</main>

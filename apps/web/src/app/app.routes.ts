@@ -15,6 +15,17 @@ export const routes: Routes = [
     title: 'Entrar — LoopGate',
   },
   {
+    path: 'planos',
+    loadComponent: () => import('./features/plans/plans').then((m) => m.Plans),
+    title: 'Planos — LoopGate',
+  },
+  {
+    path: 'app/assinatura',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/billing/billing').then((m) => m.Billing),
+    title: 'Assinatura — LoopGate',
+  },
+  {
     path: 'app/comecar',
     canActivate: [authGuard],
     loadComponent: () => import('./features/onboarding/onboarding').then((m) => m.Onboarding),

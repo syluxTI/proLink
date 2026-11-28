@@ -1,0 +1,107 @@
+<app-top-nav>
+  <a routerLink="/" class="btn btn-ghost btn-sm desktop-only">Início</a>
+</app-top-nav>
+
+<app-texture />
+
+<main class="page">
+  @defer (on idle) {
+    <app-aurora-scene class="page-aurora" accent="#F0EEE6" [intensity]="0.32" [interactive]="false" />
+  }
+
+  <header class="container intro" appReveal=".intro > *">
+    <p class="eyebrow">Planos e assinatura</p>
+    <h1>Um link no ar hoje.<br /><strong>Uma página sua</strong> no mês que vem.</h1>
+    <p class="lead">
+      Comece pelo teste de {{ plans()[0]?.durationDays ?? 30 }} dias sem cartão. Depois escolha entre renovar todo mês ou travar o ano
+      inteiro com tráfego pago incluso. Pagamento por Pix, liberação automática.
+    </p>
+  </header>
+
+  @if (error(); as message) {
+    <section class="container">
+      <div class="card error-card">
+        <h3>Ops.</h3>
+        <p class="muted">{{ message }}</p>
+      </div>
+    </section>
+  } @else if (plans().length === 0) {
+    <div class="loading" aria-busy="true"><span class="spinner"></span></div>
+  } @else {
+    <section class="container grid" aria-label="Planos disponíveis" appReveal=".plan">
+      @for (plan of plans(); track plan.code) {
+        <article class="plan glass" [class.featured]="plan.highlight">
+          <header class="plan-head">
+            <div class="plan-title">
+              <h2>{{ plan.name }}</h2>
+              @if (plan.highlight) {
+                <span class="tag">Mais escolhido</span>
+              } @else if (plan.code === 'ANNUAL' && annualSaving()) {
+                <span class="tag">Economize {{ annualSaving() }}</span>
+              }
+            </div>
+            <p class="tagline">{{ plan.tagline }}</p>
+          </header>
+
+          <div class="price">
+            <span class="amount">{{ price(plan) }}</span>
+            <span class="period">{{ plan.periodLabel }}</span>
+            @if (monthlyEquivalent(plan); as equivalent) {
+              <span class="micro equivalent">{{ equivalent }}</span>
+            }
+          </div>
+
+          <ul class="features">
+            @for (feature of plan.features; track feature) {
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+                <span>{{ feature }}</span>
+              </li>
+            }
+          </ul>
+
+          <button
+            type="button"
+            appMagnetic
+            class="btn btn-lg"
+            [class.btn-primary]="plan.highlight"
+            [class.btn-secondary]="!plan.highlight"
+            (click)="choose(plan)"
+          >
+            {{ ctaLabel(plan) }}
+          </button>
+        </article>
+      }
+    </section>
+
+    <section class="container how" appReveal=".how-item">
+      <p class="eyebrow">Como funciona o pagamento</p>
+      <div class="how-grid">
+        <div class="how-item">
+          <span class="step">01</span>
+          <h3>Você escolhe o plano</h3>
+          <p class="muted">Informe o nome que está na conta de quem vai pagar. É por ele que o robô reconhece a transferência.</p>
+        </div>
+        <div class="how-item">
+          <span class="step">02</span>
+          <h3>Paga por Pix</h3>
+          <p class="muted">
+            Mostramos a chave e o valor exato. Nada de cartão salvo, nada de redirecionamento para terceiros.
+          </p>
+        </div>
+        <div class="how-item">
+          <span class="step">03</span>
+          <h3>O acesso abre sozinho</h3>
+          <p class="muted">
+            A confirmação do banco é lida automaticamente, o plano é liberado em segundos e o comprovante chega no seu e-mail.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="container foot">
+      <span class="micro">© 2026 Sylux Technologies</span>
+      <a routerLink="/" class="btn btn-ghost btn-sm">Voltar ao início</a>
+    </footer>
+  }
+</main>

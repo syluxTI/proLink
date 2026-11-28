@@ -1,4 +1,4 @@
-# Lync
+# LoopGate
 
 Sua bio na internet: a pessoa entra com Google ou Apple, cadastra as redes sociais e recebe um endereço único (`seudominio.com/seunome`). Quem abre a página vê as redes como apps dentro de uma tela de celular, com visual minimalista inspirado no design da Apple.
 
@@ -53,8 +53,10 @@ lync/
 | -------------- | ---------------------------------------------------- |
 | `/`            | Landing com mockups interativos                      |
 | `/entrar`      | Login Google / Apple (+ login dev quando habilitado) |
+| `/planos`      | Planos, preços e como funciona o pagamento (público) |
 | `/app/comecar` | Onboarding: escolha do endereço e nome               |
 | `/app`         | Painel: redes, perfil, tema, cor, prévia ao vivo     |
+| `/app/assinatura` | Assinatura: plano atual, checkout Pix e histórico |
 | `/:username`   | Página pública ("telas dentro de uma tela")          |
 
 ### Endpoints da API
@@ -85,6 +87,13 @@ lync/
 | POST   | `/api/me/links/:id/preview`         | bearer | Atualiza o preview Open Graph               |
 | GET    | `/api/me/links/capabilities`        | bearer | Informa se o Claude está configurado        |
 | GET    | `/api/me/links/platforms`           | não    | Catálogo de plataformas suportadas          |
+| GET    | `/api/billing/plans`                | não    | Catálogo de planos e método de pagamento    |
+| GET    | `/api/billing/subscription`         | bearer | Assinatura, cobrança aberta e histórico     |
+| POST   | `/api/billing/checkout`             | bearer | Abre a cobrança e devolve os dados do Pix   |
+| GET    | `/api/billing/orders/:id`           | bearer | Consulta a cobrança enquanto concilia       |
+| POST   | `/api/billing/orders/:id/cancel`    | bearer | Desiste da cobrança aberta                  |
+| POST   | `/api/payments/sync`                | admin  | Força a varredura da caixa de entrada       |
+| GET    | `/api/payments`                     | admin  | Últimas transferências lidas (`?unmatched=true`) |
 | GET    | `/api/p/:username`                  | não    | Página pública (só links ativos)            |
 | POST   | `/api/p/:username/links/:id/click`  | não    | Registra clique                             |
 
@@ -144,7 +153,7 @@ O site sobe em `http://localhost:8080` (coloque um proxy reverso com TLS na fren
 ### Google
 
 1. Em [console.cloud.google.com](https://console.cloud.google.com/apis/credentials) crie um "OAuth client ID" do tipo Web application.
-2. Em "Authorized JavaScript origins" adicione `http://localhost:4200` (dev) e a origem de produção.
+2. Em "Authorized JavaScript origins" adicione `http://localhost:4200` (dev) e `https://loopgate.sylux.com.br` (produção).
 3. Copie o Client ID para `GOOGLE_CLIENT_ID`. Não é necessário client secret: o frontend usa o Google Identity Services e o backend valida o ID token com a biblioteca oficial.
 
 ### Apple
@@ -153,10 +162,94 @@ O site sobe em `http://localhost:8080` (coloque um proxy reverso com TLS na fren
 2. Configure o Services ID com o domínio do site e a Return URL `https://seudominio.com/entrar`. A Apple não aceita `localhost`; para testar localmente use um túnel HTTPS (ngrok, cloudflared) e cadastre esse domínio.
 3. Copie o identificador do Services ID para `APPLE_CLIENT_ID`. O backend valida o identity token com as chaves públicas JWKS da Apple.
 
+## Planos, Pix e liberação automática
+
+Três planos, definidos em `apps/api/src/billing/plans.ts`:
+
+| Plano    | Preço        | Período  | Limite de redes | Extras                                          |
+| -------- | ------------ | -------- | --------------- | ----------------------------------------------- |
+| Teste    | R$ 0,00      | 30 dias  | 8               | Link no ar durante todo o teste                 |
+| Mensal   | R$ 27,00     | mês      | 30              | Trailers com IA, capas de vídeo, métricas       |
+| Anual    | R$ 270,00    | ano      | ilimitado       | Domínio próprio, tráfego pago até o teto do ano |
+
+O teto de tráfego pago do plano anual vem de `ANNUAL_TRAFFIC_BUDGET_CENTS` (padrão R$ 300,00/ano) e aparece
+automaticamente na descrição do plano, no site e no e-mail.
+
+A assinatura de teste é criada sozinha na primeira leitura de `/api/me`, contada a partir da data de criação da conta.
+Quando o período termina, o status vira `EXPIRED` e o backend passa a bloquear novas redes e a geração de trailers —
+a página pública continua no ar.
+
+### Fluxo do pagamento
+
+1. A pessoa escolhe o plano em `/app/assinatura` e informa **o nome completo do titular da conta que vai pagar**.
+2. O backend abre um `Order` com referência própria (`LG-XXXXXX`), o valor do plano e uma janela de
+   `PAYMENTS_MATCH_WINDOW_MINUTES` minutos, e devolve a chave Pix.
+3. Um watcher lê, a cada `PAYMENTS_POLL_INTERVAL_SEC` segundos, apenas os e-mails de `PAYMENTS_SENDER`
+   (`todomundo@nubank.com.br`) pela Gmail API. Cada mensagem é gravada uma única vez (`Payment.messageId` é unique).
+4. Para casar, o e-mail precisa ser de **crédito**, com o valor exato do plano, dentro da janela da cobrança e com o
+   nome do pagador batendo com o declarado (score ≥ `PAYMENTS_MIN_NAME_SCORE`; o primeiro e o último nome têm de ser
+   iguais). Se duas cobranças abertas disputarem o mesmo pagamento, nenhuma é liberada e fica um aviso no log.
+5. Confirmado: o `Order` vira `PAID`, a assinatura vira `ACTIVE` (somando ao período restante, se houver) e sai o
+   e-mail de boas-vindas com o comprovante.
+
+Se o nome do pagador não puder ser lido do e-mail e existir exatamente **uma** cobrança aberta com aquele valor, o
+pagamento é casado com ela e isso fica registrado no log. Para desligar esse atalho: `PAYMENTS_REQUIRE_NAME=true`.
+
+### Configurando o Pix
+
+```
+PIX_KEY=sua-chave@exemplo.com.br
+PIX_RECEIVER_NAME=Nome que aparece no Pix
+PIX_BANK=Nubank
+```
+
+Sem `PIX_KEY` e `PIX_RECEIVER_NAME` a assinatura paga fica indisponível na interface (o plano de teste continua
+funcionando) e a API recusa o checkout.
+
+### Dando acesso à caixa de entrada (Gmail API)
+
+O watcher usa OAuth 2.0 com refresh token — nunca a senha da conta.
+
+1. No [Google Cloud Console](https://console.cloud.google.com/apis/credentials), no mesmo projeto do login, habilite a
+   **Gmail API**.
+2. Crie um **OAuth client ID** do tipo *Desktop app* (ou Web, com `http://localhost` nas Redirect URIs).
+3. Na tela de consentimento, adicione a conta que recebe os avisos do banco (`luis.hdsg@gmail.com`) como usuário de
+   teste e o escopo `https://www.googleapis.com/auth/gmail.readonly`.
+4. Gere o refresh token uma única vez, logado nessa conta, pelo
+   [OAuth Playground](https://developers.google.com/oauthplayground) (engrenagem → *Use your own OAuth credentials*) ou
+   pelo fluxo de linha de comando do seu gerador preferido.
+5. Preencha:
+
+```
+GMAIL_USER=luis.hdsg@gmail.com
+GOOGLE_OAUTH_CLIENT_ID=...apps.googleusercontent.com
+GOOGLE_OAUTH_CLIENT_SECRET=...
+GMAIL_REFRESH_TOKEN=1//...
+```
+
+Faltando qualquer um dos três, o watcher sobe desligado e avisa no log; o resto da API funciona normalmente.
+`POST /api/payments/sync` (role `ADMIN`) força uma varredura e devolve o relatório — útil para testar a configuração.
+
+### E-mail transacional
+
+`MAIL_DRIVER` escolhe por onde sai o e-mail de boas-vindas:
+
+| Driver   | Variáveis                                                  | Quando usar                          |
+| -------- | ---------------------------------------------------------- | ------------------------------------ |
+| `log`    | —                                                          | Desenvolvimento: só escreve no log   |
+| `resend` | `RESEND_API_KEY`, `MAIL_FROM`                              | Produção com domínio verificado      |
+| `smtp`   | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | Caixa própria (ex.: e-mail da Hostinger) |
+
+O template está em `apps/api/src/mail/templates/welcome.ts`: Ink/Paper, hierarquia só por opacidade, cantos de 24px e
+tabelas para sobreviver aos clientes de e-mail. Ele mostra o plano, o valor, o pagador identificado, o documento
+mascarado quando o banco envia, a referência da cobrança e a validade.
+
 ## Segurança
 
 - Access token JWT de curta duração (15 min) em memória no frontend; refresh token opaco de 30 dias em cookie `httpOnly`, `SameSite=Strict`, `Secure`, com rotação e detecção de reuso (a família inteira é revogada se um token antigo for reapresentado). Há uma janela de tolerância de 30 s após cada rotação para não derrubar a sessão quando duas abas ou uma navegação abortada fazem refresh ao mesmo tempo.
 - Nonce por sessão enviado ao Google e à Apple e conferido no backend.
+- A conciliação de pagamentos é somente leitura na caixa de entrada (escopo `gmail.readonly`), aceita apenas o
+  remetente configurado, grava cada mensagem uma única vez e exige valor exato + janela de tempo + nome do pagador.
 - Endpoints de autenticação exigem o header `X-Requested-With` (força preflight CORS) e validam `Origin` contra `WEB_ORIGIN`.
 - `helmet`, CORS restrito, rate limiting global e mais rígido em `/auth`, body limitado a 64 kB, `ValidationPipe` com whitelist.
 - URLs de links passam por normalização: somente `http(s)` e `mailto`, sem credenciais embutidas, sem hosts privados, e cada plataforma só aceita seus próprios domínios.
@@ -174,6 +267,6 @@ npm run build       # compila API e Web
 
 ## Banco de dados
 
-Modelos principais (ver `apps/api/prisma/schema.prisma`): `User`, `Identity` (vínculo com Google/Apple), `Profile` (username, tema, cor), `Link` (plataforma, handle, URL, posição, cliques), `LinkClick` (eventos para analytics) e `RefreshToken` (hash, família, expiração, revogação).
+Modelos principais (ver `apps/api/prisma/schema.prisma`): `User`, `Identity` (vínculo com Google/Apple), `Profile` (username, tema, cor), `Link` (plataforma, handle, URL, posição, cliques), `LinkClick` (eventos para analytics), `RefreshToken` (hash, família, expiração, revogação), `Subscription` (plano, status, fim do período), `Order` (cobrança: referência, valor, nome do pagador, janela) e `Payment` (e-mail do banco já lido: valor, pagador, score do casamento, cobrança vinculada).
 
 Para criar uma nova migration após alterar o schema: `npm run db:migrate`.

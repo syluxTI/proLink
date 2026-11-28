@@ -19,6 +19,9 @@ import { Logo } from '../brand/logo';
           </a>
           <nav class="actions">
             <ng-content />
+            @if (!onPlans()) {
+              <a routerLink="/planos" class="btn btn-ghost btn-sm">Planos</a>
+            }
             @if (auth.isAuthenticated()) {
               @if (!onDashboard()) {
                 <a routerLink="/app" class="btn btn-primary btn-sm">Meu painel</a>
@@ -106,4 +109,5 @@ export class TopNav {
     { initialValue: this.router.url },
   );
   readonly onDashboard = computed(() => this.url().startsWith('/app'));
+  readonly onPlans = computed(() => this.url().startsWith('/planos'));
 }

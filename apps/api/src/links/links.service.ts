@@ -6,6 +6,7 @@ import type { CreateLinkDto, LayoutDto, ReorderLinksDto, TrailerRequestDto, Upda
 import { PreviewService, type LinkPreview } from '../trailers/preview.service.js';
 import { TrailerService } from '../trailers/trailer.service.js';
 import { Prisma as PrismaNs, type Prisma } from '../generated/prisma/client.js';
+import { BillingService } from '../billing/billing.service.js';
 
 const MAX_LINKS = 50;
 
@@ -15,6 +16,7 @@ export class LinksService {
     private readonly prisma: PrismaService,
     private readonly previews: PreviewService,
     private readonly trailers: TrailerService,
+    private readonly billing: BillingService,
   ) {}
 
   get claudeEnabled(): boolean {
@@ -28,6 +30,7 @@ export class LinksService {
 
   async create(userId: string, dto: CreateLinkDto) {
     const profile = await this.requireProfile(userId);
+    await this.billing.assertCanAddLink(userId, await this.prisma.link.count({ where: { profileId: profile.id } }));
     const resolved = this.resolve(dto.platform, dto);
     const preview = await this.previews.fetchPreview(resolved.url);
     return this.prisma.$transaction(async (tx) => {
@@ -118,6 +121,7 @@ export class LinksService {
   }
 
   async generateTrailer(userId: string, linkId: string, dto: TrailerRequestDto) {
+    await this.billing.assertActive(userId, 'gerar trailers com IA');
     const profile = await this.prisma.profile.findUnique({
       where: { userId },
       select: { id: true, displayName: true, headline: true, bio: true, accentColor: true, tasteNotes: true },
