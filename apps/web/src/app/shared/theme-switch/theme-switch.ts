@@ -55,7 +55,7 @@ const OPTIONS: Option[] = [
       backdrop-filter: blur(26px) saturate(180%);
       -webkit-backdrop-filter: blur(26px) saturate(180%);
       border: 1px solid var(--line);
-      box-shadow: inset 0 1px 0 rgba(var(--fg-rgb), 0.12), var(--shadow-s);
+      box-shadow: inset 0 1px 0 var(--film-edge), var(--shadow-s);
     }
     .slider {
       position: absolute;

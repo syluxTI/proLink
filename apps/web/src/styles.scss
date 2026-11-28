@@ -13,6 +13,10 @@
   --shadow-s-a: 0.5;
   --vignette-a: 0.5;
   --grain-a: 0.2;
+  --scrim-a: 0.55;
+  --film-1: rgba(var(--fg-rgb), 0.075);
+  --film-2: rgba(var(--fg-rgb), 0.018);
+  --film-edge: rgba(var(--fg-rgb), 0.16);
   --shadow-a-05: 0.5;
   --shadow-a-06: 0.6;
   --shadow-a-062: 0.62;
@@ -81,6 +85,11 @@
   --shadow-s-a: 0.09;
   --vignette-a: 0.1;
   --grain-a: 0.09;
+  --scrim-a: 0.32;
+  --film-1: rgba(255, 255, 255, 0.72);
+  --film-2: rgba(255, 255, 255, 0.34);
+  --film-edge: rgba(255, 255, 255, 0.9);
+  --glass-6: rgba(255, 255, 255, 0.58);
   --shadow-a-05: 0.08;
   --shadow-a-06: 0.1;
   --shadow-a-062: 0.1;
@@ -107,6 +116,36 @@
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--fg-rgb), 0.22) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(var(--fg-rgb), 0.2);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--fg-rgb), 0.34);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 body.has-theme-switch .nav .shell {
@@ -295,7 +334,7 @@ img {
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   border: 1px solid var(--line);
-  box-shadow: inset 0 1px 0 rgba(var(--fg-rgb), 0.16), var(--shadow-s);
+  box-shadow: inset 0 1px 0 var(--film-edge), var(--shadow-s);
 
   &:hover:not(:disabled) {
     border-color: var(--border-strong);
@@ -327,21 +366,21 @@ img {
 
 .card {
   position: relative;
-  background: linear-gradient(170deg, rgba(var(--fg-rgb), 0.075) 0%, rgba(var(--fg-rgb), 0.018) 100%);
+  background: linear-gradient(170deg, var(--film-1) 0%, var(--film-2) 100%);
   border-radius: var(--r);
   border: 1px solid rgba(var(--fg-rgb), 0.12);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
-  box-shadow: inset 0 1px 0 rgba(var(--fg-rgb), 0.16), 0 30px 90px rgba(var(--shadow-rgb), var(--shadow-a-062, 0.62));
+  box-shadow: inset 0 1px 0 var(--film-edge), 0 30px 90px rgba(var(--shadow-rgb), var(--shadow-a-062, 0.62));
   padding: 28px;
 }
 
 .glass {
-  background: linear-gradient(170deg, rgba(var(--fg-rgb), 0.075) 0%, rgba(var(--fg-rgb), 0.018) 100%);
+  background: linear-gradient(170deg, var(--film-1) 0%, var(--film-2) 100%);
   backdrop-filter: blur(26px) saturate(190%);
   -webkit-backdrop-filter: blur(26px) saturate(190%);
   border: 1px solid rgba(var(--fg-rgb), 0.12);
-  box-shadow: inset 0 1px 0 rgba(var(--fg-rgb), 0.16), 0 40px 120px rgba(var(--shadow-rgb), var(--shadow-a-07, 0.7));
+  box-shadow: inset 0 1px 0 var(--film-edge), 0 40px 120px rgba(var(--shadow-rgb), var(--shadow-a-07, 0.7));
 }
 
 .field {
