@@ -6,22 +6,22 @@
   <div class="container inner">
   <section class="form-col" appReveal=".form > *, .eyebrow, h1, .lead" [revealY]="22">
     <p class="eyebrow">Quase lá</p>
-    <h1>Escolha o endereço da sua página.</h1>
+    <h1>Escolha a URL da sua página.</h1>
     <p class="muted lead">Você pode mudar depois. Esse é o link que vai na sua bio.</p>
 
     <form (ngSubmit)="submit()" class="form">
       <div class="field">
-        <label for="username">Seu endereço</label>
+        <label for="username">Sua URL</label>
         <div class="url-input" [class.ok]="availability() === 'available'" [class.bad]="availability() === 'taken' || availability() === 'invalid'">
           <span class="prefix">{{ origin }}/</span>
-          <input id="username" name="username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30" required [ngModel]="username()" (ngModelChange)="username.set($event)" placeholder="seunome" />
+          <input id="username" name="username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30" required [ngModel]="username()" (ngModelChange)="username.set($event)" [placeholder]="placeholder()" />
         </div>
         @switch (availability()) {
           @case ('checking') { <span class="hint">Verificando…</span> }
-          @case ('available') { <span class="hint ok">{{ availabilityMessage() }}</span> }
+          @case ('available') { <span class="hint ok">{{ availabilityMessage() }} — sua página vai viver em <strong>{{ fullUrl() }}</strong></span> }
           @case ('taken') { <span class="error">{{ availabilityMessage() }}</span> }
           @case ('invalid') { <span class="error">{{ availabilityMessage() }}</span> }
-          @default { <span class="hint">Letras minúsculas, números, ponto, hífen ou underline.</span> }
+          @default { <span class="hint">Letras minúsculas, números, ponto, hífen ou underline. Vai virar <strong>{{ fullUrl() }}</strong></span> }
         }
       </div>
 

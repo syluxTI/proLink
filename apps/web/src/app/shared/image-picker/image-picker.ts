@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { errorMessage } from '../../core/api/api.types';
 import { MAX_UPLOAD_BYTES, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, UploadsService, type UploadKind } from '../../core/api/uploads.service';
 import { ToastService } from '../toast/toast';
+import { ImageCropper } from '../image-cropper/image-cropper';
 
 export type MediaType = 'IMAGE' | 'VIDEO';
 
@@ -18,7 +19,7 @@ export function isVideoUrl(url: string | null | undefined): boolean {
 @Component({
   selector: 'app-image-picker',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule],
+  imports: [FormsModule, ImageCropper],
   host: {
     '[class.round]': "shape() === 'round'",
     '[class.dragging]': 'dragging()',
@@ -75,6 +76,15 @@ export function isVideoUrl(url: string | null | undefined): boolean {
         <p class="error">{{ message }}</p>
       }
     </div>
+    @if (pending(); as file) {
+      <app-image-cropper
+        [file]="file"
+        [aspect]="cropAspect()"
+        [round]="shape() === 'round'"
+        (confirm)="useCrop($event)"
+        (cancel)="pending.set(null)"
+      />
+    }
   `,
   styles: `
     :host {
@@ -252,6 +262,7 @@ export class ImagePicker {
   readonly kind = input.required<UploadKind>();
   readonly placeholder = input('Enviar imagem');
   readonly shape = input<'round' | 'wide'>('wide');
+  readonly aspect = input<number | null>(null);
   readonly capture = input(false);
   readonly allowVideo = input(false);
   readonly muted = input(true);
@@ -270,6 +281,16 @@ export class ImagePicker {
   readonly broken = signal(false);
   readonly isVideo = computed(() => isVideoUrl(this.value()));
   readonly accept = computed(() => (this.allowVideo() ? 'image/*,video/mp4,video/webm,video/quicktime' : 'image/*'));
+  readonly pending = signal<File | null>(null);
+  readonly cropAspect = computed(() => this.aspect() ?? (this.shape() === 'round' ? 1 : 4 / 3));
+
+  async useCrop(blob: Blob): Promise<void> {
+    const source = this.pending();
+    this.pending.set(null);
+    if (!source) return;
+    const name = source.name.replace(/\.[^.]+$/, '') + '.png';
+    await this.upload(new File([blob], name, { type: 'image/png' }));
+  }
 
   onFile(event: Event): void {
     const input = event.target as HTMLInputElement;
@@ -314,6 +335,10 @@ export class ImagePicker {
   private async send(file: File): Promise<void> {
     this.error.set(null);
     const isVideo = file.type.startsWith('video/');
+    if (!isVideo && file.type.startsWith('image/') && !/^image\/(gif|svg\+xml)$/.test(file.type)) {
+      this.pending.set(file);
+      return;
+    }
     if (!file.type.startsWith('image/') && !(isVideo && this.allowVideo())) {
       this.error.set(this.allowVideo() ? 'Escolha uma imagem ou um vídeo MP4/WebM.' : 'Escolha um arquivo de imagem.');
       return;
@@ -333,6 +358,10 @@ export class ImagePicker {
         return;
       }
     }
+    await this.upload(file);
+  }
+
+  private async upload(file: File): Promise<void> {
     this.busy.set(true);
     try {
       const result = await this.uploads.upload(this.kind(), file);

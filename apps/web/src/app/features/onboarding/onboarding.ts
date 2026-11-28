@@ -16,6 +16,8 @@ import { ThemeService } from '../../core/theme/theme';
 
 const USERNAME_PATTERN = /^[a-z0-9](?:[a-z0-9._-]{1,28}[a-z0-9])$/;
 
+const SUGESTOES = ['marina.arq', 'drrafael', 'joaoalbino', 'ana.fotografia', 'studio.nove'];
+
 @Component({
   selector: 'app-onboarding',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,6 +45,9 @@ export class Onboarding {
   readonly normalized = computed(() => this.username().trim().toLowerCase());
   readonly valid = computed(() => USERNAME_PATTERN.test(this.normalized()) && this.displayName().trim().length > 0);
   readonly origin = typeof location !== 'undefined' ? location.host : 'loopgate';
+  readonly placeholder = computed(() => SUGESTOES[this.sugestao() % SUGESTOES.length]);
+  readonly fullUrl = computed(() => `${this.origin}/${this.normalized() || this.placeholder()}`);
+  private readonly sugestao = signal(Math.floor(Math.random() * 1000));
 
   readonly preview = computed(() => ({
     username: this.normalized() || 'voce',

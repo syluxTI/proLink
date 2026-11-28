@@ -50,11 +50,6 @@ export const routes: Routes = [
     title: 'Painel — LoopGate',
   },
   {
-    path: '__preview',
-    loadComponent: () => import('./features/modal-preview/modal-preview').then((m) => m.ModalPreview),
-    title: 'Prévia dos modais',
-  },
-  {
     path: '404',
     loadComponent: () => import('./features/not-found/not-found').then((m) => m.NotFound),
     title: 'Página não encontrada — LoopGate',
