@@ -1,6 +1,6 @@
 # LoopGate
 
-Sua bio na internet: a pessoa entra com Google ou Apple, cadastra as redes sociais e recebe um endereço único (`seudominio.com/seunome`). Quem abre a página vê as redes como apps dentro de uma tela de celular, com visual minimalista inspirado no design da Apple.
+Sua bio na internet: a pessoa entra com a conta Google, cadastra as redes sociais e recebe um endereço único (`seudominio.com/seunome`). Quem abre a página vê as redes como apps dentro de uma tela de celular, com visual minimalista inspirado no design da Apple.
 
 ## Stack
 
@@ -52,7 +52,7 @@ loopgate/
 | Rota           | Descrição                                            |
 | -------------- | ---------------------------------------------------- |
 | `/`            | Landing com mockups interativos                      |
-| `/entrar`      | Login Google / Apple (+ login dev quando habilitado) |
+| `/entrar`      | Login com Google (+ login dev quando habilitado)     |
 | `/planos`      | Planos, preços e como funciona o pagamento (público) |
 | `/privacidade` | Política de privacidade (público)                    |
 | `/termos`      | Termos de serviço (público)                          |
@@ -68,7 +68,6 @@ loopgate/
 | GET    | `/api/health`                       | não    | Health check (verifica o banco)             |
 | GET    | `/api/auth/providers`               | não    | Quais provedores de login estão habilitados |
 | POST   | `/api/auth/google`                  | não    | Troca ID token do Google por sessão         |
-| POST   | `/api/auth/apple`                   | não    | Troca identity token da Apple por sessão    |
 | POST   | `/api/auth/refresh`                 | cookie | Rotaciona refresh token, novo access token  |
 | POST   | `/api/auth/logout`                  | cookie | Revoga o refresh token atual                |
 | POST   | `/api/auth/logout-all`              | bearer | Revoga todas as sessões do usuário          |
@@ -114,8 +113,8 @@ cd apps/api && cp .env.example .env
 Edite `apps/api/.env`:
 
 - `JWT_ACCESS_SECRET`: qualquer string aleatória com 32+ caracteres.
-- `DEV_AUTH_ENABLED=true`: habilita um login local sem Google/Apple (só funciona fora de produção).
-- `GOOGLE_CLIENT_ID` / `APPLE_CLIENT_ID`: opcionais em dev; veja a seção de credenciais.
+- `DEV_AUTH_ENABLED=true`: habilita um login local sem o Google (só funciona fora de produção).
+- `GOOGLE_CLIENT_ID`: opcional em dev; veja a seção de credenciais.
 - `ANTHROPIC_API_KEY`: chave da API da Anthropic para gerar os trailers com o Claude (sem ela, usa o roteiro local). `CLAUDE_MODEL` permite trocar o modelo (padrão `claude-opus-5`).
 
 Depois:
@@ -146,7 +145,7 @@ Preencha o `.env` da raiz:
 - `WEB_ORIGIN`: origem pública do site (ex.: `https://loopgate.sylux.com.br`). Em produção a API exige `https`.
 - `JWT_ACCESS_SECRET`: 32+ caracteres aleatórios (`openssl rand -base64 48`).
 - `POSTGRES_PASSWORD`: senha forte do banco.
-- `GOOGLE_CLIENT_ID` e/ou `APPLE_CLIENT_ID`: ao menos um é obrigatório em produção.
+- `GOOGLE_CLIENT_ID`: obrigatório em produção.
 - `COOKIE_SECURE=true` (exige HTTPS no proxy reverso da frente).
 - `ANTHROPIC_API_KEY` (opcional) para os trailers com o Claude.
 
@@ -165,11 +164,6 @@ O site sobe na porta do `WEB_PORT` do `.env` da raiz, `http://localhost:8080` po
 2. Em "Authorized JavaScript origins" adicione `http://localhost:4200` (dev) e `https://loopgate.sylux.com.br` (produção).
 3. Copie o Client ID para `GOOGLE_CLIENT_ID`. Não é necessário client secret: o frontend usa o Google Identity Services e o backend valida o ID token com a biblioteca oficial.
 
-### Apple
-
-1. Em [developer.apple.com](https://developer.apple.com/account/resources/identifiers/list/serviceId) crie um App ID com "Sign in with Apple" e depois um **Services ID** (ex.: `com.seudominio.loopgate.web`).
-2. Configure o Services ID com o domínio do site e a Return URL `https://seudominio.com/entrar`. A Apple não aceita `localhost`; para testar localmente use um túnel HTTPS (ngrok, cloudflared) e cadastre esse domínio.
-3. Copie o identificador do Services ID para `APPLE_CLIENT_ID`. O backend valida o identity token com as chaves públicas JWKS da Apple.
 
 ## Planos, Pix e liberação automática
 
@@ -273,7 +267,7 @@ mascarado quando o banco envia, a referência da cobrança e a validade.
 ## Segurança
 
 - Access token JWT de curta duração (15 min) em memória no frontend; refresh token opaco de 30 dias em cookie `httpOnly`, `SameSite=Strict`, `Secure`, com rotação e detecção de reuso (a família inteira é revogada se um token antigo for reapresentado). Há uma janela de tolerância de 30 s após cada rotação para não derrubar a sessão quando duas abas ou uma navegação abortada fazem refresh ao mesmo tempo.
-- Nonce por sessão enviado ao Google e à Apple e conferido no backend.
+- Nonce por sessão enviado ao Google e conferido no backend.
 - A conciliação de pagamentos é somente leitura na caixa de entrada (escopo `gmail.readonly`), aceita apenas o
   remetente configurado, grava cada mensagem uma única vez e exige valor exato + janela de tempo + nome do pagador.
 - Endpoints de autenticação exigem o header `X-Requested-With` (força preflight CORS) e validam `Origin` contra `WEB_ORIGIN`.
@@ -293,6 +287,6 @@ npm run build       # compila API e Web
 
 ## Banco de dados
 
-Modelos principais (ver `apps/api/prisma/schema.prisma`): `User`, `Identity` (vínculo com Google/Apple), `Profile` (username, tema, cor), `Link` (plataforma, handle, URL, posição, cliques), `LinkClick` (eventos para analytics), `RefreshToken` (hash, família, expiração, revogação), `Subscription` (plano, status, fim do período), `Order` (cobrança: referência, valor, nome do pagador, janela) e `Payment` (e-mail do banco já lido: valor, pagador, score do casamento, cobrança vinculada).
+Modelos principais (ver `apps/api/prisma/schema.prisma`): `User`, `Identity` (vínculo com o Google), `Profile` (username, tema, cor), `Link` (plataforma, handle, URL, posição, cliques), `LinkClick` (eventos para analytics), `RefreshToken` (hash, família, expiração, revogação), `Subscription` (plano, status, fim do período), `Order` (cobrança: referência, valor, nome do pagador, janela) e `Payment` (e-mail do banco já lido: valor, pagador, score do casamento, cobrança vinculada).
 
 Para criar uma nova migration após alterar o schema: `npm run db:migrate`.

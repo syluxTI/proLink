@@ -33,7 +33,7 @@ export const PRIVACY: LegalDocument = {
       heading: 'Dados que coletamos de você',
       paragraphs: ['Coletamos apenas o necessário para a página funcionar e para a cobrança ser identificada.'],
       bullets: [
-        'Conta: nome, endereço de e-mail e foto de perfil, recebidos do Google ou da Apple quando você entra. Nunca recebemos nem armazenamos sua senha desses provedores.',
+        'Conta: nome, endereço de e-mail e foto de perfil, recebidos do Google quando você entra. Nunca recebemos nem armazenamos a sua senha do Google.',
         'Página pública: nome de usuário, textos, cores, imagens e links que você cadastra. Tudo isso é público por definição — é o conteúdo que você escolhe publicar.',
         'Uso: contagem de visitas à sua página e de cliques em cada link, com o referenciador e o agente do navegador. Servem para as métricas do seu painel.',
         'Cobrança: plano escolhido, valor, referência da cobrança e o nome completo do titular da conta bancária que você informa no checkout.',
@@ -62,7 +62,7 @@ export const PRIVACY: LegalDocument = {
     {
       heading: 'Com quem compartilhamos',
       paragraphs: [
-        'Não vendemos seus dados e não os cedemos para fins publicitários. Usamos apenas os prestadores necessários para o serviço existir: a infraestrutura de hospedagem e banco de dados, o provedor de envio de e-mail transacional e os provedores de login (Google e Apple), cada um tratando somente o que é indispensável à sua função.',
+        'Não vendemos seus dados e não os cedemos para fins publicitários. Usamos apenas os prestadores necessários para o serviço existir: a infraestrutura de hospedagem e banco de dados, o provedor de envio de e-mail transacional e o provedor de login (Google), cada um tratando somente o que é indispensável à sua função.',
         'Quando você pede a geração de um trailer com IA, o texto que você escreve sobre aquela rede e os dados públicos do link são enviados ao provedor do modelo apenas para produzir o roteiro. Essa chamada não inclui seu e-mail nem seus dados de cobrança.',
       ],
     },
@@ -110,7 +110,7 @@ export const TERMS: LegalDocument = {
     {
       heading: 'Conta',
       paragraphs: [
-        'A conta é criada pelo login do Google ou da Apple e é pessoal. Você responde pelo conteúdo que publica e por manter o acesso ao provedor de login em segurança. É preciso ter 18 anos ou mais, ou autorização de quem for responsável por você.',
+        'A conta é criada pelo login do Google e é pessoal. Você responde pelo conteúdo que publica e por manter o acesso ao provedor de login em segurança. É preciso ter 18 anos ou mais, ou autorização de quem for responsável por você.',
       ],
     },
     {

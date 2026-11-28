@@ -11,7 +11,6 @@ export interface AppEnv {
   cookieDomain?: string;
   cookieSecure: boolean;
   googleClientId?: string;
-  appleClientId?: string;
   throttleTtl: number;
   throttleLimit: number;
   devAuthEnabled: boolean;
@@ -107,15 +106,13 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
     }
   }
   const rawGoogle = raw.GOOGLE_CLIENT_ID?.trim() || undefined;
-  const rawApple = raw.APPLE_CLIENT_ID?.trim() || undefined;
   const devAuthEnabled = bool(raw, 'DEV_AUTH_ENABLED', false);
   if (isProd && devAuthEnabled) {
     throw new Error('DEV_AUTH_ENABLED cannot be used in production');
   }
   const googleClientId = rawGoogle && !/your-google/i.test(rawGoogle) ? rawGoogle : undefined;
-  const appleClientId = rawApple && !/com\.example/i.test(rawApple) ? rawApple : undefined;
-  if (isProd && !googleClientId && !appleClientId) {
-    throw new Error('At least one of GOOGLE_CLIENT_ID or APPLE_CLIENT_ID must be configured in production');
+  if (isProd && !googleClientId) {
+    throw new Error('GOOGLE_CLIENT_ID must be configured in production');
   }
   const mailDriver = str(raw, 'MAIL_DRIVER', 'log').toLowerCase();
   if (!['resend', 'smtp', 'log'].includes(mailDriver)) {
@@ -140,7 +137,6 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
     cookieDomain: raw.COOKIE_DOMAIN?.trim() || undefined,
     cookieSecure,
     googleClientId,
-    appleClientId,
     throttleTtl: int(raw, 'THROTTLE_TTL', 60),
     throttleLimit: int(raw, 'THROTTLE_LIMIT', 120),
     devAuthEnabled,

@@ -7,7 +7,7 @@
   <section class="glass panel" #panel>
     <app-logo class="logo" [height]="26" />
     <h1>Entrar no LoopGate</h1>
-    <p class="muted">Use sua conta Google ou Apple. Criamos sua página na hora.</p>
+    <p class="muted">Entre com a sua conta Google. Criamos sua página na hora.</p>
 
     @if (!providers()) {
       <div class="skeleton" aria-busy="true"></div>
@@ -16,14 +16,8 @@
         @if (providers()!.google) {
           <div class="google-host" #googleHost [class.busy]="loading() === 'google'"></div>
         }
-        @if (providers()!.apple) {
-          <button type="button" class="apple-btn" (click)="signInWithApple()" [disabled]="loading() !== null" appMagnetic [magneticStrength]="0.15">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="applePath" fill="currentColor"/></svg>
-            {{ loading() === 'apple' ? 'Abrindo a Apple…' : 'Continuar com Apple' }}
-          </button>
-        }
-        @if (!providers()!.google && !providers()!.apple && !providers()!.dev) {
-          <p class="notice">Nenhum provedor de login está configurado. Defina GOOGLE_CLIENT_ID ou APPLE_CLIENT_ID no servidor.</p>
+        @if (!providers()!.google && !providers()!.dev) {
+          <p class="notice">O login com Google ainda não foi configurado no servidor.</p>
         }
       </div>
 

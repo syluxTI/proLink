@@ -49,10 +49,6 @@ export class AuthService {
     return this.exchange('google', { idToken, nonce });
   }
 
-  async loginWithApple(idToken: string, nonce: string, name?: { firstName?: string; lastName?: string }): Promise<SessionUser> {
-    return this.exchange('apple', { idToken, nonce, ...(name ? { name } : {}) });
-  }
-
   async loginWithDev(email: string, name?: string): Promise<SessionUser> {
     return this.exchange('dev', { email, ...(name ? { name } : {}) });
   }

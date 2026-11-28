@@ -1,5 +1,5 @@
 export interface VerifiedIdentity {
-  provider: 'GOOGLE' | 'APPLE';
+  provider: 'GOOGLE';
   providerUserId: string;
   email: string;
   emailVerified: boolean;

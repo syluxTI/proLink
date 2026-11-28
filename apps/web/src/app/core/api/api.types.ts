@@ -43,7 +43,6 @@ export interface SessionResponse {
 
 export interface ProvidersResponse {
   google: { clientId: string } | null;
-  apple: { clientId: string } | null;
   dev: boolean;
 }
 

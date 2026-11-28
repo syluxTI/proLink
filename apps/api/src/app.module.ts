@@ -55,7 +55,6 @@ export class AppModule implements OnModuleInit {
 
   onModuleInit(): void {
     if (!this.env.googleClientId) this.logger.warn('GOOGLE_CLIENT_ID not configured: Google sign-in disabled');
-    if (!this.env.appleClientId) this.logger.warn('APPLE_CLIENT_ID not configured: Apple sign-in disabled');
     if (!this.env.pix.key || !this.env.pix.receiver) {
       this.logger.warn('PIX_KEY/PIX_RECEIVER_NAME not configured: paid checkout is unavailable');
     }

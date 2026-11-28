@@ -1,5 +1,4 @@
-import { IsEmail, IsOptional, IsString, Length, Matches, MaxLength, ValidateNested } from 'class-validator';
-import { Type } from 'class-transformer';
+import { IsEmail, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 
 export class SocialLoginDto {
   @IsString()
@@ -11,25 +10,6 @@ export class SocialLoginDto {
   @IsString()
   @Length(8, 256)
   nonce?: string;
-}
-
-class AppleUserNameDto {
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  firstName?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  lastName?: string;
-}
-
-export class AppleLoginDto extends SocialLoginDto {
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => AppleUserNameDto)
-  name?: AppleUserNameDto;
 }
 
 export class DevLoginDto {

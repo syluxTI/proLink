@@ -66,45 +66,6 @@
   }
 }
 
-.apple-btn {
-  width: 100%;
-  max-width: 360px;
-  height: 46px;
-  border-radius: 999px;
-  background: #000;
-  color: #fff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  font-size: 14.5px;
-  font-weight: 500;
-  transition: transform 0.4s var(--ease), opacity 0.3s;
-
-  svg {
-    width: 20px;
-    height: 20px;
-    margin-top: -2px;
-  }
-
-  &:hover:not(:disabled) {
-    transform: scale(1.03);
-  }
-
-  &:active {
-    transform: scale(0.98);
-  }
-
-  &:disabled {
-    opacity: 0.6;
-  }
-}
-
-.apple-btn {
-  background: #fff;
-  color: #000;
-}
-
 .skeleton {
   width: 100%;
   height: 100px;

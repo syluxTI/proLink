@@ -1,5 +1,4 @@
-import { DOCUMENT } from '@angular/common';
-import { Injectable, inject } from '@angular/core';
+import { Injectable } from '@angular/core';
 
 interface GoogleCredentialResponse {
   credential: string;
@@ -11,29 +10,16 @@ interface GoogleAccountsId {
   prompt(): void;
 }
 
-interface AppleSignInResponse {
-  authorization: { id_token: string; code: string; state?: string };
-  user?: { name?: { firstName?: string; lastName?: string }; email?: string };
-}
-
-interface AppleAuth {
-  init(config: Record<string, unknown>): void;
-  signIn(): Promise<AppleSignInResponse>;
-}
-
 declare global {
   interface Window {
     google?: { accounts: { id: GoogleAccountsId } };
-    AppleID?: { auth: AppleAuth };
   }
 }
 
 const GOOGLE_SCRIPT = 'https://accounts.google.com/gsi/client';
-const APPLE_SCRIPT = 'https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/pt_BR/appleid.auth.js';
 
 @Injectable({ providedIn: 'root' })
 export class IdentityProvidersService {
-  private readonly document = inject(DOCUMENT);
   private readonly loaded = new Map<string, Promise<void>>();
 
   createNonce(): string {
@@ -73,36 +59,20 @@ export class IdentityProvidersService {
     });
   }
 
-  async signInWithApple(clientId: string, nonce: string): Promise<AppleSignInResponse> {
-    await this.loadScript(APPLE_SCRIPT);
-    const apple = window.AppleID;
-    if (!apple) throw new Error('Sign in with Apple não carregou');
-    apple.auth.init({
-      clientId,
-      scope: 'name email',
-      redirectURI: `${this.document.location.origin}/entrar`,
-      state: nonce.slice(0, 16),
-      nonce,
-      usePopup: true,
-    });
-    return apple.auth.signIn();
-  }
-
   private loadScript(src: string): Promise<void> {
     const existing = this.loaded.get(src);
     if (existing) return existing;
     const promise = new Promise<void>((resolve, reject) => {
-      const script = this.document.createElement('script');
+      const script = document.createElement('script');
       script.src = src;
       script.async = true;
       script.defer = true;
-      script.crossOrigin = 'anonymous';
       script.onload = () => resolve();
       script.onerror = () => {
         this.loaded.delete(src);
         reject(new Error(`Falha ao carregar ${src}`));
       };
-      this.document.head.appendChild(script);
+      document.head.appendChild(script);
     });
     this.loaded.set(src, promise);
     return promise;

@@ -1,13 +1,11 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
 import { animate, stagger } from 'animejs';
 import { MotionService } from '../../core/motion/motion';
-import { MagneticDirective } from '../../shared/motion/magnetic.directive';
 import { Logo } from '../../shared/brand/logo';
 import { Texture } from '../../shared/texture/texture';
 import { AuroraScene } from '../../shared/scene/aurora-scene';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { siApple } from 'simple-icons';
 import { errorMessage, type ProvidersResponse, type SessionUser } from '../../core/api/api.types';
 import { AuthService } from '../../core/auth/auth.service';
 import { IdentityProvidersService } from '../../core/auth/identity-providers.service';
@@ -16,7 +14,7 @@ import { ToastService } from '../../shared/toast/toast';
 @Component({
   selector: 'app-login',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, AuroraScene, MagneticDirective, Logo, Texture],
+  imports: [FormsModule, RouterLink, AuroraScene, Logo, Texture],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })
@@ -31,18 +29,31 @@ export class Login {
   readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   readonly googleHost = viewChild<ElementRef<HTMLDivElement>>('googleHost');
   readonly providers = signal<ProvidersResponse | null>(null);
-  readonly loading = signal<'google' | 'apple' | 'dev' | null>(null);
+  readonly loading = signal<'google' | 'dev' | null>(null);
   readonly error = signal<string | null>(null);
   readonly devEmail = signal('');
   readonly devName = signal('');
-  readonly applePath = siApple.path;
 
   private readonly nonce = this.identity.createNonce();
+  private googleRendered = false;
 
   constructor() {
+    effect(() => {
+      const clientId = this.providers()?.google?.clientId;
+      const host = this.googleHost()?.nativeElement;
+      if (!clientId || !host || this.googleRendered) return;
+      this.googleRendered = true;
+      void this.identity
+        .renderGoogleButton(host, clientId, this.nonce, (idToken) => void this.finishGoogle(idToken))
+        .catch((cause: unknown) => {
+          this.googleRendered = false;
+          this.error.set(errorMessage(cause, 'Não foi possível carregar o botão do Google.'));
+        });
+    });
+
     afterNextRender(() => {
       this.enter();
-      void this.init();
+      void this.loadProviders();
     });
   }
 
@@ -53,16 +64,11 @@ export class Login {
     animate(panel.querySelectorAll(':scope > *'), { opacity: [0, 1], translateY: [14, 0], delay: stagger(60, { start: 200 }), duration: 700, ease: 'outCubic' });
   }
 
-  private async init(): Promise<void> {
+  private async loadProviders(): Promise<void> {
     try {
-      const providers = await this.auth.loadProviders();
-      this.providers.set(providers);
-      const host = this.googleHost()?.nativeElement;
-      if (providers.google && host) {
-        await this.identity.renderGoogleButton(host, providers.google.clientId, this.nonce, (idToken) => void this.finishGoogle(idToken));
-      }
-    } catch (error) {
-      this.error.set(errorMessage(error, 'Não foi possível carregar as opções de login.'));
+      this.providers.set(await this.auth.loadProviders());
+    } catch (cause) {
+      this.error.set(errorMessage(cause, 'Não foi possível carregar as opções de login.'));
     }
   }
 
@@ -72,27 +78,8 @@ export class Login {
     try {
       const user = await this.auth.loginWithGoogle(idToken, this.nonce);
       await this.afterLogin(user);
-    } catch (error) {
-      this.error.set(errorMessage(error, 'Não foi possível entrar com o Google.'));
-    } finally {
-      this.loading.set(null);
-    }
-  }
-
-  async signInWithApple(): Promise<void> {
-    const clientId = this.providers()?.apple?.clientId;
-    if (!clientId) return;
-    this.loading.set('apple');
-    this.error.set(null);
-    try {
-      const response = await this.identity.signInWithApple(clientId, this.nonce);
-      const user = await this.auth.loginWithApple(response.authorization.id_token, this.nonce, response.user?.name);
-      await this.afterLogin(user);
-    } catch (error) {
-      const code = (error as { error?: string } | undefined)?.error;
-      if (code !== 'popup_closed_by_user' && code !== 'user_cancelled_authorize') {
-        this.error.set(errorMessage(error, 'Não foi possível entrar com a Apple.'));
-      }
+    } catch (cause) {
+      this.error.set(errorMessage(cause, 'Não foi possível entrar com o Google.'));
     } finally {
       this.loading.set(null);
     }
@@ -106,8 +93,8 @@ export class Login {
     try {
       const user = await this.auth.loginWithDev(email, this.devName().trim() || undefined);
       await this.afterLogin(user);
-    } catch (error) {
-      this.error.set(errorMessage(error, 'Login de desenvolvimento falhou.'));
+    } catch (cause) {
+      this.error.set(errorMessage(cause, 'Login de desenvolvimento falhou.'));
     } finally {
       this.loading.set(null);
     }

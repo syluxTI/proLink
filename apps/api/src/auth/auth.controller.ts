@@ -21,8 +21,7 @@ import { Public } from '../common/decorators/public.decorator.js';
 import { CurrentUser, type AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
 import { AuthService, type SessionResult } from './auth.service.js';
 import { GoogleVerifier } from './providers/google.verifier.js';
-import { AppleVerifier } from './providers/apple.verifier.js';
-import { AppleLoginDto, DevLoginDto, SocialLoginDto } from './dto/social-login.dto.js';
+import { DevLoginDto, SocialLoginDto } from './dto/social-login.dto.js';
 import type { ClientMeta } from './token.service.js';
 
 export const REFRESH_COOKIE = 'pl_rt';
@@ -34,7 +33,6 @@ export class AuthController {
     @Inject(APP_ENV) private readonly env: AppEnv,
     private readonly auth: AuthService,
     private readonly google: GoogleVerifier,
-    private readonly apple: AppleVerifier,
   ) {}
 
   @Public()
@@ -43,7 +41,6 @@ export class AuthController {
   providers() {
     return {
       google: this.google.enabled ? { clientId: this.env.googleClientId } : null,
-      apple: this.apple.enabled ? { clientId: this.env.appleClientId } : null,
       dev: this.env.devAuthEnabled,
     };
   }
@@ -79,19 +76,6 @@ export class AuthController {
   async google_(@Body() dto: SocialLoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     this.assertSameOriginRequest(req);
     const identity = await this.google.verify(dto.idToken, dto.nonce);
-    const session = await this.auth.loginWithIdentity(identity, this.meta(req));
-    return this.respond(res, session);
-  }
-
-  @Public()
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  @Post('apple')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Exchange an Apple identity token for a session' })
-  async apple_(@Body() dto: AppleLoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    this.assertSameOriginRequest(req);
-    const fullName = [dto.name?.firstName, dto.name?.lastName].filter(Boolean).join(' ').trim() || undefined;
-    const identity = await this.apple.verify(dto.idToken, dto.nonce, fullName);
     const session = await this.auth.loginWithIdentity(identity, this.meta(req));
     return this.respond(res, session);
   }

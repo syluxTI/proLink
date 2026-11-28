@@ -39,7 +39,7 @@ export class Landing {
   readonly storyDemo = computed(() => (this.storyIndex() + 1) % this.demos.length);
   readonly centerDemo = computed(() => (this.compact() ? 1 : this.storyDemo()));
   readonly storySteps = [
-    { title: 'Entre em segundos', text: 'Login com Google ou Apple. Sem senha para lembrar, sem formulário longo.' },
+    { title: 'Entre em segundos', text: 'Login com a conta Google. Sem senha para lembrar, sem formulário longo.' },
     { title: 'Adicione suas redes', text: 'Instagram, WhatsApp, LinkedIn, YouTube, GitHub e mais. Só o @ já basta.' },
     { title: 'Compartilhe um link', text: 'Seu endereço fica em loopgate/seunome. Coloque na bio e pronto.' },
   ];
