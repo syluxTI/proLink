@@ -1,7 +1,8 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, untracked, viewChild } from '@angular/core';
 import { Color, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, WebGLRenderer } from 'three';
 import { MotionService } from '../../core/motion/motion';
+import { ThemeService } from '../../core/theme/theme';
 
 const VERTEX = `
 varying vec2 vUv;
@@ -60,7 +61,11 @@ void main() {
 @Component({
   selector: 'app-aurora-scene',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<canvas #canvas aria-hidden="true"></canvas>`,
+  template: `
+    @if (!hidden()) {
+      <canvas #canvas aria-hidden="true"></canvas>
+    }
+  `,
   styles: `
     :host {
       position: absolute;
@@ -84,7 +89,11 @@ export class AuroraScene {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly document = inject(DOCUMENT);
   private readonly motion = inject(MotionService);
+  private readonly theme = inject(ThemeService);
   private readonly destroyRef = inject(DestroyRef);
+
+  readonly hidden = computed(() => this.theme.resolved() === 'light');
+  private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
 
   private renderer?: WebGLRenderer;
   private material?: ShaderMaterial;
@@ -96,7 +105,13 @@ export class AuroraScene {
   private start = performance.now();
 
   constructor() {
-    afterNextRender(() => this.init());
+    effect(() => {
+      const canvas = this.canvasRef()?.nativeElement;
+      untracked(() => {
+        if (!canvas) this.dispose();
+        else if (!this.renderer) this.init(canvas);
+      });
+    });
     effect(() => {
       const accent = this.accent();
       untracked(() => this.applyColors(accent, true));
@@ -104,9 +119,7 @@ export class AuroraScene {
     this.destroyRef.onDestroy(() => this.dispose());
   }
 
-  private init(): void {
-    const canvas = this.host.nativeElement.querySelector('canvas');
-    if (!canvas) return;
+  private init(canvas: HTMLCanvasElement): void {
     let renderer: WebGLRenderer;
     try {
       renderer = new WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: 'low-power' });

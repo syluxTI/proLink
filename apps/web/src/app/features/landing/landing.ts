@@ -29,7 +29,6 @@ import { ThemeService } from '../../core/theme/theme';
 export class Landing {
   private readonly themeService = inject(ThemeService);
   readonly auroraAccent = computed(() => (this.themeService.resolved() === 'light' ? '#0D0D0C' : '#F0EEE6'));
-  readonly isLight = computed(() => this.themeService.resolved() === 'light');
 
   readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
