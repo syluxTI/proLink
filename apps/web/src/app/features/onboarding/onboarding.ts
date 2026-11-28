@@ -12,6 +12,7 @@ import { AuroraScene } from '../../shared/scene/aurora-scene';
 import { TiltDirective } from '../../shared/motion/tilt.directive';
 import { RevealDirective } from '../../shared/motion/reveal.directive';
 import { MagneticDirective } from '../../shared/motion/magnetic.directive';
+import { ThemeService } from '../../core/theme/theme';
 
 const USERNAME_PATTERN = /^[a-z0-9](?:[a-z0-9._-]{1,28}[a-z0-9])$/;
 
@@ -23,6 +24,9 @@ const USERNAME_PATTERN = /^[a-z0-9](?:[a-z0-9._-]{1,28}[a-z0-9])$/;
   styleUrl: './onboarding.scss',
 })
 export class Onboarding {
+  private readonly themeService = inject(ThemeService);
+  readonly auroraAccent = computed(() => (this.themeService.resolved() === 'light' ? '#0D0D0C' : '#F0EEE6'));
+
   private readonly auth = inject(AuthService);
   private readonly profiles = inject(ProfileService);
   private readonly router = inject(Router);

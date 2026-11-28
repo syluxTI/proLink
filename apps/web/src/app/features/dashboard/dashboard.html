@@ -9,7 +9,7 @@
 
 <main class="container page" [class.tab-telas]="tab() === 'telas'" [class.tab-redes]="tab() === 'redes'" [class.tab-perfil]="tab() === 'perfil'">
   @defer (on idle) {
-    <app-aurora-scene class="page-aurora" accent="#F0EEE6" [intensity]="0.4" [interactive]="false" />
+    <app-aurora-scene class="page-aurora" [accent]="auroraAccent()" [intensity]="0.4" [interactive]="false" />
   }
   @if (loading()) {
     <div class="loading" aria-busy="true"><span class="spinner"></span></div>

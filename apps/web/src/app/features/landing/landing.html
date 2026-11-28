@@ -6,7 +6,7 @@
 <main>
   <section class="hero">
     @defer (on idle) {
-      <app-aurora-scene accent="#F0EEE6" [intensity]="0.55" />
+      <app-aurora-scene [accent]="auroraAccent()" [intensity]="0.55" />
       @if (!compact()) {
         <app-hero-scene />
       }
@@ -127,7 +127,7 @@
   <section class="final">
     <div class="container final-inner">
       @defer (on viewport) {
-        <app-aurora-scene accent="#E7E4DA" [intensity]="0.5" />
+        <app-aurora-scene [accent]="auroraAccent()" [intensity]="0.5" />
       } @placeholder {
         <span></span>
       }

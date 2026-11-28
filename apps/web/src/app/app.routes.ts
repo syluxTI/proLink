@@ -56,6 +56,7 @@ export const routes: Routes = [
   },
   {
     path: ':username',
+    data: { chrome: false },
     loadComponent: () => import('./features/public-page/public-page').then((m) => m.PublicPage),
   },
   { path: '**', redirectTo: '404' },

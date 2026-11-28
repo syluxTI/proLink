@@ -64,8 +64,8 @@
   transition: border-color 0.35s var(--ease), background 0.35s var(--ease);
 
   &:focus-within {
-    border-color: rgba(240, 238, 230, 0.45);
-    background: rgba(240, 238, 230, 0.09);
+    border-color: rgba(var(--fg-rgb), 0.45);
+    background: rgba(var(--fg-rgb), 0.09);
   }
 
   &.ok {

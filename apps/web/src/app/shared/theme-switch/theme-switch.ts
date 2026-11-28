@@ -1,0 +1,129 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ThemeService, type ThemeChoice } from '../../core/theme/theme';
+
+interface Option {
+  value: ThemeChoice;
+  label: string;
+  path: string;
+}
+
+const OPTIONS: Option[] = [
+  { value: 'system', label: 'Sistema', path: 'M4 5.5h16v9.5H4zM9 19h6M12 15v4' },
+  { value: 'dark', label: 'Escuro', path: 'M19 14.5A7.5 7.5 0 019.5 5a7.5 7.5 0 109.5 9.5z' },
+  { value: 'light', label: 'Claro', path: 'M12 7.5a4.5 4.5 0 100 9 4.5 4.5 0 000-9zM12 2.5v2M12 19.5v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2.5 12h2M19.5 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4' },
+];
+
+@Component({
+  selector: 'app-theme-switch',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { role: 'group', '[attr.aria-label]': '"Tema da interface"' },
+  template: `
+    <div class="pill">
+      <span class="slider" [style.--index]="index()" aria-hidden="true"></span>
+      @for (option of options; track option.value) {
+        <button
+          type="button"
+          [class.active]="theme.choice() === option.value"
+          [attr.aria-pressed]="theme.choice() === option.value"
+          [title]="option.label"
+          (click)="theme.set(option.value)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path [attr.d]="option.path" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span class="sr-only">{{ option.label }}</span>
+        </button>
+      }
+    </div>
+  `,
+  styles: `
+    :host {
+      position: fixed;
+      top: 14px;
+      left: clamp(14px, 2.4vw, 26px);
+      z-index: 60;
+      display: block;
+    }
+    .pill {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      padding: 5px;
+      border-radius: var(--radius-pill);
+      background: var(--glass);
+      backdrop-filter: blur(26px) saturate(180%);
+      -webkit-backdrop-filter: blur(26px) saturate(180%);
+      border: 1px solid var(--line);
+      box-shadow: inset 0 1px 0 rgba(var(--fg-rgb), 0.12), var(--shadow-s);
+    }
+    .slider {
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(var(--fg-rgb), 0.1);
+      transform: translateX(calc(var(--index) * 32px));
+      transition: transform 0.45s var(--pe), background 0.35s var(--ease);
+    }
+    button {
+      position: relative;
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      color: var(--text-3);
+      transition: color 0.35s var(--ease), transform 0.45s var(--ease);
+    }
+    button:hover {
+      color: var(--text-2);
+    }
+    button.active {
+      color: var(--text);
+    }
+    button:active {
+      transform: scale(0.92);
+    }
+    svg {
+      width: 15px;
+      height: 15px;
+      display: block;
+    }
+    @media (max-width: 900px) {
+      :host {
+        top: 10px;
+        left: 10px;
+      }
+      .pill {
+        padding: 4px;
+      }
+      .slider {
+        top: 4px;
+        left: 4px;
+        width: 28px;
+        height: 28px;
+        transform: translateX(calc(var(--index) * 30px));
+      }
+      button {
+        width: 28px;
+        height: 28px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .slider {
+        transition: none;
+      }
+    }
+  `,
+})
+export class ThemeSwitch {
+  readonly theme = inject(ThemeService);
+  readonly options = OPTIONS;
+
+  index(): number {
+    return OPTIONS.findIndex((o) => o.value === this.theme.choice());
+  }
+}

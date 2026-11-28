@@ -1,14 +1,48 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { DOCUMENT } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
+import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map, startWith } from 'rxjs';
 import { Toasts } from './shared/toast/toast';
+import { ThemeSwitch } from './shared/theme-switch/theme-switch';
 
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, Toasts],
+  imports: [RouterOutlet, Toasts, ThemeSwitch],
   template: `
+    @if (showChrome()) {
+      <app-theme-switch />
+    }
     <router-outlet />
     <app-toasts />
   `,
 })
-export class App {}
+export class App {
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly document = inject(DOCUMENT);
+
+  private readonly navigation = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      map(() => this.deepest()),
+      startWith(null),
+    ),
+    { initialValue: null },
+  );
+
+  readonly showChrome = computed(() => this.navigation()?.snapshot.data['chrome'] !== false);
+
+  constructor() {
+    effect(() => {
+      this.document.body.classList.toggle('has-theme-switch', this.showChrome());
+    });
+  }
+
+  private deepest(): ActivatedRoute {
+    let route = this.route;
+    while (route.firstChild) route = route.firstChild;
+    return route;
+  }
+}

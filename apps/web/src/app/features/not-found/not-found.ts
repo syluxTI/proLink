@@ -29,7 +29,7 @@ import { Texture } from '../../shared/texture/texture';
       text-align: center;
       gap: 14px;
       padding: 24px;
-      background: radial-gradient(120% 90% at 50% 50%, rgba(240, 238, 230, 0.05) 0%, transparent 60%);
+      background: radial-gradient(120% 90% at 50% 50%, rgba(var(--fg-rgb), 0.05) 0%, transparent 60%);
     }
     .eyebrow::before {
       background: var(--hot);

@@ -25,7 +25,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       display: inline-flex;
       align-items: center;
       gap: calc(var(--logo-height) * 0.52);
-      color: var(--paper);
+      color: var(--text);
       line-height: 1;
     }
     .mark {

@@ -54,11 +54,11 @@ import { Logo } from '../brand/logo';
       gap: 12px;
       padding: 7px 7px 7px 20px;
       border-radius: 999px;
-      background: rgba(7, 7, 8, 0.5);
+      background: rgba(var(--bg-rgb), 0.5);
       backdrop-filter: blur(26px) saturate(180%);
       -webkit-backdrop-filter: blur(26px) saturate(180%);
       border: 1px solid var(--line);
-      box-shadow: inset 0 1px 0 rgba(240, 238, 230, 0.12), 0 20px 60px rgba(0, 0, 0, 0.5);
+      box-shadow: inset 0 1px 0 rgba(var(--fg-rgb), 0.12), 0 20px 60px rgba(0, 0, 0, 0.5);
     }
     .brand app-logo {
       --logo-height: 16px;

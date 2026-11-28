@@ -9,6 +9,7 @@ import { Texture } from '../../shared/texture/texture';
 import { AuroraScene } from '../../shared/scene/aurora-scene';
 import { MagneticDirective } from '../../shared/motion/magnetic.directive';
 import { RevealDirective } from '../../shared/motion/reveal.directive';
+import { ThemeService } from '../../core/theme/theme';
 
 @Component({
   selector: 'app-plans',
@@ -18,6 +19,9 @@ import { RevealDirective } from '../../shared/motion/reveal.directive';
   styleUrl: './plans.scss',
 })
 export class Plans {
+  private readonly themeService = inject(ThemeService);
+  readonly auroraAccent = computed(() => (this.themeService.resolved() === 'light' ? '#0D0D0C' : '#F0EEE6'));
+
   private readonly billing = inject(BillingService);
   private readonly router = inject(Router);
   readonly auth = inject(AuthService);

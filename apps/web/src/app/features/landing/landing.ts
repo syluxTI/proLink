@@ -17,6 +17,7 @@ import { HeroScene } from '../../shared/scene/hero-scene';
 import { ToastService } from '../../shared/toast/toast';
 import { TopNav } from '../../shared/top-nav/top-nav';
 import { DEMO_BIOS } from './demo-data';
+import { ThemeService } from '../../core/theme/theme';
 
 @Component({
   selector: 'app-landing',
@@ -26,6 +27,9 @@ import { DEMO_BIOS } from './demo-data';
   styleUrl: './landing.scss',
 })
 export class Landing {
+  private readonly themeService = inject(ThemeService);
+  readonly auroraAccent = computed(() => (this.themeService.resolved() === 'light' ? '#0D0D0C' : '#F0EEE6'));
+
   readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly motion = inject(MotionService);

@@ -53,8 +53,8 @@ export class ToastService {
     .toast {
       padding: 12px 22px;
       border-radius: 999px;
-      background: var(--paper);
-      color: var(--ink);
+      background: var(--text);
+      color: var(--accent-contrast);
       font-size: 13px;
       font-weight: 500;
       box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
@@ -64,11 +64,11 @@ export class ToastService {
     }
     .toast.success {
       background: var(--ok);
-      color: var(--paper);
+      color: var(--text);
     }
     .toast.error {
       background: var(--hot);
-      color: var(--ink);
+      color: var(--accent-contrast);
     }
     @keyframes toast-in {
       from {

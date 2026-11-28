@@ -1,7 +1,7 @@
 <main class="page">
   <app-texture />
   @defer (on idle) {
-    <app-aurora-scene accent="#F0EEE6" [intensity]="0.5" />
+    <app-aurora-scene [accent]="auroraAccent()" [intensity]="0.5" />
   }
   <a routerLink="/" class="back btn btn-glass btn-sm">‹ Voltar</a>
   <section class="glass panel" #panel>

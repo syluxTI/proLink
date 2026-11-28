@@ -26,6 +26,7 @@ import { LinkEditor, type LinkEditorResult } from './link-editor/link-editor';
 import { TrailerSheet } from './trailer-sheet/trailer-sheet';
 import type { PublicLink } from '../../core/api/api.types';
 import { BACKGROUND_PRESETS, BACKGROUND_STYLES, defaultBackground, nextTileSize, type BackgroundStyle, type PageBackground } from '../../core/api/trailer.types';
+import { ThemeService } from '../../core/theme/theme';
 
 const ACCENTS = ['#0066FF', '#5E5CE6', '#AF52DE', '#FF2D55', '#FF9500', '#34C759', '#00C7BE', '#1D1D1F'];
 
@@ -37,6 +38,9 @@ const ACCENTS = ['#0066FF', '#5E5CE6', '#AF52DE', '#FF2D55', '#FF9500', '#34C759
   styleUrl: './dashboard.scss',
 })
 export class Dashboard {
+  private readonly themeService = inject(ThemeService);
+  readonly auroraAccent = computed(() => (this.themeService.resolved() === 'light' ? '#0D0D0C' : '#F0EEE6'));
+
   private readonly auth = inject(AuthService);
   private readonly profiles = inject(ProfileService);
   private readonly linksApi = inject(LinksService);

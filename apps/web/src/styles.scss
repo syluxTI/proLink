@@ -4,11 +4,24 @@
   --paper: #f0eee6;
   --paper-2: #e7e4da;
 
-  --t1: #f0eee6;
-  --t2: rgba(240, 238, 230, 0.62);
-  --t3: rgba(240, 238, 230, 0.3);
-  --line: rgba(240, 238, 230, 0.13);
-  --glass-6: rgba(240, 238, 230, 0.06);
+  --fg-rgb: 240, 238, 230;
+  --bg-rgb: 7, 7, 8;
+  --ground: var(--ink);
+  --ground-2: var(--ink-2);
+  --ink-on-ground: var(--paper);
+  --shadow-rgb: 0, 0, 0;
+  --shadow-s-a: 0.5;
+  --vignette-a: 0.5;
+  --grain-a: 0.2;
+  --shadow-m-a: 0.62;
+  --shadow-l-a: 0.85;
+  --scheme: dark;
+
+  --t1: var(--ink-on-ground);
+  --t2: rgba(var(--fg-rgb), 0.62);
+  --t3: rgba(var(--fg-rgb), 0.3);
+  --line: rgba(var(--fg-rgb), 0.13);
+  --glass-6: rgba(var(--fg-rgb), 0.06);
 
   --ok: #1c7f4e;
   --warn: #9a6b12;
@@ -22,38 +35,74 @@
   --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-mark: 'Chakra Petch', 'Inter', ui-monospace, monospace;
 
-  --bg: var(--ink);
-  --bg-elev: var(--ink-2);
-  --surface: rgba(240, 238, 230, 0.055);
-  --surface-solid: #0b0b0c;
-  --surface-2: rgba(240, 238, 230, 0.05);
-  --surface-3: rgba(240, 238, 230, 0.11);
-  --text: var(--paper);
+  --bg: var(--ground);
+  --bg-elev: var(--ground-2);
+  --surface: rgba(var(--fg-rgb), 0.055);
+  --surface-solid: var(--ground-2);
+  --surface-2: rgba(var(--fg-rgb), 0.05);
+  --surface-3: rgba(var(--fg-rgb), 0.11);
+  --text: var(--ink-on-ground);
   --text-2: var(--t2);
   --text-3: var(--t3);
-  --accent: var(--paper);
+  --accent: var(--ink-on-ground);
   --accent-2: var(--paper-2);
-  --accent-contrast: var(--ink);
+  --accent-contrast: var(--ground);
   --danger: var(--hot);
   --success: var(--ok);
   --border: var(--line);
-  --border-strong: rgba(240, 238, 230, 0.24);
-  --glass: rgba(7, 7, 8, 0.5);
-  --shadow-s: 0 20px 60px rgba(0, 0, 0, 0.5);
-  --shadow-m: 0 28px 90px rgba(0, 0, 0, 0.62);
-  --shadow-l: 0 44px 140px rgba(0, 0, 0, 0.85);
+  --border-strong: rgba(var(--fg-rgb), 0.24);
+  --glass: rgba(var(--bg-rgb), 0.5);
+  --shadow-s: 0 20px 60px rgba(var(--shadow-rgb), var(--shadow-s-a));
+  --shadow-m: 0 28px 90px rgba(var(--shadow-rgb), var(--shadow-m-a));
+  --shadow-l: 0 44px 140px rgba(var(--shadow-rgb), var(--shadow-l-a));
   --radius-xl: 30px;
   --radius-l: var(--r);
   --radius-m: 16px;
   --radius-s: 14px;
   --radius-pill: 999px;
-  color-scheme: dark;
+  --chrome-left: 118px;
+  color-scheme: var(--scheme);
+}
+
+:root[data-theme='light'] {
+  --fg-rgb: 13, 13, 12;
+  --bg-rgb: 240, 238, 230;
+  --ground: var(--paper);
+  --ground-2: var(--paper-2);
+  --ink-on-ground: var(--ink-2);
+  --shadow-rgb: 7, 7, 8;
+  --shadow-s-a: 0.09;
+  --vignette-a: 0.1;
+  --grain-a: 0.09;
+  --shadow-m-a: 0.12;
+  --shadow-l-a: 0.16;
+  --scheme: light;
+
+  --t2: rgba(var(--fg-rgb), 0.66);
+  --t3: rgba(var(--fg-rgb), 0.38);
+  --line: rgba(var(--fg-rgb), 0.14);
+  --surface: rgba(var(--bg-rgb), 0.6);
+  --surface-2: rgba(var(--bg-rgb), 0.5);
+  --surface-3: rgba(var(--fg-rgb), 0.07);
+  --border-strong: rgba(var(--fg-rgb), 0.28);
+  --glass: rgba(var(--bg-rgb), 0.62);
+  --accent-2: var(--ink);
 }
 
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+body.has-theme-switch .nav .shell {
+  padding-left: var(--chrome-left);
+}
+
+@media (max-width: 900px) {
+  :root {
+    --chrome-left: 100px;
+  }
 }
 
 html {
@@ -133,11 +182,11 @@ img {
 }
 
 ::selection {
-  background: rgba(240, 238, 230, 0.2);
+  background: rgba(var(--fg-rgb), 0.2);
 }
 
 :focus-visible {
-  outline: 1px solid var(--paper);
+  outline: 1px solid var(--text);
   outline-offset: 3px;
   border-radius: 6px;
 }
@@ -177,7 +226,7 @@ img {
     content: '';
     position: absolute;
     inset: 0;
-    background: radial-gradient(120px 60px at var(--mx, 50%) var(--my, 50%), rgba(240, 238, 230, 0.16), transparent 70%);
+    background: radial-gradient(120px 60px at var(--mx, 50%) var(--my, 50%), rgba(var(--fg-rgb), 0.16), transparent 70%);
     opacity: 0;
     transition: opacity 0.45s var(--ease);
     z-index: -1;
@@ -195,12 +244,12 @@ img {
 }
 
 .btn-primary {
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--text);
+  color: var(--accent-contrast);
 
   &:hover:not(:disabled) {
     transform: scale(1.04);
-    box-shadow: 0 0 40px rgba(240, 238, 230, 0.26);
+    box-shadow: 0 0 40px rgba(var(--fg-rgb), 0.26);
   }
 }
 
@@ -210,8 +259,8 @@ img {
   color: var(--text-2);
 
   &:hover:not(:disabled) {
-    border-color: var(--paper);
-    color: var(--paper);
+    border-color: var(--text);
+    color: var(--text);
     transform: scale(1.03);
   }
 }
@@ -222,7 +271,7 @@ img {
   padding-inline: 16px;
 
   &:hover:not(:disabled) {
-    color: var(--paper);
+    color: var(--text);
   }
 }
 
@@ -232,7 +281,7 @@ img {
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   border: 1px solid var(--line);
-  box-shadow: inset 0 1px 0 rgba(240, 238, 230, 0.16), var(--shadow-s);
+  box-shadow: inset 0 1px 0 rgba(var(--fg-rgb), 0.16), var(--shadow-s);
 
   &:hover:not(:disabled) {
     border-color: var(--border-strong);
@@ -264,21 +313,21 @@ img {
 
 .card {
   position: relative;
-  background: linear-gradient(170deg, rgba(240, 238, 230, 0.075) 0%, rgba(240, 238, 230, 0.018) 100%);
+  background: linear-gradient(170deg, rgba(var(--fg-rgb), 0.075) 0%, rgba(var(--fg-rgb), 0.018) 100%);
   border-radius: var(--r);
-  border: 1px solid rgba(240, 238, 230, 0.12);
+  border: 1px solid rgba(var(--fg-rgb), 0.12);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
-  box-shadow: inset 0 1px 0 rgba(240, 238, 230, 0.16), 0 30px 90px rgba(0, 0, 0, 0.62);
+  box-shadow: inset 0 1px 0 rgba(var(--fg-rgb), 0.16), 0 30px 90px rgba(0, 0, 0, 0.62);
   padding: 28px;
 }
 
 .glass {
-  background: linear-gradient(170deg, rgba(240, 238, 230, 0.075) 0%, rgba(240, 238, 230, 0.018) 100%);
+  background: linear-gradient(170deg, rgba(var(--fg-rgb), 0.075) 0%, rgba(var(--fg-rgb), 0.018) 100%);
   backdrop-filter: blur(26px) saturate(190%);
   -webkit-backdrop-filter: blur(26px) saturate(190%);
-  border: 1px solid rgba(240, 238, 230, 0.12);
-  box-shadow: inset 0 1px 0 rgba(240, 238, 230, 0.16), 0 40px 120px rgba(0, 0, 0, 0.7);
+  border: 1px solid rgba(var(--fg-rgb), 0.12);
+  box-shadow: inset 0 1px 0 rgba(var(--fg-rgb), 0.16), 0 40px 120px rgba(0, 0, 0, 0.7);
 }
 
 .field {
@@ -309,8 +358,8 @@ img {
 
     &:focus {
       outline: none;
-      border-color: rgba(240, 238, 230, 0.45);
-      background: rgba(240, 238, 230, 0.09);
+      border-color: rgba(var(--fg-rgb), 0.45);
+      background: rgba(var(--fg-rgb), 0.09);
     }
 
     &::placeholder {
@@ -399,7 +448,7 @@ img {
   height: 26px;
   border-radius: 50%;
   border: 1px solid var(--line);
-  border-top-color: var(--paper);
+  border-top-color: var(--text);
   animation: spin 0.9s linear infinite;
 }
 

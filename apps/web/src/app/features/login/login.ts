@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { animate, stagger } from 'animejs';
 import { MotionService } from '../../core/motion/motion';
 import { Logo } from '../../shared/brand/logo';
@@ -10,6 +10,7 @@ import { errorMessage, type ProvidersResponse, type SessionUser } from '../../co
 import { AuthService } from '../../core/auth/auth.service';
 import { IdentityProvidersService } from '../../core/auth/identity-providers.service';
 import { ToastService } from '../../shared/toast/toast';
+import { ThemeService } from '../../core/theme/theme';
 
 @Component({
   selector: 'app-login',
@@ -19,6 +20,9 @@ import { ToastService } from '../../shared/toast/toast';
   styleUrl: './login.scss',
 })
 export class Login {
+  private readonly themeService = inject(ThemeService);
+  readonly auroraAccent = computed(() => (this.themeService.resolved() === 'light' ? '#0D0D0C' : '#F0EEE6'));
+
   private readonly auth = inject(AuthService);
   private readonly identity = inject(IdentityProvidersService);
   private readonly router = inject(Router);

@@ -129,7 +129,7 @@
   }
 
   &.featured {
-    border-color: rgba(240, 238, 230, 0.26);
+    border-color: rgba(var(--fg-rgb), 0.26);
   }
 
   header {
@@ -398,11 +398,11 @@
   align-items: center;
   padding: 16px;
   border-radius: var(--radius-l);
-  background: var(--paper);
+  background: var(--text);
   box-shadow: 0 28px 90px rgba(0, 0, 0, 0.62);
 
   figcaption {
-    color: rgba(7, 7, 8, 0.45);
+    color: rgba(var(--bg-rgb), 0.45);
   }
 }
 
