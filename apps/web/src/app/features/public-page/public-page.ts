@@ -13,13 +13,21 @@ import { COLUMN_RESOLUTION, centeredTileLayout } from '../../shared/grid/tile-la
 import { MiniScreen } from '../../shared/mini-screen/mini-screen';
 import { PlatformIcon } from '../../shared/platform-icon/platform-icon';
 import { ToastService } from '../../shared/toast/toast';
+import { TrailerPlayer } from '../../shared/trailer-player/trailer-player';
 
-const EXIT_MS = 340;
+const EXIT_MS = 760;
+const VIDEO_FILE = /\.(mp4|webm|mov|m4v)(\?|#|$)/i;
+
+interface HeroMedia {
+  kind: 'video' | 'image' | 'trailer' | 'brand';
+  url: string | null;
+  muted: boolean;
+}
 
 @Component({
   selector: 'app-public-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, BioBackground, MiniScreen, PlatformIcon],
+  imports: [RouterLink, BioBackground, MiniScreen, PlatformIcon, TrailerPlayer],
   host: {
     '[style.--accent]': 'page()?.accentColor ?? null',
     '[class.light]': 'lightSurface()',
@@ -44,7 +52,7 @@ export class PublicPage {
   readonly page = signal<PublicPageData | null>(null);
   readonly status = signal<'loading' | 'ready' | 'missing'>('loading');
   readonly opened = signal<PublicLink | null>(null);
-  readonly origin = signal('50% 60%');
+  readonly broken = signal<string | null>(null);
   readonly cols = signal(this.measureCols());
   readonly tracks = computed(() => this.cols() * COLUMN_RESOLUTION);
   readonly layout = computed(() => centeredTileLayout(this.page()?.links ?? [], this.cols()));
@@ -62,6 +70,26 @@ export class PublicPage {
     const colors = bg.style === 'IMAGE' ? [bg.colors[0] ?? '#000000'] : bg.colors;
     const lum = colors.reduce((sum, c) => sum + luminance(c), 0) / Math.max(1, colors.length);
     return lum * (1 - bg.overlay) > 0.5;
+  });
+  readonly hero = computed<HeroMedia>(() => {
+    const link = this.opened();
+    const brand: HeroMedia = { kind: 'brand', url: null, muted: true };
+    if (!link) return brand;
+    const broken = this.broken();
+    const chosen = link.coverUrl && link.coverUrl !== broken ? link.coverUrl : null;
+    if (chosen) {
+      const video = link.coverType === 'VIDEO' || VIDEO_FILE.test(chosen);
+      return { kind: video ? 'video' : 'image', url: chosen, muted: link.coverMuted ?? true };
+    }
+    if (link.trailer) return { kind: 'trailer', url: null, muted: true };
+    const auto = link.autoCoverUrl && link.autoCoverUrl !== broken ? link.autoCoverUrl : null;
+    if (auto) {
+      const video = link.autoCoverType === 'VIDEO' || VIDEO_FILE.test(auto);
+      return { kind: video ? 'video' : 'image', url: auto, muted: true };
+    }
+    const preview = link.preview?.image;
+    if (preview && preview !== broken) return { kind: 'image', url: preview, muted: true };
+    return brand;
   });
   readonly initials = computed(() =>
     (this.page()?.displayName ?? '?')
@@ -147,39 +175,125 @@ export class PublicPage {
     });
   }
 
-  open(link: PublicLink, event?: MouseEvent): void {
+  open(link: PublicLink): void {
     if (this.closing) return;
     if (this.exitTimer) clearTimeout(this.exitTimer);
-    const target = (event?.currentTarget as HTMLElement | null) ?? null;
-    const view = this.document.defaultView;
-    if (target && view) {
-      const rect = target.getBoundingClientRect();
-      const x = ((rect.left + rect.width / 2) / view.innerWidth) * 100;
-      const y = ((rect.top + rect.height / 2) / view.innerHeight) * 100;
-      this.origin.set(`${x.toFixed(1)}% ${y.toFixed(1)}%`);
-    } else {
-      this.origin.set('50% 60%');
-    }
     this.lockScroll(true);
+    this.broken.set(null);
     this.opened.set(link);
-    if (this.motion.reducedMotion()) return;
-    afterNextRender(() => this.animateOpen(), { injector: this.injector });
+    afterNextRender(
+      () => {
+        this.playHeroVideo();
+        if (!this.motion.reducedMotion()) this.animateOpen();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  dropMedia(event: Event): void {
+    const element = event.target as HTMLImageElement | HTMLVideoElement;
+    this.broken.set(element.getAttribute('src'));
+  }
+
+  private playHeroVideo(): void {
+    const video = this.host.nativeElement.querySelector<HTMLVideoElement>('.app-screen video.media');
+    if (!video) return;
+    video.muted = this.hero().muted;
+    void video.play().catch(() => {
+      video.muted = true;
+      void video.play().catch(() => undefined);
+    });
   }
 
   private animateOpen(): void {
     const screen = this.host.nativeElement.querySelector<HTMLElement>('.app-screen');
     if (!screen) return;
-    const media = screen.querySelector('.hero-media');
-    const texts = screen.querySelectorAll('.hero-title, .hero-handle');
-    const sheet = screen.querySelector('.sheet');
-    const close = screen.querySelector('.close');
+    const veil = screen.querySelector<HTMLElement>('.veil');
+    const panel = screen.querySelector<HTMLElement>('.panel');
+    const media = screen.querySelector<HTMLElement>('.media');
+    const back = screen.querySelector<HTMLElement>('.back');
+    const icon = screen.querySelector<HTMLElement>('.hero-icon');
+    const lines = screen.querySelectorAll<HTMLElement>('.stage-center .line');
+    const sheet = screen.querySelector<HTMLElement>('.sheet');
+    const panelHeight = panel?.offsetHeight ?? 0;
 
-    utils.set(screen, { opacity: 0, scale: 0.35, borderRadius: '40px' });
-    animate(screen, { opacity: [0, 1], scale: [0.35, 1], borderRadius: ['40px', '0px'], duration: 520, ease: 'outQuint' });
-    if (media) animate(media, { scale: [0.5, 1], rotate: [-6, 0], opacity: [0, 1], duration: 800, delay: 120, ease: spring({ stiffness: 220, damping: 14 }) });
-    if (texts.length) animate(texts, { translateY: [16, 0], opacity: [0, 1], delay: stagger(70, { start: 220 }), duration: 600, ease: 'outCubic' });
-    if (sheet) animate(sheet, { translateY: [60, 0], opacity: [0, 1], duration: 700, delay: 180, ease: spring({ stiffness: 200, damping: 20 }) });
-    if (close) animate(close, { opacity: [0, 1], duration: 400, delay: 320, ease: 'outCubic' });
+    utils.set(screen, { opacity: 1 });
+    if (veil) utils.set(veil, { opacity: 0 });
+    if (back) utils.set(back, { opacity: 0, translateY: -14 });
+    if (icon) utils.set(icon, { opacity: 0, scale: 0.36, translateY: 26 });
+    if (lines.length) utils.set(lines, { opacity: 0, translateY: '118%' });
+    if (sheet) utils.set(sheet, { opacity: 0, translateY: 80 });
+
+    if (veil) animate(veil, { opacity: [0, 1], duration: 560, ease: 'outQuad' });
+    if (panel && panelHeight > 0) {
+      utils.set(panel, { height: 0 });
+      animate(panel, {
+        height: [0, panelHeight],
+        duration: 840,
+        ease: 'outExpo',
+        onComplete: () => {
+          panel.style.height = '';
+        },
+      });
+    }
+    if (media) animate(media, { scale: [1.16, 1], duration: 1600, ease: 'outQuint' });
+    if (back) animate(back, { opacity: [0, 1], translateY: [-14, 0], duration: 560, delay: 300, ease: 'outCubic' });
+    if (icon) {
+      animate(icon, {
+        opacity: [0, 1],
+        scale: [0.36, 1],
+        translateY: [26, 0],
+        duration: 1200,
+        delay: 240,
+        ease: spring({ stiffness: 168, damping: 11 }),
+      });
+    }
+    if (lines.length) {
+      animate(lines, {
+        translateY: ['118%', '0%'],
+        opacity: [0, 1],
+        duration: 860,
+        delay: stagger(95, { start: 400 }),
+        ease: 'outExpo',
+      });
+    }
+    if (sheet) {
+      animate(sheet, {
+        opacity: [0, 1],
+        translateY: [80, 0],
+        duration: 1000,
+        delay: 240,
+        ease: spring({ stiffness: 190, damping: 19 }),
+      });
+    }
+  }
+
+  private animateClose(screen: HTMLElement): void {
+    const veil = screen.querySelector<HTMLElement>('.veil');
+    const panel = screen.querySelector<HTMLElement>('.panel');
+    const back = screen.querySelector<HTMLElement>('.back');
+    const icon = screen.querySelector<HTMLElement>('.hero-icon');
+    const lines = screen.querySelectorAll<HTMLElement>('.stage-center .line');
+    const sheet = screen.querySelector<HTMLElement>('.sheet');
+    const drop = (panel?.offsetHeight ?? 0) || 420;
+
+    if (sheet) animate(sheet, { translateY: [0, 140], opacity: [1, 0], duration: 440, ease: 'inCubic' });
+    if (lines.length) {
+      animate(lines, {
+        translateY: ['0%', '118%'],
+        opacity: [1, 0],
+        duration: 400,
+        delay: stagger(65, { start: 50 }),
+        ease: 'inCubic',
+      });
+    }
+    if (icon) animate(icon, { translateY: [0, 62], opacity: [1, 0], duration: 440, delay: 140, ease: 'inCubic' });
+    if (back) animate(back, { translateY: [0, 46], opacity: [1, 0], duration: 400, delay: 100, ease: 'inCubic' });
+    if (panel) {
+      animate(panel, { translateY: [0, drop], duration: 620, delay: 170, ease: 'inQuart' });
+      animate(panel, { opacity: [1, 0], duration: 420, delay: 200, ease: 'inQuad' });
+    }
+    if (veil) animate(veil, { opacity: [1, 0], duration: 460, delay: 250, ease: 'inQuad' });
   }
 
   close(): void {
@@ -191,7 +305,7 @@ export class PublicPage {
       return;
     }
     this.closing = true;
-    animate(screen, { scale: [1, 0.3], opacity: [1, 0], borderRadius: ['0px', '40px'], duration: 320, ease: 'inOutQuart' });
+    this.animateClose(screen);
     this.exitTimer = setTimeout(() => {
       this.exitTimer = null;
       this.closing = false;

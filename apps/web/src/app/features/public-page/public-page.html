@@ -37,7 +37,7 @@
             [style.grid-column]="area(link).column"
             [style.grid-row]="area(link).row"
             [style.--brand]="brandFor(link)"
-            (click)="open(link, $event)"
+            (click)="open(link)"
             [attr.aria-label]="'Abrir ' + labelFor(link)"
           >
             <app-mini-screen [link]="link" [playing]="opened() === null" />
@@ -58,29 +58,69 @@
       class="app-screen"
       [class.light]="sheetLight()"
       [style.--brand]="brandFor(link)"
-      [style.transform-origin]="origin()"
+      [style.--brand-solid]="metaFor(link).color"
+      [style.--brand-grad]="metaFor(link).gradient"
       role="dialog"
       aria-modal="true"
       [attr.aria-label]="labelFor(link)"
     >
-      <div class="app-hero">
-        <div class="hero-media">
-          <app-mini-screen [link]="link" [playing]="true" />
-        </div>
-        <h2 class="hero-title">{{ labelFor(link) }}</h2>
-        <p class="hero-handle">{{ handleFor(link) }}</p>
-      </div>
-      <div class="sheet-wrap">
-        <button type="button" class="close" (click)="close()" aria-label="Fechar">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
-        </button>
-        <div class="sheet">
-          <p class="sheet-title">{{ data.displayName }} no {{ metaFor(link).name }}</p>
-          <p class="sheet-url">{{ prettyUrl(link.url) }}</p>
-          <a class="cta" [href]="link.url" target="_blank" rel="noopener noreferrer nofollow" (click)="track(link)">
-            {{ ctaFor(link) }}
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </a>
+      <button type="button" class="veil" (click)="close()" aria-label="Fechar"></button>
+
+      <div class="panel">
+        <div class="panel-inner">
+          <div class="media-layer" aria-hidden="true">
+            @switch (hero().kind) {
+              @case ('video') {
+                <video
+                  class="media"
+                  [src]="hero().url!"
+                  [muted]="hero().muted"
+                  loop
+                  autoplay
+                  playsinline
+                  preload="auto"
+                  (error)="dropMedia($event)"
+                ></video>
+              }
+              @case ('image') {
+                <img class="media" [src]="hero().url!" alt="" referrerpolicy="no-referrer" (error)="dropMedia($event)" />
+              }
+              @case ('trailer') {
+                <app-trailer-player class="media" [script]="link.trailer!" [platform]="link.platform" [playing]="true" />
+              }
+              @default {
+                <span class="media brand-wash" [style.background]="metaFor(link).gradient"></span>
+              }
+            }
+            <span class="stage-tint"></span>
+            <span class="stage-solid"></span>
+            <span class="stage-scrim"></span>
+            <span class="stage-fade"></span>
+          </div>
+
+          <div class="stage-top">
+            <button type="button" class="back" (click)="close()">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Voltar
+            </button>
+          </div>
+
+          <div class="stage-center">
+            <app-platform-icon class="hero-icon" [platform]="link.platform" [size]="78" />
+            <h2 class="hero-title"><span class="mask"><span class="line">{{ labelFor(link) }}</span></span></h2>
+            <p class="hero-handle"><span class="mask"><span class="line">{{ handleFor(link) }}</span></span></p>
+          </div>
+
+          <div class="sheet-wrap">
+            <div class="sheet">
+              <p class="sheet-title">{{ data.displayName }} no {{ metaFor(link).name }}</p>
+              <p class="sheet-url">{{ prettyUrl(link.url) }}</p>
+              <a class="cta" [href]="link.url" target="_blank" rel="noopener noreferrer nofollow" (click)="track(link)">
+                {{ ctaFor(link) }}
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </a>
+            </div>
+          </div>
         </div>
       </div>
     </section>
