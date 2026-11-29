@@ -9,6 +9,7 @@
     "db:migrate": "npm --prefix apps/api run prisma:migrate",
     "db:studio": "npm --prefix apps/api run prisma:studio",
     "dev:api": "npm --prefix apps/api run start:dev",
+    "dev": "npm --prefix apps/api run start:dev && npm --prefix apps/web start",
     "dev:web": "npm --prefix apps/web start",
     "build": "npm --prefix apps/api run build && npm --prefix apps/web run build",
     "test": "npm --prefix apps/api test",

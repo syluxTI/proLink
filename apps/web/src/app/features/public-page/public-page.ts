@@ -30,6 +30,7 @@ interface HeroMedia {
   imports: [RouterLink, BioBackground, MiniScreen, PlatformIcon, TrailerPlayer],
   host: {
     '[style.--accent]': 'page()?.accentColor ?? null',
+    '[style.--accent-ink]': 'accentInk()',
     '[class.light]': 'lightSurface()',
     '(keydown.escape)': 'close()',
   },
@@ -71,6 +72,7 @@ export class PublicPage {
     const lum = colors.reduce((sum, c) => sum + luminance(c), 0) / Math.max(1, colors.length);
     return lum * (1 - bg.overlay) > 0.5;
   });
+  readonly accentInk = computed(() => readableInk(this.page()?.accentColor ?? '#0066FF'));
   readonly hero = computed<HeroMedia>(() => {
     const link = this.opened();
     const brand: HeroMedia = { kind: 'brand', url: null, muted: true };
@@ -368,8 +370,16 @@ export class PublicPage {
   }
 }
 
+function readableInk(hex: string): string {
+  const light = luminance(hex);
+  const onWhite = 1.05 / (light + 0.05);
+  const onBlack = (light + 0.05) / 0.05;
+  return onWhite >= onBlack ? '#ffffff' : '#0b0b0d';
+}
+
 function luminance(hex: string): number {
-  const value = hex.replace('#', '');
+  const raw = hex.trim().replace('#', '');
+  const value = raw.length === 3 ? raw.replace(/./g, (c) => c + c) : raw;
   if (value.length !== 6) return 0;
   const channel = (i: number) => {
     const c = parseInt(value.slice(i, i + 2), 16) / 255;

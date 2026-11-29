@@ -156,6 +156,12 @@ body.has-theme-switch .nav .shell {
   :root {
     --chrome-left: 100px;
   }
+        .shell{
+        padding-left: 10% !important;
+        }
+        .word{
+          display: none;
+        }
 }
 
 html {

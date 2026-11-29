@@ -49,7 +49,7 @@ const OPTIONS: Option[] = [
       display: flex;
       align-items: center;
       gap: 2px;
-      padding: 5px;
+      padding: 8.8px;
       border-radius: var(--radius-pill);
       background: var(--glass);
       backdrop-filter: blur(26px) saturate(180%);
@@ -59,8 +59,8 @@ const OPTIONS: Option[] = [
     }
     .slider {
       position: absolute;
-      top: 5px;
-      left: 5px;
+      top: 8.8px;
+      left: 8.8px;
       width: 30px;
       height: 30px;
       border-radius: 50%;
@@ -97,15 +97,17 @@ const OPTIONS: Option[] = [
         top: 10px;
         left: 10px;
       }
+  
       .pill {
-        padding: 4px;
+        padding: 8px;
+        flex-direction: column;
       }
       .slider {
-        top: 4px;
-        left: 4px;
+        top: 8px;
+        left: 8px;
         width: 28px;
         height: 28px;
-        transform: translateX(calc(var(--index) * 30px));
+        transform: translateY(calc(var(--index) * 30px));
       }
       button {
         width: 28px;
