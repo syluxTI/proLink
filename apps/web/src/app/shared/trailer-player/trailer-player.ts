@@ -95,10 +95,17 @@ export class TrailerPlayer {
   private visible = true;
 
   constructor() {
-    const io = new IntersectionObserver(([entry]) => {
-      this.visible = entry?.isIntersecting ?? true;
-      this.schedule();
-    });
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        const visible = entry?.isIntersecting ?? true;
+        if (visible === this.visible) return;
+        this.visible = visible;
+        if (visible) this.enter();
+        else this.freeze();
+        this.schedule();
+      },
+      { rootMargin: '150px' },
+    );
     io.observe(this.host.nativeElement);
     this.destroyRef.onDestroy(() => {
       io.disconnect();
@@ -115,6 +122,14 @@ export class TrailerPlayer {
       this.playing();
       untracked(() => this.schedule());
     });
+  }
+
+  private freeze(): void {
+    const root = this.host.nativeElement;
+    const targets = [root.querySelector('.bg'), root.querySelector('.glow'), root.querySelector('.scene'), ...Array.from(root.querySelectorAll('.scene *'))].filter(
+      (el): el is Element => el !== null,
+    );
+    if (targets.length) utils.remove(targets);
   }
 
   private schedule(): void {

@@ -195,18 +195,29 @@ export class Landing {
         });
       }
 
-      gsap.to('.marquee-track', {
+      const marquee = gsap.to('.marquee-track', {
         xPercent: -50,
         ease: 'none',
         duration: 40,
         repeat: -1,
+        paused: true,
       });
+      const marqueeEl = root.querySelector('.marquee');
+      if (marqueeEl) {
+        const io = new IntersectionObserver(([entry]) => (entry?.isIntersecting ? marquee.play() : marquee.pause()), { rootMargin: '120px' });
+        io.observe(marqueeEl);
+        this.destroyRef.onDestroy(() => io.disconnect());
+      }
 
-      gsap.to('.final-inner', {
-        backgroundPosition: '100% 50%',
-        ease: 'none',
-        scrollTrigger: { trigger: '.final', start: 'top bottom', end: 'bottom top', scrub: true },
-      });
+      gsap.fromTo(
+        '.final-sheen',
+        { xPercent: -12 },
+        {
+          xPercent: 12,
+          ease: 'none',
+          scrollTrigger: { trigger: '.final', start: 'top bottom', end: 'bottom top', scrub: 0.6 },
+        },
+      );
     }, root);
   }
 }

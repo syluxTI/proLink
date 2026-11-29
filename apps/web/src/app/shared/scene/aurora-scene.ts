@@ -85,6 +85,8 @@ export class AuroraScene {
   readonly accent = input('#F0EEE6');
   readonly intensity = input(1);
   readonly interactive = input(true);
+  readonly maxPixelRatio = input(1.5);
+  readonly fps = input(0);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly document = inject(DOCUMENT);
@@ -127,7 +129,7 @@ export class AuroraScene {
       return;
     }
     this.renderer = renderer;
-    renderer.setPixelRatio(Math.min(this.document.defaultView?.devicePixelRatio ?? 1, 1.5));
+    renderer.setPixelRatio(Math.min(this.document.defaultView?.devicePixelRatio ?? 1, this.maxPixelRatio()));
     renderer.setClearColor(0x000000, 0);
 
     const scene = new Scene();
@@ -197,16 +199,20 @@ export class AuroraScene {
   private loop(scene: Scene, camera: OrthographicCamera): void {
     if (!this.renderer || !this.material) return;
     this.running = true;
-    const tick = () => {
+    const minStep = this.fps() > 0 ? 1000 / this.fps() : 0;
+    let last = 0;
+    const tick = (now: number) => {
       if (!this.running || !this.visible || this.document.hidden || !this.renderer || !this.material) {
         this.running = false;
         return;
       }
-      this.mouse.lerp(this.mouseTarget, 0.04);
+      this.frame = requestAnimationFrame(tick);
+      if (minStep && now - last < minStep) return;
+      last = now;
+      this.mouse.lerp(this.mouseTarget, minStep ? 0.09 : 0.04);
       this.material.uniforms['uTime']!.value = (performance.now() - this.start) / 1000;
       this.material.uniforms['uAlpha']!.value = this.intensity();
       this.renderer.render(scene, camera);
-      this.frame = requestAnimationFrame(tick);
     };
     this.frame = requestAnimationFrame(tick);
   }

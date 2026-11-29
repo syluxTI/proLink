@@ -14,7 +14,7 @@ import { MiniScreen } from '../../shared/mini-screen/mini-screen';
 import { PlatformIcon } from '../../shared/platform-icon/platform-icon';
 import { ToastService } from '../../shared/toast/toast';
 
-const SHEET_EXIT_MS = 700;
+const EXIT_MS = 340;
 
 @Component({
   selector: 'app-public-page',
@@ -44,7 +44,7 @@ export class PublicPage {
   readonly page = signal<PublicPageData | null>(null);
   readonly status = signal<'loading' | 'ready' | 'missing'>('loading');
   readonly opened = signal<PublicLink | null>(null);
-  readonly sheetState = signal<'enter' | 'shown' | 'leaving'>('enter');
+  readonly origin = signal('50% 60%');
   readonly cols = signal(this.measureCols());
   readonly tracks = computed(() => this.cols() * COLUMN_RESOLUTION);
   readonly layout = computed(() => centeredTileLayout(this.page()?.links ?? [], this.cols()));
@@ -91,6 +91,7 @@ export class PublicPage {
     }
     this.destroyRef.onDestroy(() => {
       if (this.exitTimer) clearTimeout(this.exitTimer);
+      this.lockScroll(false);
     });
   }
 
@@ -146,39 +147,69 @@ export class PublicPage {
     });
   }
 
-  open(link: PublicLink): void {
+  open(link: PublicLink, event?: MouseEvent): void {
     if (this.closing) return;
     if (this.exitTimer) clearTimeout(this.exitTimer);
-    this.sheetState.set(this.motion.reducedMotion() ? 'shown' : 'enter');
+    const target = (event?.currentTarget as HTMLElement | null) ?? null;
+    const view = this.document.defaultView;
+    if (target && view) {
+      const rect = target.getBoundingClientRect();
+      const x = ((rect.left + rect.width / 2) / view.innerWidth) * 100;
+      const y = ((rect.top + rect.height / 2) / view.innerHeight) * 100;
+      this.origin.set(`${x.toFixed(1)}% ${y.toFixed(1)}%`);
+    } else {
+      this.origin.set('50% 60%');
+    }
+    this.lockScroll(true);
     this.opened.set(link);
     if (this.motion.reducedMotion()) return;
-    afterNextRender(
-      () => {
-        const view = this.document.defaultView;
-        if (!view) {
-          this.sheetState.set('shown');
-          return;
-        }
-        view.requestAnimationFrame(() => view.requestAnimationFrame(() => this.sheetState.set('shown')));
-      },
-      { injector: this.injector },
-    );
+    afterNextRender(() => this.animateOpen(), { injector: this.injector });
+  }
+
+  private animateOpen(): void {
+    const screen = this.host.nativeElement.querySelector<HTMLElement>('.app-screen');
+    if (!screen) return;
+    const media = screen.querySelector('.hero-media');
+    const texts = screen.querySelectorAll('.hero-title, .hero-handle');
+    const sheet = screen.querySelector('.sheet');
+    const close = screen.querySelector('.close');
+
+    utils.set(screen, { opacity: 0, scale: 0.35, borderRadius: '40px' });
+    animate(screen, { opacity: [0, 1], scale: [0.35, 1], borderRadius: ['40px', '0px'], duration: 520, ease: 'outQuint' });
+    if (media) animate(media, { scale: [0.5, 1], rotate: [-6, 0], opacity: [0, 1], duration: 800, delay: 120, ease: spring({ stiffness: 220, damping: 14 }) });
+    if (texts.length) animate(texts, { translateY: [16, 0], opacity: [0, 1], delay: stagger(70, { start: 220 }), duration: 600, ease: 'outCubic' });
+    if (sheet) animate(sheet, { translateY: [60, 0], opacity: [0, 1], duration: 700, delay: 180, ease: spring({ stiffness: 200, damping: 20 }) });
+    if (close) animate(close, { opacity: [0, 1], duration: 400, delay: 320, ease: 'outCubic' });
   }
 
   close(): void {
     if (!this.opened() || this.closing) return;
-    if (this.motion.reducedMotion()) {
+    const screen = this.host.nativeElement.querySelector<HTMLElement>('.app-screen');
+    if (!screen || this.motion.reducedMotion()) {
+      this.lockScroll(false);
       this.opened.set(null);
       return;
     }
     this.closing = true;
-    this.sheetState.set('leaving');
+    animate(screen, { scale: [1, 0.3], opacity: [1, 0], borderRadius: ['0px', '40px'], duration: 320, ease: 'inOutQuart' });
     this.exitTimer = setTimeout(() => {
       this.exitTimer = null;
       this.closing = false;
+      this.lockScroll(false);
       this.opened.set(null);
-      this.sheetState.set('enter');
-    }, SHEET_EXIT_MS);
+    }, EXIT_MS);
+  }
+
+  private lockScroll(locked: boolean): void {
+    this.document.documentElement.style.overflow = locked ? 'hidden' : '';
+  }
+
+  metaFor(link: PublicLink) {
+    return platformMeta(link.platform);
+  }
+
+  prettyUrl(url: string): string {
+    return url.replace(/^https?:\/\//, '').replace(/^mailto:/, '').replace(/\/$/, '');
   }
 
   track(link: PublicLink): void {

@@ -46,13 +46,12 @@ import { TrailerPlayer } from '../trailer-player/trailer-player';
       border-radius: 18px;
       overflow: hidden;
       background: #0b0b0d;
-      border: 1px solid transparent;
+      border: 1px solid var(--brand-line, var(--brand));
       box-sizing: border-box;
-      transition: border-color 0.35s var(--ease), box-shadow 0.35s var(--ease);
+      transition: box-shadow 0.35s var(--ease);
       container-type: inline-size;
     }
     :host(:hover) {
-      border-color: var(--brand-line, var(--brand));
       box-shadow: 0 6px 18px -4px color-mix(in srgb, var(--brand-line, var(--brand)) 30%, transparent);
     }
     .body {
@@ -122,7 +121,6 @@ import { TrailerPlayer } from '../trailer-player/trailer-player';
     }
     @media (pointer: coarse) {
       :host(:hover) {
-        border-color: transparent;
         box-shadow: none;
       }
     }

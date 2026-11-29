@@ -37,7 +37,7 @@
             [style.grid-column]="area(link).column"
             [style.grid-row]="area(link).row"
             [style.--brand]="brandFor(link)"
-            (click)="open(link)"
+            (click)="open(link, $event)"
             [attr.aria-label]="'Abrir ' + labelFor(link)"
           >
             <app-mini-screen [link]="link" [playing]="opened() === null" />
@@ -54,37 +54,36 @@
   </main>
 
   @if (opened(); as link) {
-    <div
-      class="lightbox"
+    <section
+      class="app-screen"
       [class.light]="sheetLight()"
-      [class.shown]="sheetState() === 'shown'"
-      [class.leaving]="sheetState() === 'leaving'"
+      [style.--brand]="brandFor(link)"
+      [style.transform-origin]="origin()"
       role="dialog"
       aria-modal="true"
       [attr.aria-label]="labelFor(link)"
     >
-      <div class="scrim" (click)="close()"></div>
-      <div class="lightbox-card" [style.--brand]="brandFor(link)">
+      <div class="app-hero">
+        <div class="hero-media">
+          <app-mini-screen [link]="link" [playing]="true" />
+        </div>
+        <h2 class="hero-title">{{ labelFor(link) }}</h2>
+        <p class="hero-handle">{{ handleFor(link) }}</p>
+      </div>
+      <div class="sheet-wrap">
         <button type="button" class="close" (click)="close()" aria-label="Fechar">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
         </button>
-        <span class="grabber" aria-hidden="true"></span>
-        <div class="lightbox-screen">
-          <app-mini-screen [link]="link" [playing]="true" />
+        <div class="sheet">
+          <p class="sheet-title">{{ data.displayName }} no {{ metaFor(link).name }}</p>
+          <p class="sheet-url">{{ prettyUrl(link.url) }}</p>
+          <a class="cta" [href]="link.url" target="_blank" rel="noopener noreferrer nofollow" (click)="track(link)">
+            {{ ctaFor(link) }}
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
         </div>
-        <div class="lightbox-info">
-          <app-platform-icon [platform]="link.platform" [size]="40" />
-          <div>
-            <h2>{{ labelFor(link) }}</h2>
-            <p class="muted">{{ handleFor(link) }}</p>
-          </div>
-        </div>
-        <a class="cta" [href]="link.url" target="_blank" rel="noopener noreferrer nofollow" (click)="track(link)">
-          {{ ctaFor(link) }}
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </a>
       </div>
-    </div>
+    </section>
   }
 } @else if (status() === 'loading') {
   <div class="loading" aria-busy="true"><span class="spinner"></span></div>
