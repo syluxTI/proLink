@@ -76,6 +76,16 @@ export function platformMeta(key: Platform): PlatformMeta {
   return PLATFORM_META[key] ?? PLATFORM_META.CUSTOM;
 }
 
+export function brandLine(hex: string): string {
+  const value = hex.replace('#', '');
+  if (value.length !== 6) return hex;
+  const channels = [0, 2, 4].map((i) => parseInt(value.slice(i, i + 2), 16));
+  const lightness = (0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!) / 255;
+  if (lightness > 0.22) return hex;
+  const lift = (c: number) => Math.round(c + (255 - c) * 0.42);
+  return `#${channels.map((c) => lift(c).toString(16).padStart(2, '0')).join('')}`;
+}
+
 export function displayHandle(platform: Platform, handle: string | null, url: string): string {
   const meta = platformMeta(platform);
   if (handle) return `${meta.prefix}${handle}`;

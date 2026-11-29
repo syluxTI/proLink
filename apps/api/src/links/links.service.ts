@@ -7,6 +7,7 @@ import { PreviewService, type LinkPreview } from '../trailers/preview.service.js
 import { TrailerService } from '../trailers/trailer.service.js';
 import { Prisma as PrismaNs, type Prisma } from '../generated/prisma/client.js';
 import { BillingService } from '../billing/billing.service.js';
+import { SocialCoverService } from '../social/social-cover.service.js';
 
 const MAX_LINKS = 50;
 
@@ -17,6 +18,7 @@ export class LinksService {
     private readonly previews: PreviewService,
     private readonly trailers: TrailerService,
     private readonly billing: BillingService,
+    private readonly covers: SocialCoverService,
   ) {}
 
   get claudeEnabled(): boolean {
@@ -33,13 +35,13 @@ export class LinksService {
     await this.billing.assertCanAddLink(userId, await this.prisma.link.count({ where: { profileId: profile.id } }));
     const resolved = this.resolve(dto.platform, dto);
     const preview = await this.previews.fetchPreview(resolved.url);
-    return this.prisma.$transaction(async (tx) => {
+    const link = await this.prisma.$transaction(async (tx) => {
       const count = await tx.link.count({ where: { profileId: profile.id } });
       if (count >= MAX_LINKS) {
         throw new BadRequestException(`You can have at most ${MAX_LINKS} links`);
       }
       const last = await tx.link.findFirst({ where: { profileId: profile.id }, orderBy: { position: 'desc' }, select: { position: true } });
-      return tx.link.create({
+      const created = await tx.link.create({
         data: {
           profileId: profile.id,
           platform: dto.platform,
@@ -57,7 +59,10 @@ export class LinksService {
         },
         select: linkSelect,
       });
+      return created;
     });
+    this.covers.queue({ ...link, autoCoverAt: null });
+    return link;
   }
 
   async update(userId: string, linkId: string, dto: UpdateLinkDto) {
@@ -75,7 +80,7 @@ export class LinksService {
         })
       : { url: current.url, handle: current.handle };
 
-    return this.prisma.link.update({
+    const updated = await this.prisma.link.update({
       where: { id: current.id },
       data: {
         platform,
@@ -91,6 +96,9 @@ export class LinksService {
       },
       select: linkSelect,
     });
+    const forget = resolved.url !== current.url || current.platform !== platform;
+    this.covers.queue({ ...updated, autoCoverAt: forget ? null : current.autoCoverAt });
+    return updated;
   }
 
   private async previewPatch(url: string): Promise<Prisma.LinkUpdateInput> {

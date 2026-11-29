@@ -1,10 +1,14 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SocialCoverService } from '../social/social-cover.service.js';
 import { USERNAME_PATTERN } from '../common/utils/username.js';
 
 @Injectable()
 export class PublicService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly covers: SocialCoverService,
+  ) {}
 
   async getPage(rawUsername: string) {
     const username = rawUsername.trim().toLowerCase();
@@ -37,6 +41,9 @@ export class PublicService {
             coverUrl: true,
             coverType: true,
             coverMuted: true,
+            autoCoverUrl: true,
+            autoCoverType: true,
+            autoCoverAt: true,
             preview: true,
             trailer: { select: { status: true, script: true } },
           },
@@ -48,9 +55,10 @@ export class PublicService {
     }
     void this.prisma.profile.update({ where: { id: profile.id }, data: { views: { increment: 1 } } }).catch(() => undefined);
     const { isPublished: _published, id: _id, links, ...page } = profile;
+    this.covers.queueMany(links);
     return {
       ...page,
-      links: links.map(({ trailer, ...link }) => ({ ...link, trailer: trailer?.status === 'READY' ? trailer.script : null })),
+      links: links.map(({ trailer, autoCoverAt: _at, ...link }) => ({ ...link, trailer: trailer?.status === 'READY' ? trailer.script : null })),
     };
   }
 

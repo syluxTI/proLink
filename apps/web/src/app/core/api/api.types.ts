@@ -57,6 +57,8 @@ export interface Link {
   coverUrl: string | null;
   coverType: 'IMAGE' | 'VIDEO';
   coverMuted: boolean;
+  autoCoverUrl: string | null;
+  autoCoverType: 'IMAGE' | 'VIDEO' | null;
   preview: LinkPreview | null;
   trailer: LinkTrailer | null;
   isActive: boolean;
@@ -93,6 +95,8 @@ export interface PublicLink {
   coverUrl?: string | null;
   coverType?: 'IMAGE' | 'VIDEO';
   coverMuted?: boolean;
+  autoCoverUrl?: string | null;
+  autoCoverType?: 'IMAGE' | 'VIDEO' | null;
   preview: LinkPreview | null;
   trailer: TrailerScript | null;
 }

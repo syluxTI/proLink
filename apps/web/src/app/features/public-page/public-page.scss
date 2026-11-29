@@ -68,9 +68,9 @@
 
   .name {
     font-size: 28px;
-    font-weight: 200;
-    letter-spacing: -0.045em;
-    line-height: 1;
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.05;
     text-shadow: 0 2px 14px rgba(0, 0, 0, 0.25);
   }
 
@@ -129,9 +129,9 @@
 
 .gallery {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--tracks, 4), minmax(0, 1fr));
   grid-auto-rows: var(--tile-row);
-  grid-auto-flow: dense;
+  justify-content: center;
   gap: var(--gap);
 }
 
@@ -139,23 +139,10 @@
   position: relative;
   min-width: 0;
   min-height: 0;
-  border-radius: 20px;
-  overflow: hidden;
+  border-radius: 18px;
   opacity: 0;
   text-align: left;
-  transition: transform 0.4s var(--ease), box-shadow 0.4s var(--ease);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
-
-  &.size-W {
-    grid-column: span 2;
-  }
-  &.size-T {
-    grid-row: span 2;
-  }
-  &.size-L {
-    grid-column: span 2;
-    grid-row: span 2;
-  }
+  transition: transform 0.4s var(--ease);
 
   &:active {
     transform: scale(0.98);
@@ -191,70 +178,126 @@
 }
 
 .lightbox {
+  --sheet-bg: #101013;
+  --sheet-text: #f5f5f7;
+  --sheet-text-2: rgba(245, 245, 247, 0.6);
+  --sheet-line: rgba(255, 255, 255, 0.1);
+  --sheet-scrim: rgba(4, 4, 6, 0.52);
+  --sheet-btn: rgba(255, 255, 255, 0.12);
+  --sheet-blur: 18px;
   position: fixed;
   inset: 0;
   z-index: 200;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 0;
+
+  &.light {
+    --sheet-bg: #ffffff;
+    --sheet-text: #1d1d1f;
+    --sheet-text-2: rgba(29, 29, 31, 0.58);
+    --sheet-line: rgba(0, 0, 0, 0.08);
+    --sheet-scrim: rgba(247, 247, 250, 0.52);
+    --sheet-btn: rgba(29, 29, 31, 0.08);
+  }
 
   .scrim {
     position: absolute;
     inset: 0;
-    background: rgba(0, 0, 0, 0.55);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    background: var(--sheet-scrim);
+    opacity: 0;
+    backdrop-filter: blur(0px);
+    -webkit-backdrop-filter: blur(0px);
+    transition: opacity 0.6s var(--ease), backdrop-filter 0.6s var(--ease), -webkit-backdrop-filter 0.6s var(--ease);
+  }
+
+  &.shown .scrim {
+    opacity: 1;
+    backdrop-filter: blur(var(--sheet-blur));
+    -webkit-backdrop-filter: blur(var(--sheet-blur));
+  }
+
+  &.leaving .scrim {
+    opacity: 0;
+    backdrop-filter: blur(0px);
+    -webkit-backdrop-filter: blur(0px);
+    transition-duration: 0.7s;
+    transition-timing-function: cubic-bezier(0.33, 0, 0.3, 1);
   }
 
   .lightbox-card {
     position: relative;
     width: min(100%, 520px);
-    background: var(--ink-2);
-    color: var(--paper);
+    background: var(--sheet-bg);
+    color: var(--sheet-text);
     border-radius: 30px 30px 0 0;
-    border: 1px solid var(--line);
+    border: 1px solid var(--sheet-line);
     border-bottom: 0;
-    padding: 14px 14px calc(18px + env(safe-area-inset-bottom));
+    padding: 12px 14px calc(18px + env(safe-area-inset-bottom));
     display: flex;
     flex-direction: column;
     gap: 14px;
-    box-shadow: 0 -20px 80px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 -24px 70px rgba(0, 0, 0, 0.32);
+    transform: translateY(102%) scale(0.98);
+    transform-origin: 50% 100%;
+    will-change: transform;
+    transition: transform 0.72s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  &.shown .lightbox-card {
+    transform: translateY(0) scale(1);
+  }
+
+  &.leaving .lightbox-card {
+    transform: translateY(102%) scale(0.98);
+    transition: transform 0.56s cubic-bezier(0.45, 0.02, 0.5, 1);
+  }
+
+  .grabber {
+    width: 38px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--sheet-text-2);
+    opacity: 0.45;
+    margin: 0 auto 2px;
   }
 
   .close {
     position: absolute;
-    top: 12px;
-    right: 12px;
+    left: 50%;
+    top: -58px;
+    transform: translateX(-50%);
     z-index: 2;
-    width: 34px;
-    height: 34px;
+    width: 42px;
+    height: 42px;
     border-radius: 50%;
-    background: rgba(7, 7, 8, 0.45);
-    border: 1px solid rgba(240, 238, 230, 0.24);
-    color: var(--paper);
+    background: var(--sheet-bg);
+    border: 1px solid var(--sheet-line);
+    color: var(--sheet-text);
     display: grid;
     place-items: center;
-    backdrop-filter: blur(10px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
     transition: background 0.35s var(--ease), transform 0.5s var(--ease);
 
     &:hover {
-      background: var(--paper);
-      color: var(--ink);
-      transform: rotate(90deg);
+      background: var(--sheet-btn);
+      transform: translateX(-50%) rotate(90deg);
+    }
+
+    &:active {
+      transform: translateX(-50%) scale(0.92);
     }
 
     svg {
-      width: 13px;
-      height: 13px;
+      width: 15px;
+      height: 15px;
     }
   }
 
   .lightbox-screen {
     aspect-ratio: 4 / 3;
-    border-radius: 22px;
+    border-radius: 18px;
     overflow: hidden;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
   }
 
   .lightbox-info {
@@ -265,12 +308,13 @@
 
     h2 {
       font-size: 20px;
-      font-weight: 300;
+      font-weight: 700;
       letter-spacing: -0.03em;
+      color: var(--sheet-text);
     }
 
     .muted {
-      color: var(--t2);
+      color: var(--sheet-text-2);
       font-size: 12.5px;
       word-break: break-all;
     }
@@ -302,6 +346,13 @@
     &:active {
       transform: scale(0.97);
     }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lightbox .scrim,
+  .lightbox .lightbox-card {
+    transition: none;
   }
 }
 
@@ -344,28 +395,9 @@
     }
   }
 
-  .gallery {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .tile {
-    border-radius: 22px;
-
-    &:hover {
-      transform: translateY(-6px) scale(1.01);
-      box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4);
-    }
-  }
-
-  .lightbox {
-    align-items: center;
-    padding: 24px;
-
-    .lightbox-card {
-      border-radius: 30px;
-      border-bottom: 1px solid var(--line);
-      padding: 16px 16px 18px;
-    }
+  .lightbox .lightbox-card {
+    border-radius: 34px 34px 0 0;
+    padding: 14px 16px calc(22px + env(safe-area-inset-bottom));
   }
 }
 

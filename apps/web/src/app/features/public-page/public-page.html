@@ -28,9 +28,18 @@
     </header>
 
     @if (data.links.length > 0) {
-      <section class="gallery" role="list" aria-label="Redes">
+      <section class="gallery" role="list" aria-label="Redes" [style.--tracks]="tracks()">
         @for (link of data.links; track link.id) {
-          <button type="button" class="tile" [class]="'tile size-' + link.tileSize" role="listitem" (click)="open(link)" [attr.aria-label]="'Abrir ' + labelFor(link)">
+          <button
+            type="button"
+            class="tile"
+            role="listitem"
+            [style.grid-column]="area(link).column"
+            [style.grid-row]="area(link).row"
+            [style.--brand]="brandFor(link)"
+            (click)="open(link)"
+            [attr.aria-label]="'Abrir ' + labelFor(link)"
+          >
             <app-mini-screen [link]="link" [playing]="opened() === null" />
           </button>
         }
@@ -45,12 +54,21 @@
   </main>
 
   @if (opened(); as link) {
-    <div class="lightbox" role="dialog" aria-modal="true" [attr.aria-label]="labelFor(link)">
+    <div
+      class="lightbox"
+      [class.light]="sheetLight()"
+      [class.shown]="sheetState() === 'shown'"
+      [class.leaving]="sheetState() === 'leaving'"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="labelFor(link)"
+    >
       <div class="scrim" (click)="close()"></div>
-      <div class="lightbox-card">
+      <div class="lightbox-card" [style.--brand]="brandFor(link)">
         <button type="button" class="close" (click)="close()" aria-label="Fechar">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
         </button>
+        <span class="grabber" aria-hidden="true"></span>
         <div class="lightbox-screen">
           <app-mini-screen [link]="link" [playing]="true" />
         </div>

@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { animate, spring, stagger, utils } from 'animejs';
@@ -7,11 +7,14 @@ import type { PublicLink, PublicPage as PublicPageData } from '../../core/api/ap
 import { PublicService } from '../../core/api/public.service';
 import { defaultBackground } from '../../core/api/trailer.types';
 import { MotionService } from '../../core/motion/motion';
-import { displayHandle, platformMeta } from '../../core/platforms/platforms';
+import { brandLine, displayHandle, platformMeta } from '../../core/platforms/platforms';
 import { BioBackground } from '../../shared/bio-background/bio-background';
+import { COLUMN_RESOLUTION, centeredTileLayout } from '../../shared/grid/tile-layout';
 import { MiniScreen } from '../../shared/mini-screen/mini-screen';
 import { PlatformIcon } from '../../shared/platform-icon/platform-icon';
 import { ToastService } from '../../shared/toast/toast';
+
+const SHEET_EXIT_MS = 700;
 
 @Component({
   selector: 'app-public-page',
@@ -36,10 +39,21 @@ export class PublicPage {
   private readonly motion = inject(MotionService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly page = signal<PublicPageData | null>(null);
   readonly status = signal<'loading' | 'ready' | 'missing'>('loading');
   readonly opened = signal<PublicLink | null>(null);
+  readonly sheetState = signal<'enter' | 'shown' | 'leaving'>('enter');
+  readonly cols = signal(this.measureCols());
+  readonly tracks = computed(() => this.cols() * COLUMN_RESOLUTION);
+  readonly layout = computed(() => centeredTileLayout(this.page()?.links ?? [], this.cols()));
+  readonly sheetLight = computed(() => {
+    const theme = this.page()?.theme ?? 'DARK';
+    if (theme === 'LIGHT') return true;
+    if (theme === 'DARK') return false;
+    return this.document.defaultView?.matchMedia?.('(prefers-color-scheme: light)').matches ?? false;
+  });
   readonly pageUrl = computed(() => `${this.document.location.origin}/${this.page()?.username ?? this.username()}`);
   readonly lightSurface = computed(() => {
     const data = this.page();
@@ -58,12 +72,44 @@ export class PublicPage {
   );
 
   private closing = false;
+  private exitTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     effect(() => {
       const username = this.username();
       untracked(() => void this.load(username));
     });
+    const view = this.document.defaultView;
+    if (view) {
+      const sync = () => this.cols.set(this.measureCols());
+      view.addEventListener('resize', sync, { passive: true });
+      view.addEventListener('orientationchange', sync);
+      this.destroyRef.onDestroy(() => {
+        view.removeEventListener('resize', sync);
+        view.removeEventListener('orientationchange', sync);
+      });
+    }
+    this.destroyRef.onDestroy(() => {
+      if (this.exitTimer) clearTimeout(this.exitTimer);
+    });
+  }
+
+  private measureCols(): number {
+    const width = this.document.defaultView?.innerWidth ?? 1280;
+    return width >= 640 ? 4 : 2;
+  }
+
+  area(link: PublicLink): { column: string; row: string } {
+    const placement = this.layout().get(link.id);
+    if (!placement) return { column: 'auto', row: 'auto' };
+    return {
+      column: `${placement.col} / span ${placement.colSpan}`,
+      row: `${placement.row} / span ${placement.rowSpan}`,
+    };
+  }
+
+  brandFor(link: PublicLink): string {
+    return brandLine(platformMeta(link.platform).color);
   }
 
   private async load(username: string): Promise<void> {
@@ -102,36 +148,37 @@ export class PublicPage {
 
   open(link: PublicLink): void {
     if (this.closing) return;
+    if (this.exitTimer) clearTimeout(this.exitTimer);
+    this.sheetState.set(this.motion.reducedMotion() ? 'shown' : 'enter');
     this.opened.set(link);
+    if (this.motion.reducedMotion()) return;
     afterNextRender(
       () => {
-        const dialog = this.host.nativeElement.querySelector<HTMLElement>('.lightbox');
-        const card = dialog?.querySelector<HTMLElement>('.lightbox-card');
-        if (!dialog || !card || this.motion.reducedMotion()) return;
-        animate(dialog, { opacity: [0, 1], duration: 260, ease: 'outQuad' });
-        animate(card, { opacity: [0, 1], scale: [0.86, 1], translateY: [24, 0], duration: 700, ease: spring({ stiffness: 210, damping: 18 }) });
+        const view = this.document.defaultView;
+        if (!view) {
+          this.sheetState.set('shown');
+          return;
+        }
+        view.requestAnimationFrame(() => view.requestAnimationFrame(() => this.sheetState.set('shown')));
       },
       { injector: this.injector },
     );
   }
 
   close(): void {
-    const dialog = this.host.nativeElement.querySelector<HTMLElement>('.lightbox');
     if (!this.opened() || this.closing) return;
-    if (!dialog || this.motion.reducedMotion()) {
+    if (this.motion.reducedMotion()) {
       this.opened.set(null);
       return;
     }
     this.closing = true;
-    animate(dialog, {
-      opacity: [1, 0],
-      duration: 220,
-      ease: 'inQuad',
-      onComplete: () => {
-        this.closing = false;
-        this.opened.set(null);
-      },
-    });
+    this.sheetState.set('leaving');
+    this.exitTimer = setTimeout(() => {
+      this.exitTimer = null;
+      this.closing = false;
+      this.opened.set(null);
+      this.sheetState.set('enter');
+    }, SHEET_EXIT_MS);
   }
 
   track(link: PublicLink): void {

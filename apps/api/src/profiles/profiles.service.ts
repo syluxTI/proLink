@@ -32,6 +32,8 @@ export const linkSelect = {
   coverUrl: true,
   coverType: true,
   coverMuted: true,
+  autoCoverUrl: true,
+  autoCoverType: true,
   preview: true,
   isActive: true,
   clicks: true,

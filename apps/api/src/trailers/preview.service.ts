@@ -23,7 +23,7 @@ function isPrivateAddress(address: string): boolean {
   return lower === '::1' || lower.startsWith('fc') || lower.startsWith('fd') || lower.startsWith('fe80') || lower.startsWith('::ffff:');
 }
 
-function decodeEntities(value: string): string {
+export function decodeEntities(value: string): string {
   return value
     .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
@@ -35,7 +35,7 @@ function decodeEntities(value: string): string {
     .trim();
 }
 
-function metaContent(html: string, keys: string[]): string | null {
+export function metaContent(html: string, keys: string[]): string | null {
   for (const key of keys) {
     const patterns = [
       new RegExp(`<meta[^>]+(?:property|name)=["']${key}["'][^>]+content=["']([^"']+)["']`, 'i'),
@@ -115,19 +115,25 @@ export class PreviewService {
     }
   }
 
-  private async fetchHtml(rawUrl: string): Promise<string | null> {
+  private fetchHtml(rawUrl: string): Promise<string | null> {
+    return this.fetchText(rawUrl, { accept: 'text/html,application/xhtml+xml', expect: ['html'] });
+  }
+
+  async fetchText(rawUrl: string, options: { accept: string; expect: string[]; userAgent?: string; maxBytes?: number; timeoutMs?: number }): Promise<string | null> {
+    const limit = options.maxBytes ?? MAX_BYTES;
+    const timeout = options.timeoutMs ?? TIMEOUT_MS;
     let current = new URL(rawUrl);
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       await this.assertPublicHost(current);
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+      const timer = setTimeout(() => controller.abort(), timeout);
       try {
         const response = await fetch(current, {
           redirect: 'manual',
           signal: controller.signal,
           headers: {
-            'user-agent': 'Mozilla/5.0 (compatible; LoopGateBot/1.0; +https://loopgate.app)',
-            accept: 'text/html,application/xhtml+xml',
+            'user-agent': options.userAgent ?? 'Mozilla/5.0 (compatible; LoopGateBot/1.0; +https://loopgate.app)',
+            accept: options.accept,
             'accept-language': 'pt-BR,pt;q=0.9,en;q=0.8',
           },
         });
@@ -139,12 +145,12 @@ export class PreviewService {
         }
         if (!response.ok) return null;
         const type = response.headers.get('content-type') ?? '';
-        if (!type.includes('html')) return null;
+        if (!options.expect.some((fragment) => type.includes(fragment))) return null;
         const reader = response.body?.getReader();
         if (!reader) return null;
         const chunks: Uint8Array[] = [];
         let received = 0;
-        while (received < MAX_BYTES) {
+        while (received < limit) {
           const { done, value } = await reader.read();
           if (done || !value) break;
           chunks.push(value);

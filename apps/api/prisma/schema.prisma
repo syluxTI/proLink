@@ -160,6 +160,10 @@ model Link {
   coverUrl  String?
   coverType CoverType   @default(IMAGE)
   coverMuted Boolean    @default(true)
+  autoCoverUrl String?
+  autoCoverType CoverType?
+  autoCoverSource String?
+  autoCoverAt DateTime?
   preview   Json?
   previewFetchedAt DateTime?
   isActive  Boolean     @default(true)
