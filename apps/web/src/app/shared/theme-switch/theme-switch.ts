@@ -94,24 +94,26 @@ const OPTIONS: Option[] = [
     }
     @media (max-width: 900px) {
       :host {
-        top: 10px;
+        top: 11px;
         left: 10px;
       }
-  
       .pill {
-        padding: 8px;
-        flex-direction: column;
+        padding: 5px;
       }
       .slider {
-        top: 8px;
-        left: 8px;
-        width: 28px;
-        height: 28px;
-        transform: translateY(calc(var(--index) * 30px));
+        top: 5px;
+        left: 5px;
+        width: 26px;
+        height: 26px;
+        transform: translateX(calc(var(--index) * 28px));
       }
       button {
-        width: 28px;
-        height: 28px;
+        width: 26px;
+        height: 26px;
+      }
+      svg {
+        width: 14px;
+        height: 14px;
       }
     }
     @media (prefers-reduced-motion: reduce) {

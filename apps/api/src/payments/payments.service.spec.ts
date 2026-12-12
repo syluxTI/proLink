@@ -15,9 +15,7 @@ function env(overrides: Partial<AppEnv['payments']> = {}): AppEnv {
       sender: 'todomundo@nubank.com.br',
       pollIntervalSec: 120,
       lookbackHours: 48,
-      matchWindowMinutes: 120,
-      minNameScore: 0.72,
-      requireName: false,
+      matchWindowMinutes: 5,
       gmailUser: 'me',
       oauthClientId: 'client',
       oauthClientSecret: 'secret',
@@ -37,9 +35,9 @@ function order(overrides: Partial<Order> = {}): Order {
     payerName: 'Luis Henrique Gomes',
     payerKey: 'luis henrique gomes',
     status: 'AWAITING_PAYMENT',
-    expiresAt: new Date(RECEIVED_AT.getTime() + 3600_000),
+    expiresAt: new Date(RECEIVED_AT.getTime() + 180_000),
     paidAt: null,
-    createdAt: new Date(RECEIVED_AT.getTime() - 600_000),
+    createdAt: new Date(RECEIVED_AT.getTime() - 120_000),
     updatedAt: RECEIVED_AT,
     ...overrides,
   } as Order;
@@ -95,7 +93,7 @@ describe('PaymentsService.sync', () => {
       payerName: 'Luis Henrique Gomes',
       payerKey: 'luis henrique gomes',
     });
-    expect(prisma.payment.update).toHaveBeenCalledWith({ where: { id: 'payment-1' }, data: { orderId: 'order-1', matchScore: 1 } });
+    expect(prisma.payment.update).toHaveBeenCalledWith({ where: { id: 'payment-1' }, data: { orderId: 'order-1', matchScore: 0 } });
     expect(billing.activate).toHaveBeenCalledOnce();
   });
 
@@ -126,25 +124,28 @@ describe('PaymentsService.sync', () => {
     expect(billing.activate).not.toHaveBeenCalled();
   });
 
-  it('refuses a payer whose surname does not match', async () => {
+  it('releases an order whose declared payer differs from the bank name', async () => {
     prisma.order.findMany.mockResolvedValue([order({ payerName: 'Luis Henrique Pereira', payerKey: 'luis henrique pereira' })]);
 
     const report = await build().sync();
 
-    expect(report.matched).toBe(0);
-    expect(billing.activate).not.toHaveBeenCalled();
+    expect(report.matched).toBe(1);
+    expect(billing.activate).toHaveBeenCalledOnce();
   });
 
-  it('refuses to guess when two open orders share the payer and amount', async () => {
-    prisma.order.findMany.mockResolvedValue([order(), order({ id: 'order-2', reference: 'LG-222222' })]);
+  it('picks the order opened closest to the payment when several fit the window', async () => {
+    prisma.order.findMany.mockResolvedValue([
+      order({ id: 'order-far', reference: 'LG-FAR111', createdAt: new Date(RECEIVED_AT.getTime() - 240_000) }),
+      order({ id: 'order-near', reference: 'LG-NEAR11', createdAt: new Date(RECEIVED_AT.getTime() - 30_000) }),
+    ]);
 
     const report = await build().sync();
 
-    expect(report.matched).toBe(0);
-    expect(billing.activate).not.toHaveBeenCalled();
+    expect(report.matched).toBe(1);
+    expect(prisma.payment.update).toHaveBeenCalledWith({ where: { id: 'payment-1' }, data: { orderId: 'order-near', matchScore: 0 } });
   });
 
-  it('falls back to the single open order when the payer name is unreadable', async () => {
+  it('matches by timing alone when the payer name is unreadable', async () => {
     gmail.fetchMessage.mockResolvedValue(message('Pix recebido', '<p>Um valor de R$ 27,00 entrou na sua conta</p>'));
     prisma.order.findMany.mockResolvedValue([order()]);
 
@@ -152,15 +153,6 @@ describe('PaymentsService.sync', () => {
 
     expect(report.matched).toBe(1);
     expect(prisma.payment.update).toHaveBeenCalledWith({ where: { id: 'payment-1' }, data: { orderId: 'order-1', matchScore: 0 } });
-  });
-
-  it('does not fall back when PAYMENTS_REQUIRE_NAME is on', async () => {
-    gmail.fetchMessage.mockResolvedValue(message('Pix recebido', '<p>Um valor de R$ 27,00 entrou na sua conta</p>'));
-    prisma.order.findMany.mockResolvedValue([order()]);
-
-    const report = await build(env({ requireName: true })).sync();
-
-    expect(report.matched).toBe(0);
   });
 
   it('ignores a message that was already stored', async () => {

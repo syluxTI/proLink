@@ -3,7 +3,7 @@ import { APP_ENV } from '../config/config.module.js';
 import type { AppEnv } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BillingService } from '../billing/billing.service.js';
-import { payerKey, payerNameScore } from '../billing/payer-name.js';
+import { payerKey } from '../billing/payer-name.js';
 import { GmailClient } from './gmail.client.js';
 import { parseNubankEmail } from './nubank.parser.js';
 import type { Order, Payment } from '../generated/prisma/client.js';
@@ -133,12 +133,7 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
     if (candidates.length === 0) return false;
 
     const picked = this.pick(candidates, payment);
-    if (!picked) {
-      this.logger.warn(
-        `Payment ${payment.messageId} of ${payment.amountCents} cents did not match any of ${candidates.length} open order(s)`,
-      );
-      return false;
-    }
+    if (!picked) return false;
 
     await this.prisma.payment.update({
       where: { id: payment.id },
@@ -149,17 +144,24 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private pick(candidates: Order[], payment: Payment): { order: Order; score: number } | null {
-    if (payment.payerName) {
-      const ranked = candidates
-        .map((order) => ({ order, score: payerNameScore(order.payerName, payment.payerName as string) }))
-        .filter((entry) => entry.score >= this.env.payments.minNameScore)
-        .sort((a, b) => b.score - a.score);
-      if (ranked.length > 0 && (ranked.length === 1 || ranked[0].score > ranked[1].score)) return ranked[0];
-      return null;
+    const ranked = [...candidates].sort(
+      (a, b) => Math.abs(a.createdAt.getTime() - payment.receivedAt.getTime()) - Math.abs(b.createdAt.getTime() - payment.receivedAt.getTime()),
+    );
+    const closest = ranked[0];
+    if (!closest) return null;
+    if (ranked.length > 1) {
+      this.logger.warn(
+        `Payment ${payment.messageId} of ${payment.amountCents} cents fits ${ranked.length} open order(s) in the same ` +
+          `${this.env.payments.matchWindowMinutes}min window; releasing ${closest.reference} by timing alone — this can be a false positive`,
+      );
     }
-    if (this.env.payments.requireName || candidates.length !== 1) return null;
-    this.logger.warn(`Payment ${payment.messageId} had no readable payer name; matched the single open order by amount`);
-    return { order: candidates[0], score: 0 };
+    if (payment.payerName && payerKey(payment.payerName) !== closest.payerKey) {
+      this.logger.warn(
+        `Payment ${payment.messageId} came from "${payment.payerName}" but order ${closest.reference} declared ` +
+          `"${closest.payerName}"; released anyway because matching is timing-only`,
+      );
+    }
+    return { order: closest, score: 0 };
   }
 
   private async expireStaleOrders(): Promise<number> {

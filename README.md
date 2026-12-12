@@ -186,17 +186,20 @@ a página pública continua no ar.
 
 1. A pessoa escolhe o plano em `/app/assinatura` e informa **o nome completo do titular da conta que vai pagar**.
 2. O backend abre um `Order` com referência própria (`LG-XXXXXX`), o valor do plano e uma janela de
-   `PAYMENTS_MATCH_WINDOW_MINUTES` minutos, e devolve a chave Pix.
+   `PAYMENTS_MATCH_WINDOW_MINUTES` minutos (padrão e **teto** de 5), e devolve a chave Pix. Passada a janela, a
+   cobrança vira `EXPIRED`.
 3. Um watcher lê, a cada `PAYMENTS_POLL_INTERVAL_SEC` segundos, apenas os e-mails de `PAYMENTS_SENDER`
    (`todomundo@nubank.com.br`) pela Gmail API. Cada mensagem é gravada uma única vez (`Payment.messageId` é unique).
-4. Para casar, o e-mail precisa ser de **crédito**, com o valor exato do plano, dentro da janela da cobrança e com o
-   nome do pagador batendo com o declarado (score ≥ `PAYMENTS_MIN_NAME_SCORE`; o primeiro e o último nome têm de ser
-   iguais). Se duas cobranças abertas disputarem o mesmo pagamento, nenhuma é liberada e fica um aviso no log.
-5. Confirmado: o `Order` vira `PAID`, a assinatura vira `ACTIVE` (somando ao período restante, se houver) e sai o
-   e-mail de boas-vindas com o comprovante.
+4. Para casar, o e-mail precisa ser de **crédito**, com o valor exato do plano e **dentro da janela da cobrança** —
+   é só isso. Não há conferência de nome do pagador.
+5. Confirmado: o `Order` vira `PAID`, a assinatura vira `ACTIVE` (somando ao período restante, se houver), sai o
+   e-mail de boas-vindas com o comprovante e a interface leva a pessoa para a tela de perfil em `/app`.
 
-Se o nome do pagador não puder ser lido do e-mail e existir exatamente **uma** cobrança aberta com aquele valor, o
-pagamento é casado com ela e isso fica registrado no log. Para desligar esse atalho: `PAYMENTS_REQUIRE_NAME=true`.
+**O casamento é só por valor + horário, e isso abre lacunas conhecidas de falso-positivo.** Se duas cobranças do
+mesmo plano estiverem abertas na mesma janela de 5 minutos, o pagamento libera a que foi aberta mais perto do horário
+do e-mail — pode ser a da pessoa errada. Se o pagador do Pix não for o titular declarado no checkout, o acesso é
+liberado do mesmo jeito. Os dois casos saem como `warn` no log do watcher (`PaymentsService`), com a referência da
+cobrança, o nome declarado e o nome que veio do banco, para auditoria manual.
 
 ### Configurando o Pix
 

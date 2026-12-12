@@ -150,7 +150,7 @@
           @if (formError(); as message) {
             <span class="error">{{ message }}</span>
           } @else {
-            <span class="hint">Pode ser outra pessoa — só precisa ser o titular da conta que faz o Pix.</span>
+            <span class="hint">Vai no comprovante da sua assinatura. Pode ser outra pessoa: o nome não é conferido com o do Pix.</span>
           }
         </div>
         <div class="actions">
@@ -186,7 +186,7 @@
               <ol class="steps">
                 <li>Abra o app do seu banco em <strong>Pix &rsaquo; Pagar com QR Code</strong> e aponte para o código.</li>
                 <li>O valor de <strong>{{ pix.amountLabel }}</strong> e o recebedor já vêm preenchidos — é só confirmar.</li>
-                <li>Pague pela conta de <strong>{{ pix.payerName }}</strong>: é esse nome que identifica a sua assinatura.</li>
+                <li>Pague dentro dos <strong>{{ pix.windowMinutes }} minutos</strong> da janela: é o horário do Pix que libera a sua assinatura.</li>
               </ol>
               <button type="button" class="btn btn-glass copy-code" (click)="copyBrcode()">
                 {{ copiedCode() ? 'Código copiado' : 'Copiar código copia e cola' }}
@@ -206,7 +206,7 @@
 
           <ol class="steps">
             <li>Abra o app do seu banco e faça um Pix de <strong>{{ pix.amountLabel }}</strong> para a chave acima.</li>
-            <li>Use a conta de <strong>{{ pix.payerName }}</strong> — é esse nome que identifica o pagamento.</li>
+            <li>Pague dentro dos <strong>{{ pix.windowMinutes }} minutos</strong> da janela — é o horário do Pix que identifica o pagamento.</li>
             <li>Volte aqui: a liberação acontece em até dois minutos depois da confirmação do banco.</li>
           </ol>
         }

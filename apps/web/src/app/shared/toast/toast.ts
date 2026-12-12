@@ -32,7 +32,14 @@ export class ToastService {
   template: `
     <div class="stack" aria-live="polite" aria-atomic="false">
       @for (toast of toasts.items(); track toast.id) {
-        <div class="toast" [class]="toast.tone">{{ toast.message }}</div>
+        <div class="toast" [class]="toast.tone" [class.liquid-glass]="toast.tone === 'success'">
+          @if (toast.tone === 'success') {
+            <span class="tick" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><path d="M5 13l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </span>
+          }
+          <span class="label">{{ toast.message }}</span>
+        </div>
       }
     </div>
   `,
@@ -51,24 +58,47 @@ export class ToastService {
       align-items: center;
     }
     .toast {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
       padding: 12px 22px;
       border-radius: 999px;
-      background: var(--text);
-      color: var(--accent-contrast);
       font-size: 13px;
       font-weight: 500;
-      box-shadow: 0 24px 70px rgba(var(--shadow-rgb), var(--shadow-a-065, 0.65));
       animation: toast-in 0.55s var(--ease) both;
       max-width: 100%;
       text-align: center;
     }
+    .toast .label {
+      min-width: 0;
+    }
+    .toast.neutral {
+      background: var(--text);
+      color: var(--accent-contrast);
+      box-shadow: 0 24px 70px rgba(var(--shadow-rgb), var(--shadow-a-065, 0.65));
+    }
     .toast.success {
-      background: var(--ok);
       color: var(--text);
+      --lg-blur: 22px;
+      text-shadow: 0 1px 0 rgba(var(--bg-rgb), 0.4);
+    }
+    .toast.success .tick {
+      display: inline-grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1px solid rgba(var(--fg-rgb), 0.3);
+      flex: 0 0 auto;
+    }
+    .toast.success .tick svg {
+      width: 11px;
+      height: 11px;
     }
     .toast.error {
       background: var(--hot);
       color: var(--accent-contrast);
+      box-shadow: 0 24px 70px rgba(var(--shadow-rgb), var(--shadow-a-065, 0.65));
     }
     @keyframes toast-in {
       from {

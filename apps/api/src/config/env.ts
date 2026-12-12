@@ -1,3 +1,5 @@
+const MAX_MATCH_WINDOW_MINUTES = 5;
+
 export interface AppEnv {
   nodeEnv: 'development' | 'test' | 'production';
   port: number;
@@ -27,8 +29,6 @@ export interface AppEnv {
     pollIntervalSec: number;
     lookbackHours: number;
     matchWindowMinutes: number;
-    minNameScore: number;
-    requireName: boolean;
     gmailUser: string;
     oauthClientId?: string;
     oauthClientSecret?: string;
@@ -56,16 +56,6 @@ function int(raw: NodeJS.ProcessEnv, key: string, fallback: number): number {
   const parsed = Number.parseInt(value, 10);
   if (!Number.isFinite(parsed) || parsed <= 0) {
     throw new Error(`Environment variable ${key} must be a positive integer`);
-  }
-  return parsed;
-}
-
-function float(raw: NodeJS.ProcessEnv, key: string, fallback: number): number {
-  const value = raw[key]?.trim();
-  if (!value) return fallback;
-  const parsed = Number.parseFloat(value);
-  if (!Number.isFinite(parsed) || parsed < 0) {
-    throw new Error(`Environment variable ${key} must be a non-negative number`);
   }
   return parsed;
 }
@@ -158,9 +148,7 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
       sender: str(raw, 'PAYMENTS_SENDER', 'todomundo@nubank.com.br'),
       pollIntervalSec: int(raw, 'PAYMENTS_POLL_INTERVAL_SEC', 120),
       lookbackHours: int(raw, 'PAYMENTS_LOOKBACK_HOURS', 48),
-      matchWindowMinutes: int(raw, 'PAYMENTS_MATCH_WINDOW_MINUTES', 120),
-      minNameScore: float(raw, 'PAYMENTS_MIN_NAME_SCORE', 0.72),
-      requireName: bool(raw, 'PAYMENTS_REQUIRE_NAME', false),
+      matchWindowMinutes: Math.min(MAX_MATCH_WINDOW_MINUTES, int(raw, 'PAYMENTS_MATCH_WINDOW_MINUTES', MAX_MATCH_WINDOW_MINUTES)),
       gmailUser: str(raw, 'GMAIL_USER', 'me'),
       oauthClientId,
       oauthClientSecret,

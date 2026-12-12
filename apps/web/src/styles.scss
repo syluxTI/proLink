@@ -389,6 +389,234 @@ img {
   box-shadow: inset 0 1px 0 var(--film-edge), 0 40px 120px rgba(var(--shadow-rgb), var(--shadow-a-07, 0.7));
 }
 
+.enter-profile {
+  --ep-accent: #0066ff;
+  --ep-ring: color-mix(in srgb, var(--ep-accent) 48%, transparent);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  height: 48px;
+  padding: 0 8px 0 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  background:
+    radial-gradient(120% 90% at 20% -20%, rgba(255, 255, 255, 0.4) 0%, transparent 58%),
+    linear-gradient(135deg, color-mix(in srgb, var(--ep-accent) 70%, #fff) 0%, var(--ep-accent) 46%, color-mix(in srgb, var(--ep-accent) 58%, #000) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 14px 34px -10px var(--ep-accent);
+  transition: transform 0.5s var(--ease), box-shadow 0.5s var(--ease);
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  &::before {
+    inset: -60% -70%;
+    background: linear-gradient(104deg, transparent 40%, rgba(255, 255, 255, 0.6) 50%, transparent 60%);
+    transform: translateX(-120%);
+    animation: ep-sheen 3.8s var(--ease) infinite;
+  }
+
+  &::after {
+    inset: 0;
+    border-radius: inherit;
+    animation: ep-ring 3.4s var(--ease) infinite;
+  }
+
+  .ep-icon {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    flex: 0 0 auto;
+    opacity: 0.95;
+  }
+
+  .ep-arrow {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.22);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    transition: transform 0.45s var(--ease), background 0.35s var(--ease);
+  }
+
+  .ep-icon svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .ep-arrow svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  &:hover {
+    transform: scale(1.035);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 20px 48px -10px var(--ep-accent);
+
+    .ep-arrow {
+      background: rgba(255, 255, 255, 0.34);
+      transform: translateX(3px);
+    }
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 3px;
+  }
+
+  &.leaving {
+    --ep-ring: transparent;
+    background: var(--glass-6);
+    border-color: var(--line);
+    color: var(--text);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    box-shadow: inset 0 1px 0 var(--film-edge), var(--shadow-s);
+
+    &::before {
+      opacity: 0;
+    }
+
+    .ep-arrow {
+      background: rgba(var(--fg-rgb), 0.11);
+      transform: rotate(180deg);
+    }
+
+    &:hover {
+      box-shadow: inset 0 1px 0 var(--film-edge), var(--shadow-m);
+    }
+  }
+}
+
+@keyframes ep-ring {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--ep-ring);
+  }
+  60% {
+    box-shadow: 0 0 0 11px transparent;
+  }
+}
+
+@keyframes ep-sheen {
+  0% {
+    transform: translateX(-120%);
+  }
+  55%,
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enter-profile::before,
+  .enter-profile::after {
+    animation: none;
+  }
+}
+
+.lg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.liquid-glass {
+  --lg-tint: rgba(var(--fg-rgb), 0.07);
+  --lg-blur: 18px;
+  --lg-warp: url('#lg-twist');
+  --lg-spec: rgba(255, 255, 255, 0.5);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(145deg, rgba(var(--fg-rgb), 0.11) 0%, var(--lg-tint) 42%, rgba(var(--fg-rgb), 0.14) 100%);
+  backdrop-filter: blur(var(--lg-blur)) saturate(210%) brightness(1.08);
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(210%) brightness(1.08);
+  border: 1px solid rgba(var(--fg-rgb), 0.17);
+  box-shadow:
+    inset 0 1px 0 var(--lg-spec),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.14),
+    inset 3px 0 10px -7px var(--lg-spec),
+    inset -3px 0 10px -7px var(--lg-spec),
+    0 26px 80px rgba(var(--shadow-rgb), var(--shadow-a-062, 0.62));
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  &::before {
+    inset: -55%;
+    background:
+      repeating-conic-gradient(from 0deg at 48% 52%, rgba(255, 255, 255, 0.17) 0deg 5deg, transparent 5deg 17deg),
+      repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.12) 0 2px, transparent 2px 16px),
+      conic-gradient(from 200deg at 24% 118%, rgba(255, 255, 255, 0.34), transparent 38%);
+    filter: var(--lg-warp) blur(5px);
+    mix-blend-mode: soft-light;
+    opacity: 0.9;
+    animation: lg-churn 26s linear infinite;
+    will-change: transform;
+  }
+
+  &::after {
+    inset: 0;
+    background:
+      radial-gradient(130% 95% at 14% -16%, rgba(255, 255, 255, 0.42) 0%, transparent 56%),
+      radial-gradient(95% 75% at 92% 118%, rgba(255, 255, 255, 0.2) 0%, transparent 62%);
+  }
+}
+
+:root[data-theme='light'] .liquid-glass {
+  --lg-tint: rgba(255, 255, 255, 0.46);
+  --lg-spec: rgba(255, 255, 255, 0.95);
+  border-color: rgba(255, 255, 255, 0.72);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.62) 0%, var(--lg-tint) 44%, rgba(255, 255, 255, 0.7) 100%);
+}
+
+@keyframes lg-churn {
+  0% {
+    transform: rotate(0deg) scale(1.04) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.12) translate3d(1.5%, -1.5%, 0);
+  }
+  100% {
+    transform: rotate(360deg) scale(1.04) translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-glass::before {
+    animation: none;
+  }
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -577,6 +805,6 @@ label {
 
 @media (max-width: 900px) {
   body.has-tabbar {
-    --toast-offset: calc(92px + env(safe-area-inset-bottom));
+    --toast-offset: calc(82px + env(safe-area-inset-bottom));
   }
 }

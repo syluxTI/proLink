@@ -39,9 +39,7 @@ function env(): AppEnv {
       sender: 'todomundo@nubank.com.br',
       pollIntervalSec: 120,
       lookbackHours: 48,
-      matchWindowMinutes: 120,
-      minNameScore: 0.72,
-      requireName: false,
+      matchWindowMinutes: 5,
       gmailUser: 'me',
     },
     mail: {

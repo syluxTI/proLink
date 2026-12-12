@@ -23,17 +23,19 @@ import { ToastService } from '../../shared/toast/toast';
 import { Texture } from '../../shared/texture/texture';
 import { TopNav } from '../../shared/top-nav/top-nav';
 import { LinkEditor, type LinkEditorResult } from './link-editor/link-editor';
+import { ProfileSection } from './profile-section/profile-section';
 import { TrailerSheet } from './trailer-sheet/trailer-sheet';
 import type { PublicLink } from '../../core/api/api.types';
 import { BACKGROUND_PRESETS, BACKGROUND_STYLES, defaultBackground, nextTileSize, type BackgroundStyle, type PageBackground } from '../../core/api/trailer.types';
 import { ThemeService } from '../../core/theme/theme';
+import { ProfileViewIntent } from '../../core/ui/profile-view.intent';
 
 const ACCENTS = ['#0066FF', '#5E5CE6', '#AF52DE', '#FF2D55', '#FF9500', '#34C759', '#00C7BE', '#1D1D1F'];
 
 @Component({
   selector: 'app-dashboard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, TopNav, Texture, DeviceFrame, BioScreen, PlatformIcon, LinkEditor, CdkDropList, CdkDrag, CdkDragHandle, CountUpDirective, MagneticDirective, TiltDirective, AuroraScene, TrailerSheet, BioBackground, ImagePicker],
+  imports: [FormsModule, RouterLink, TopNav, Texture, DeviceFrame, BioScreen, PlatformIcon, LinkEditor, CdkDropList, CdkDrag, CdkDragHandle, CountUpDirective, MagneticDirective, TiltDirective, AuroraScene, TrailerSheet, BioBackground, ImagePicker, ProfileSection],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
@@ -49,6 +51,7 @@ export class Dashboard {
   private readonly motion = inject(MotionService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly profileViewIntent = inject(ProfileViewIntent);
 
   readonly accents = ACCENTS;
   readonly themes: { value: Theme; label: string }[] = [
@@ -73,6 +76,8 @@ export class Dashboard {
   readonly saving = signal(false);
   readonly saveError = signal<string | null>(null);
 
+  readonly profileView = signal(false);
+  readonly entered = signal(false);
   readonly editorOpen = signal(false);
   readonly editingLink = signal<Link | null>(null);
   readonly editorBusy = signal(false);
@@ -92,6 +97,8 @@ export class Dashboard {
   readonly backgroundStyles = BACKGROUND_STYLES;
   readonly backgroundPresets = BACKGROUND_PRESETS;
   private layoutTimer: ReturnType<typeof setTimeout> | null = null;
+  private openProfileOnLoad = false;
+  private swapping = false;
 
   readonly dirty = computed(() => {
     const p = this.profile();
@@ -140,6 +147,7 @@ export class Dashboard {
   constructor() {
     this.document.body.classList.add('has-tabbar');
     inject(DestroyRef).onDestroy(() => this.document.body.classList.remove('has-tabbar'));
+    this.openProfileOnLoad = this.profileViewIntent.consume();
     void this.load();
     this.linksApi
       .capabilities()
@@ -152,6 +160,11 @@ export class Dashboard {
     try {
       const profile = await this.profiles.getMine();
       this.applyProfile(profile);
+      if (this.openProfileOnLoad) {
+        this.openProfileOnLoad = false;
+        this.tab.set('perfil');
+        this.profileView.set(true);
+      }
       afterNextRender(() => this.enter(), { injector: this.injector });
     } catch (error) {
       this.loadError.set(errorMessage(error, 'Não foi possível carregar seu perfil.'));
@@ -161,6 +174,7 @@ export class Dashboard {
   }
 
   private enter(): void {
+    this.entered.set(true);
     if (this.motion.reducedMotion()) return;
     const root = this.host.nativeElement;
     animate(root.querySelectorAll('.page-head, .stats .stat, .block'), {
@@ -173,6 +187,10 @@ export class Dashboard {
     const rows = root.querySelectorAll('.link-row');
     if (rows.length > 0) {
       animate(rows, { opacity: [0, 1], translateX: [-14, 0], delay: stagger(50, { start: 150 }), duration: 600, ease: 'outCubic' });
+    }
+    const stack = root.querySelectorAll('.editor > .swap .stack > *');
+    if (stack.length > 0) {
+      animate(stack, { opacity: [0, 1], translateY: [20, 0], delay: stagger(60, { start: 120 }), duration: 700, ease: 'outCubic' });
     }
   }
 
@@ -225,6 +243,74 @@ export class Dashboard {
   discard(): void {
     const profile = this.profile();
     if (profile) this.applyProfile(profile);
+  }
+
+  toggleProfileView(): void {
+    void this.setProfileView(!this.profileView());
+  }
+
+  private async setProfileView(on: boolean): Promise<void> {
+    if (this.swapping || this.profileView() === on) return;
+    this.swapping = true;
+    const root = this.host.nativeElement;
+    const gsap = this.motion.gsap;
+    const reduced = this.motion.reducedMotion();
+    try {
+      const leaving = Array.from(root.querySelectorAll('.editor > .swap'));
+      if (!reduced && leaving.length > 0) {
+        await gsap.to(leaving, {
+          opacity: 0,
+          y: on ? -28 : 28,
+          scale: 0.985,
+          duration: 0.5,
+          ease: 'power2.inOut',
+          stagger: { each: 0.06, from: on ? 'start' : 'end' },
+        });
+      }
+      if (on) this.tab.set('perfil');
+      this.profileView.set(on);
+      this.document.defaultView?.scrollTo({ top: 0, behavior: 'smooth' });
+      afterNextRender(() => this.swapIn(on), { injector: this.injector });
+    } finally {
+      this.swapping = false;
+    }
+  }
+
+  private swapIn(forward: boolean): void {
+    const root = this.host.nativeElement;
+    const gsap = this.motion.gsap;
+    const entering = Array.from(root.querySelectorAll('.editor > .swap'));
+    if (entering.length === 0) return;
+    if (this.motion.reducedMotion()) {
+      gsap.set(entering, { opacity: 1, clearProps: 'transform' });
+      return;
+    }
+    gsap.fromTo(
+      entering,
+      { opacity: 0, y: forward ? 36 : -36, scale: 0.97 },
+      { opacity: 1, y: 0, scale: 1, duration: 1, ease: 'power3.out', stagger: { each: 0.09 }, clearProps: 'transform' },
+    );
+    const inner = Array.from(root.querySelectorAll('.editor > .swap .stack > *, .editor > .swap .stat'));
+    if (inner.length > 0) {
+      gsap.fromTo(
+        inner,
+        { opacity: 0, y: 18 },
+        { opacity: 1, y: 0, duration: 0.8, delay: 0.14, ease: 'power3.out', stagger: 0.055, clearProps: 'transform' },
+      );
+    }
+  }
+
+  startAiVideo(): void {
+    const list = this.links();
+    if (list.length === 0) {
+      this.toast.show('Adicione uma rede para a IA montar o vídeo.');
+      void this.setProfileView(false);
+      this.openEditor();
+      return;
+    }
+    const target = list.find((l) => l.trailer?.status !== 'READY') ?? list[0]!;
+    this.openTrailer(target);
+    void this.generateTrailer(target.trailer?.notes ?? '', 'hype');
   }
 
   openEditor(link: Link | null = null): void {
@@ -392,6 +478,11 @@ export class Dashboard {
   }
 
   setTab(tab: 'telas' | 'redes' | 'perfil'): void {
+    if (this.profileView()) {
+      void this.setProfileView(false);
+      this.tab.set(tab);
+      return;
+    }
     this.tab.set(tab);
     this.document.defaultView?.scrollTo({ top: 0, behavior: 'smooth' });
   }

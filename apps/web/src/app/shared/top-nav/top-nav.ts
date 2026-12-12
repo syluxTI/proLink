@@ -13,20 +13,20 @@ import { Logo } from '../brand/logo';
   template: `
     <header class="nav">
       <div class="container shell">
-        <div class="pill">
+        <div class="pill" [class.compact]="onDashboard()">
           <a routerLink="/" class="brand" aria-label="LoopGate, página inicial">
             <app-logo />
           </a>
           <nav class="actions">
             <ng-content />
             @if (!onPlans()) {
-              <a routerLink="/planos" class="btn btn-ghost btn-sm">Planos</a>
+              <a routerLink="/planos" class="btn btn-ghost btn-sm nav-plans">Planos</a>
             }
             @if (auth.isAuthenticated()) {
               @if (!onDashboard()) {
                 <a routerLink="/app" class="btn btn-primary btn-sm">Meu painel</a>
               }
-              <button type="button" class="btn btn-ghost btn-sm" (click)="auth.logout()">Sair</button>
+              <button type="button" class="btn btn-ghost btn-sm nav-logout" (click)="auth.logout()">Sair</button>
             } @else {
               <a routerLink="/entrar" class="btn btn-primary btn-sm">Entrar</a>
             }
@@ -76,23 +76,29 @@ import { Logo } from '../brand/logo';
       align-items: center;
       gap: 6px;
     }
-    @media (max-width: 600px) {
+    @media (max-width: 900px) {
       .nav {
         padding-block: 10px;
       }
       .pill {
-        padding: 6px 6px 6px 16px;
+        padding: 6px 6px 6px 14px;
+        min-width: 0;
       }
       .brand app-logo {
         --logo-height: 14px;
       }
       .actions {
         gap: 4px;
+        min-width: 0;
       }
       .actions .btn {
         height: 32px;
-        padding-inline: 14px;
+        padding-inline: 12px;
         font-size: 12px;
+      }
+      .pill.compact .nav-plans,
+      .pill.compact .nav-logout {
+        display: none;
       }
     }
   `,

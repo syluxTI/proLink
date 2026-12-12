@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { BillingService } from '../../core/api/billing.service';
 import { formatBrl, type BillingOverview, type CheckoutResponse, type Order, type PixInstructions, type Plan, type PlanCode } from '../../core/api/billing.types';
 import { errorMessage } from '../../core/api/api.types';
 import { AuthService } from '../../core/auth/auth.service';
+import { ProfileViewIntent } from '../../core/ui/profile-view.intent';
 import { ToastService } from '../../shared/toast/toast';
 import { TopNav } from '../../shared/top-nav/top-nav';
 import { Texture } from '../../shared/texture/texture';
@@ -28,6 +29,8 @@ export class Billing {
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly profileView = inject(ProfileViewIntent);
 
   readonly overview = signal<BillingOverview | null>(null);
   readonly loading = signal(true);
@@ -211,6 +214,8 @@ export class Billing {
       this.instructions.set(null);
       this.stage.set('overview');
       await this.refresh();
+      this.profileView.request();
+      await this.router.navigateByUrl('/app');
     } else if (result.order.status !== 'AWAITING_PAYMENT') {
       this.stopTimers();
     }

@@ -17,6 +17,20 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
 </head>
 <body>
+  <svg class="lg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="lg-twist" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.008 0.017" numOctaves="3" seed="14" result="warp" />
+        <feGaussianBlur in="warp" stdDeviation="3.5" result="warpSoft" />
+        <feDisplacementMap in="SourceGraphic" in2="warpSoft" scale="104" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+      <filter id="lg-twist-soft" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.014 0.03" numOctaves="2" seed="5" result="warp" />
+        <feGaussianBlur in="warp" stdDeviation="2" result="warpSoft" />
+        <feDisplacementMap in="SourceGraphic" in2="warpSoft" scale="46" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  </svg>
   <app-root></app-root>
 </body>
 </html>
