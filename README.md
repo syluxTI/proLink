@@ -188,8 +188,14 @@ a página pública continua no ar.
 2. O backend abre um `Order` com referência própria (`LG-XXXXXX`), o valor do plano e uma janela de
    `PAYMENTS_MATCH_WINDOW_MINUTES` minutos (padrão e **teto** de 5), e devolve a chave Pix. Passada a janela, a
    cobrança vira `EXPIRED`.
-3. Um watcher lê, a cada `PAYMENTS_POLL_INTERVAL_SEC` segundos, apenas os e-mails de `PAYMENTS_SENDER`
-   (`todomundo@nubank.com.br`) pela Gmail API. Cada mensagem é gravada uma única vez (`Payment.messageId` é unique).
+3. Um watcher lê apenas os e-mails de `PAYMENTS_SENDER` (`todomundo@nubank.com.br`) pela Gmail API. Cada mensagem é
+   gravada uma única vez (`Payment.messageId` é unique). O ritmo é adaptativo: **enquanto existe cobrança aberta** a
+   caixa é varrida a cada `PAYMENTS_FAST_POLL_MS` (padrão 1000ms) olhando só os últimos `PAYMENTS_FAST_LOOKBACK_MIN`
+   minutos; sem cobrança aberta, cai para `PAYMENTS_POLL_INTERVAL_SEC` segundos com `PAYMENTS_LOOKBACK_HOURS` de
+   histórico. Além disso, abrir o checkout e cada consulta de `GET /billing/orders/:id` disparam uma varredura na hora
+   (`PaymentsPulse`), coalescida por `PAYMENTS_MIN_SWEEP_GAP_MS` para não duplicar chamadas à Gmail API — a própria
+   resposta do polling já sai com o pagamento casado. A interface pergunta de segundo em segundo, então o intervalo
+   entre o e-mail entrar na caixa e o acesso ser liberado fica em torno de 1 a 2 segundos.
 4. Para casar, o e-mail precisa ser de **crédito**, com o valor exato do plano e **dentro da janela da cobrança** —
    é só isso. Não há conferência de nome do pagador.
 5. Confirmado: o `Order` vira `PAID`, a assinatura vira `ACTIVE` (somando ao período restante, se houver), sai o

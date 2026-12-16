@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PaymentsService } from './payments.service.js';
 import type { GmailClient, MailMessage } from './gmail.client.js';
 import type { AppEnv } from '../config/env.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { BillingService } from '../billing/billing.service.js';
+import type { PaymentsPulse } from './payments.pulse.js';
 import type { Order, Payment } from '../generated/prisma/client.js';
 
 const RECEIVED_AT = new Date('2026-11-28T13:00:00.000Z');
@@ -14,6 +15,9 @@ function env(overrides: Partial<AppEnv['payments']> = {}): AppEnv {
       enabled: true,
       sender: 'todomundo@nubank.com.br',
       pollIntervalSec: 120,
+      fastPollMs: 1000,
+      fastLookbackMinutes: 10,
+      minSweepGapMs: 350,
       lookbackHours: 48,
       matchWindowMinutes: 5,
       gmailUser: 'me',
@@ -55,7 +59,7 @@ const CREDIT = message(
 describe('PaymentsService.sync', () => {
   let prisma: {
     payment: { findMany: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
-    order: { findMany: ReturnType<typeof vi.fn>; updateMany: ReturnType<typeof vi.fn> };
+    order: { findMany: ReturnType<typeof vi.fn>; updateMany: ReturnType<typeof vi.fn>; count: ReturnType<typeof vi.fn> };
   };
   let gmail: { listSince: ReturnType<typeof vi.fn>; fetchMessage: ReturnType<typeof vi.fn> };
   let billing: { activate: ReturnType<typeof vi.fn> };
@@ -66,16 +70,17 @@ describe('PaymentsService.sync', () => {
       prisma as unknown as PrismaService,
       gmail as unknown as GmailClient,
       billing as unknown as BillingService,
+      { register: () => undefined, ping: async () => undefined } as unknown as PaymentsPulse,
     );
 
   beforeEach(() => {
     prisma = {
+      order: { findMany: vi.fn(async () => []), updateMany: vi.fn(async () => ({ count: 0 })), count: vi.fn(async () => 0) },
       payment: {
         findMany: vi.fn(async () => []),
         create: vi.fn(async ({ data }: { data: Payment }) => ({ ...data, id: 'payment-1' })),
         update: vi.fn(async () => ({})),
       },
-      order: { findMany: vi.fn(async () => []), updateMany: vi.fn(async () => ({ count: 0 })) },
     };
     gmail = { listSince: vi.fn(async () => ['msg-1']), fetchMessage: vi.fn(async () => CREDIT) };
     billing = { activate: vi.fn(async () => undefined) };
@@ -173,10 +178,103 @@ describe('PaymentsService.sync', () => {
     expect(report.expired).toBe(3);
   });
 
+  it('reads only the recent window when the sweep runs in fast mode', async () => {
+    const before = Date.now();
+    await build().sync({ lookbackMs: 10 * 60_000 });
+
+    const since = gmail.listSince.mock.calls[0][1] as Date;
+    expect(before - since.getTime()).toBeGreaterThanOrEqual(10 * 60_000);
+    expect(before - since.getTime()).toBeLessThan(11 * 60_000);
+  });
+
+  it('reuses a sweep that is already running instead of hitting Gmail twice', async () => {
+    const service = build();
+    const [first, second] = await Promise.all([service.sync(), service.sync()]);
+
+    expect(first).toBe(second);
+    expect(gmail.listSince).toHaveBeenCalledOnce();
+  });
+
   it('does nothing but expire orders when Gmail is not configured', async () => {
     const report = await build(env({ enabled: false })).sync();
 
     expect(gmail.listSince).not.toHaveBeenCalled();
     expect(report.skipped).toContain('Gmail credentials are not configured');
+  });
+});
+
+describe('PaymentsService watcher', () => {
+  let prisma: {
+    payment: { findMany: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
+    order: { findMany: ReturnType<typeof vi.fn>; updateMany: ReturnType<typeof vi.fn>; count: ReturnType<typeof vi.fn> };
+  };
+  let gmail: { listSince: ReturnType<typeof vi.fn>; fetchMessage: ReturnType<typeof vi.fn> };
+
+  const build = () =>
+    new PaymentsService(
+      env(),
+      prisma as unknown as PrismaService,
+      gmail as unknown as GmailClient,
+      { activate: vi.fn(async () => undefined) } as unknown as BillingService,
+      { register: () => undefined, ping: async () => undefined } as unknown as PaymentsPulse,
+    );
+
+  beforeEach(() => {
+    prisma = {
+      order: { findMany: vi.fn(async () => []), updateMany: vi.fn(async () => ({ count: 0 })), count: vi.fn(async () => 0) },
+      payment: {
+        findMany: vi.fn(async () => [{ messageId: 'msg-1' }]),
+        create: vi.fn(async () => null),
+        update: vi.fn(async () => ({})),
+      },
+    };
+    gmail = { listSince: vi.fn(async () => ['msg-1']), fetchMessage: vi.fn(async () => CREDIT) };
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('sweeps the inbox every second while a charge is open', async () => {
+    prisma.order.count.mockResolvedValue(1);
+    const service = build();
+    service.onModuleInit();
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(gmail.listSince).toHaveBeenCalledOnce();
+
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(gmail.listSince).toHaveBeenCalledTimes(6);
+
+    service.onModuleDestroy();
+  });
+
+  it('falls back to the idle interval when no charge is open', async () => {
+    const service = build();
+    service.onModuleInit();
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(gmail.listSince).toHaveBeenCalledOnce();
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(gmail.listSince).toHaveBeenCalledOnce();
+
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(gmail.listSince).toHaveBeenCalledTimes(2);
+
+    service.onModuleDestroy();
+  });
+
+  it('stops scheduling once the module is destroyed', async () => {
+    prisma.order.count.mockResolvedValue(1);
+    const service = build();
+    service.onModuleInit();
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    service.onModuleDestroy();
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(gmail.listSince).toHaveBeenCalledOnce();
   });
 });

@@ -35,6 +35,7 @@ export class BillingController {
   }
 
   @ApiBearerAuth()
+  @Throttle({ default: { limit: 240, ttl: 60_000 } })
   @Get('orders/:id')
   @ApiOperation({ summary: 'Poll an order while the payment is being matched' })
   orderStatus(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {

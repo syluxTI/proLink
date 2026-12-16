@@ -3,7 +3,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { BillingService } from '../../core/api/billing.service';
-import { formatBrl, type BillingOverview, type CheckoutResponse, type Order, type PixInstructions, type Plan, type PlanCode } from '../../core/api/billing.types';
+import { formatBrl, type BillingOverview, type CheckoutResponse, type Order, type PixInstructions, type Plan, type PlanCode, type Subscription } from '../../core/api/billing.types';
 import { errorMessage } from '../../core/api/api.types';
 import { AuthService } from '../../core/auth/auth.service';
 import { ProfileViewIntent } from '../../core/ui/profile-view.intent';
@@ -13,7 +13,7 @@ import { Texture } from '../../shared/texture/texture';
 import { MagneticDirective } from '../../shared/motion/magnetic.directive';
 import { PixQr } from '../../shared/pix-qr/pix-qr';
 
-const POLL_MS = 8000;
+const POLL_MS = 1000;
 
 type Stage = 'overview' | 'form' | 'pix';
 
@@ -48,6 +48,7 @@ export class Billing {
 
   private poll: ReturnType<typeof setInterval> | null = null;
   private clock: ReturnType<typeof setInterval> | null = null;
+  private checking = false;
 
   readonly subscription = computed(() => this.overview()?.subscription ?? null);
   readonly paidPlans = computed(() => this.overview()?.plans.filter((p) => p.priceCents > 0) ?? []);
@@ -204,8 +205,14 @@ export class Billing {
 
   async check(): Promise<void> {
     const order = this.order();
-    if (!order) return;
-    const result = await this.billing.orderStatus(order.id).catch(() => null);
+    if (!order || this.checking) return;
+    this.checking = true;
+    let result: { order: Order; subscription: Subscription } | null = null;
+    try {
+      result = await this.billing.orderStatus(order.id).catch(() => null);
+    } finally {
+      this.checking = false;
+    }
     if (!result) return;
     this.order.set(result.order);
     if (result.order.status === 'PAID') {
@@ -213,9 +220,9 @@ export class Billing {
       this.toast.success('Pagamento identificado. Acesso liberado!');
       this.instructions.set(null);
       this.stage.set('overview');
-      await this.refresh();
       this.profileView.request();
       await this.router.navigateByUrl('/app');
+      await this.refresh();
     } else if (result.order.status !== 'AWAITING_PAYMENT') {
       this.stopTimers();
     }
@@ -231,6 +238,7 @@ export class Billing {
     this.now.set(Date.now());
     this.clock = setInterval(() => this.now.set(Date.now()), 1000);
     this.poll = setInterval(() => void this.check(), POLL_MS);
+    void this.check();
   }
 
   private stopTimers(): void {

@@ -27,6 +27,9 @@ export interface AppEnv {
     enabled: boolean;
     sender: string;
     pollIntervalSec: number;
+    fastPollMs: number;
+    fastLookbackMinutes: number;
+    minSweepGapMs: number;
     lookbackHours: number;
     matchWindowMinutes: number;
     gmailUser: string;
@@ -147,6 +150,9 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
       enabled: paymentsEnabled,
       sender: str(raw, 'PAYMENTS_SENDER', 'todomundo@nubank.com.br'),
       pollIntervalSec: int(raw, 'PAYMENTS_POLL_INTERVAL_SEC', 120),
+      fastPollMs: Math.max(250, int(raw, 'PAYMENTS_FAST_POLL_MS', 1000)),
+      fastLookbackMinutes: int(raw, 'PAYMENTS_FAST_LOOKBACK_MIN', 10),
+      minSweepGapMs: Math.max(100, int(raw, 'PAYMENTS_MIN_SWEEP_GAP_MS', 350)),
       lookbackHours: int(raw, 'PAYMENTS_LOOKBACK_HOURS', 48),
       matchWindowMinutes: Math.min(MAX_MATCH_WINDOW_MINUTES, int(raw, 'PAYMENTS_MATCH_WINDOW_MINUTES', MAX_MATCH_WINDOW_MINUTES)),
       gmailUser: str(raw, 'GMAIL_USER', 'me'),

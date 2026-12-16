@@ -11,6 +11,7 @@ import { APP_ENV } from '../config/config.module.js';
 import type { AppEnv } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MailService } from '../mail/mail.service.js';
+import { PaymentsPulse } from '../payments/payments.pulse.js';
 import { buildWelcomeMail } from '../mail/templates/welcome.js';
 import { formatBrl, planCatalog, type PlanDefinition, type PlanEntitlements } from './plans.js';
 import { payerKey } from './payer-name.js';
@@ -21,6 +22,7 @@ import type { PlanCode, SubscriptionStatus } from '../generated/prisma/enums.js'
 
 const REFERENCE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const DAY_MS = 86_400_000;
+const ORDER_STATUS_SWEEP_TIMEOUT_MS = 2_500;
 
 export interface SubscriptionView {
   plan: PlanCode;
@@ -50,11 +52,13 @@ export interface OrderView {
 @Injectable()
 export class BillingService {
   private readonly logger = new Logger(BillingService.name);
+  welcomeTask: Promise<void> = Promise.resolve();
 
   constructor(
     @Inject(APP_ENV) private readonly env: AppEnv,
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
+    private readonly pulse: PaymentsPulse,
   ) {}
 
   get plans(): PlanDefinition[] {
@@ -148,12 +152,20 @@ export class BillingService {
       },
     });
     this.logger.log(`Order ${order.reference} opened for plan ${plan.code} (${formatBrl(plan.priceCents)})`);
+    void this.pulse.ping('checkout');
     return this.checkoutView(order, plan);
   }
 
   async orderStatus(userId: string, orderId: string) {
     const order = await this.prisma.order.findFirst({ where: { id: orderId, userId } });
     if (!order) throw new NotFoundException('Order not found');
+    if (order.status === 'AWAITING_PAYMENT' && order.expiresAt > new Date()) {
+      await this.pulse.ping('order-status', ORDER_STATUS_SWEEP_TIMEOUT_MS);
+      const refreshed = await this.prisma.order.findFirst({ where: { id: orderId, userId } });
+      if (refreshed) {
+        return { order: this.orderView(await this.expireIfNeeded(refreshed)), subscription: this.view(await this.ensure(userId)) };
+      }
+    }
     const settled = await this.expireIfNeeded(order);
     return { order: this.orderView(settled), subscription: this.view(await this.ensure(userId)) };
   }
@@ -219,7 +231,9 @@ export class BillingService {
       }),
     ]);
     this.logger.log(`Order ${order.reference} paid: ${plan.code} active until ${base.toISOString()}`);
-    await this.sendWelcome(order, payment, plan, base);
+    this.welcomeTask = this.sendWelcome(order, payment, plan, base).catch((error: Error) => {
+      this.logger.warn(`Welcome e-mail for order ${order.reference} failed: ${error.message}`);
+    });
   }
 
   private async sendWelcome(order: Order, payment: Payment, plan: PlanDefinition, renewsAt: Date): Promise<void> {

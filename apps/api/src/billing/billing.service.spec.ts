@@ -3,6 +3,7 @@ import { BillingService } from './billing.service.js';
 import type { AppEnv } from '../config/env.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { MailService } from '../mail/mail.service.js';
+import type { PaymentsPulse } from '../payments/payments.pulse.js';
 import type { Order, Payment, Subscription } from '../generated/prisma/client.js';
 
 const DAY_MS = 86_400_000;
@@ -75,6 +76,7 @@ describe('BillingService', () => {
     $transaction: ReturnType<typeof vi.fn>;
   };
   let mail: { send: ReturnType<typeof vi.fn> };
+  let pulse: { ping: ReturnType<typeof vi.fn> };
   let service: BillingService;
 
   beforeEach(() => {
@@ -85,7 +87,13 @@ describe('BillingService', () => {
       $transaction: vi.fn(async (ops: unknown[]) => ops),
     };
     mail = { send: vi.fn(async () => true) };
-    service = new BillingService(env(), prisma as unknown as PrismaService, mail as unknown as MailService);
+    pulse = { ping: vi.fn(async () => undefined) };
+    service = new BillingService(
+      env(),
+      prisma as unknown as PrismaService,
+      mail as unknown as MailService,
+      pulse as unknown as PaymentsPulse,
+    );
   });
 
   it('publishes the three plans with the agreed prices', () => {
@@ -209,6 +217,7 @@ describe('BillingService', () => {
     prisma.user.findUnique.mockResolvedValue({ email: 'maria@example.com', name: 'Maria Souza', profile: { username: 'maria' } });
 
     await service.activate(order, payment);
+    await service.welcomeTask;
 
     expect(prisma.$transaction).toHaveBeenCalledOnce();
     expect(prisma.subscription.upsert).toHaveBeenCalledWith(

@@ -4,7 +4,8 @@ import type { AppEnv } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BillingService } from '../billing/billing.service.js';
 import { payerKey } from '../billing/payer-name.js';
-import { GmailClient } from './gmail.client.js';
+import { GmailClient, type MailMessage } from './gmail.client.js';
+import { PaymentsPulse } from './payments.pulse.js';
 import { parseNubankEmail } from './nubank.parser.js';
 import type { Order, Payment } from '../generated/prisma/client.js';
 
@@ -16,87 +17,148 @@ export interface SyncReport {
   skipped: string[];
 }
 
+export interface SyncOptions {
+  lookbackMs?: number;
+}
+
 const ORDER_GRACE_MS = 120_000;
+const FAST_MODE_TAIL_MS = 15_000;
+const BOOT_DELAY_MS = 2_000;
 
 @Injectable()
 export class PaymentsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PaymentsService.name);
   private timer: NodeJS.Timeout | null = null;
-  private running = false;
+  private inflight: Promise<SyncReport> | null = null;
+  private lastSweepEndedAt = 0;
+  private fastUntil = 0;
+  private stopped = false;
 
   constructor(
     @Inject(APP_ENV) private readonly env: AppEnv,
     private readonly prisma: PrismaService,
     private readonly gmail: GmailClient,
     private readonly billing: BillingService,
+    private readonly pulse: PaymentsPulse,
   ) {}
 
   onModuleInit(): void {
+    this.pulse.register((reason) => this.onDemand(reason));
     if (!this.env.payments.enabled) {
       this.logger.warn('Payment watcher disabled: Gmail OAuth credentials are not configured');
       return;
     }
-    const intervalMs = this.env.payments.pollIntervalSec * 1000;
-    this.logger.log(`Watching ${this.env.payments.sender} every ${this.env.payments.pollIntervalSec}s`);
-    this.timer = setInterval(() => void this.tick(), intervalMs);
-    this.timer.unref();
-    setTimeout(() => void this.tick(), 10_000).unref();
+    const { fastPollMs, pollIntervalSec, sender } = this.env.payments;
+    this.logger.log(`Watching ${sender} every ${fastPollMs}ms while an order is open, every ${pollIntervalSec}s when idle`);
+    this.rearm(BOOT_DELAY_MS);
   }
 
   onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    this.stopped = true;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+  }
+
+  async sync(options: SyncOptions = {}): Promise<SyncReport> {
+    if (this.inflight) return this.inflight;
+    const run = this.runSync(options).finally(() => {
+      this.lastSweepEndedAt = Date.now();
+      this.inflight = null;
+    });
+    this.inflight = run;
+    return run;
+  }
+
+  private rearm(delayMs: number): void {
+    if (this.stopped) return;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.tick(), delayMs);
+    this.timer.unref();
+  }
+
+  private async onDemand(reason: string): Promise<void> {
+    this.fastUntil = Date.now() + FAST_MODE_TAIL_MS;
+    try {
+      await this.sweep(reason, true);
+    } finally {
+      if (this.env.payments.enabled) this.rearm(this.env.payments.fastPollMs);
+    }
   }
 
   private async tick(): Promise<void> {
+    let fast = false;
     try {
-      const report = await this.sync();
-      if (report.stored > 0 || report.matched > 0) {
-        this.logger.log(`Sync: ${report.stored} new e-mail(s), ${report.matched} matched, ${report.expired} order(s) expired`);
-      }
+      const open = await this.openOrders();
+      if (open > 0) this.fastUntil = Date.now() + FAST_MODE_TAIL_MS;
+      fast = open > 0 || Date.now() < this.fastUntil;
+      await this.sweep(fast ? 'watcher-fast' : 'watcher-idle', fast);
     } catch (error) {
       this.logger.warn(`Payment sync failed: ${(error as Error).message}`);
-    }
-  }
-
-  async sync(): Promise<SyncReport> {
-    const report: SyncReport = { checked: 0, stored: 0, matched: 0, expired: 0, skipped: [] };
-    if (this.running) {
-      report.skipped.push('a sync was already running');
-      return report;
-    }
-    this.running = true;
-    try {
-      report.expired = await this.expireStaleOrders();
-      if (!this.env.payments.enabled) {
-        report.skipped.push('Gmail credentials are not configured');
-        return report;
-      }
-      const since = new Date(Date.now() - this.env.payments.lookbackHours * 3_600_000);
-      const ids = await this.gmail.listSince(this.env.payments.sender, since);
-      report.checked = ids.length;
-      if (ids.length === 0) return report;
-
-      const known = await this.prisma.payment.findMany({
-        where: { messageId: { in: ids } },
-        select: { messageId: true },
-      });
-      const seen = new Set(known.map((p) => p.messageId));
-
-      for (const id of ids) {
-        if (seen.has(id)) continue;
-        const payment = await this.ingest(id);
-        if (!payment) continue;
-        report.stored += 1;
-        if (await this.match(payment)) report.matched += 1;
-      }
-      return report;
     } finally {
-      this.running = false;
+      this.rearm(fast ? this.env.payments.fastPollMs : this.env.payments.pollIntervalSec * 1000);
     }
   }
 
-  private async ingest(messageId: string): Promise<Payment | null> {
-    const message = await this.gmail.fetchMessage(messageId);
+  private async openOrders(): Promise<number> {
+    return this.prisma.order.count({ where: { status: 'AWAITING_PAYMENT', expiresAt: { gt: new Date() } } });
+  }
+
+  private async sweep(reason: string, fast: boolean): Promise<void> {
+    if (this.inflight) {
+      await this.inflight;
+      return;
+    }
+    if (Date.now() - this.lastSweepEndedAt < this.env.payments.minSweepGapMs) return;
+    const report = await this.sync(fast ? { lookbackMs: this.env.payments.fastLookbackMinutes * 60_000 } : {});
+    if (report.stored > 0 || report.matched > 0 || report.expired > 0) {
+      this.logger.log(
+        `Sync (${reason}): ${report.stored} new e-mail(s), ${report.matched} matched, ${report.expired} order(s) expired`,
+      );
+    }
+  }
+
+  private async runSync(options: SyncOptions): Promise<SyncReport> {
+    const report: SyncReport = { checked: 0, stored: 0, matched: 0, expired: 0, skipped: [] };
+    report.expired = await this.expireStaleOrders();
+    if (!this.env.payments.enabled) {
+      report.skipped.push('Gmail credentials are not configured');
+      return report;
+    }
+    const lookbackMs = options.lookbackMs ?? this.env.payments.lookbackHours * 3_600_000;
+    const ids = await this.gmail.listSince(this.env.payments.sender, new Date(Date.now() - lookbackMs));
+    report.checked = ids.length;
+    if (ids.length === 0) return report;
+
+    const known = await this.prisma.payment.findMany({
+      where: { messageId: { in: ids } },
+      select: { messageId: true },
+    });
+    const seen = new Set(known.map((p) => p.messageId));
+    const fresh = ids.filter((id) => !seen.has(id));
+    if (fresh.length === 0) return report;
+
+    const fetched = await Promise.all(
+      fresh.map((id) =>
+        this.gmail.fetchMessage(id).catch((error: Error) => {
+          this.logger.warn(`Could not read message ${id}: ${error.message}`);
+          return null;
+        }),
+      ),
+    );
+    const messages = fetched
+      .filter((message): message is MailMessage => message !== null)
+      .sort((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime());
+
+    for (const message of messages) {
+      const payment = await this.ingest(message);
+      if (!payment) continue;
+      report.stored += 1;
+      if (await this.match(payment)) report.matched += 1;
+    }
+    return report;
+  }
+
+  private async ingest(message: MailMessage): Promise<Payment | null> {
     const parsed = parseNubankEmail(message.subject, message.body);
     try {
       return await this.prisma.payment.create({
