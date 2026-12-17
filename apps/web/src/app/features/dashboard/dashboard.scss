@@ -253,7 +253,7 @@
     letter-spacing: 0.08em;
     font-variant-numeric: tabular-nums;
     min-width: 28px;
-    text-align: right;
+    text-align: end;
   }
 
   .icon-btn.magic.has {
@@ -322,7 +322,7 @@
       content: '';
       position: absolute;
       top: 3px;
-      left: 3px;
+      inset-inline-start: 3px;
       width: 20px;
       height: 20px;
       border-radius: 50%;
@@ -553,7 +553,7 @@
   text-transform: none;
   letter-spacing: 0;
   color: var(--text-3);
-  margin-left: 6px;
+  margin-inline-start: 6px;
 }
 
 .tabbar {

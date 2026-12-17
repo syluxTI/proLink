@@ -88,6 +88,3 @@ export interface BillingOverview extends PlanCatalog {
   history: Order[];
 }
 
-export function formatBrl(cents: number): string {
-  return `R$ ${(cents / 100).toFixed(2).replace('.', ',')}`;
-}

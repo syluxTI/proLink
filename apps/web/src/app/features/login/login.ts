@@ -6,7 +6,9 @@ import { Texture } from '../../shared/texture/texture';
 import { AuroraScene } from '../../shared/scene/aurora-scene';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { errorMessage, type ProvidersResponse, type SessionUser } from '../../core/api/api.types';
+import type { ProvidersResponse, SessionUser } from '../../core/api/api.types';
+import { ApiErrorService } from '../../core/api/api-errors';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { IdentityProvidersService } from '../../core/auth/identity-providers.service';
 import { ToastService } from '../../shared/toast/toast';
@@ -29,6 +31,9 @@ export class Login {
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   private readonly motion = inject(MotionService);
+  private readonly errors = inject(ApiErrorService);
+  readonly i18n = inject(I18nService);
+  readonly t = this.i18n.t;
 
   readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   readonly googleHost = viewChild<ElementRef<HTMLDivElement>>('googleHost');
@@ -51,7 +56,7 @@ export class Login {
         .renderGoogleButton(host, clientId, this.nonce, (idToken) => void this.finishGoogle(idToken))
         .catch((cause: unknown) => {
           this.googleRendered = false;
-          this.error.set(errorMessage(cause, 'Não foi possível carregar o botão do Google.'));
+          this.error.set(this.errors.message(cause, 'login.error.button'));
         });
     });
 
@@ -72,7 +77,7 @@ export class Login {
     try {
       this.providers.set(await this.auth.loadProviders());
     } catch (cause) {
-      this.error.set(errorMessage(cause, 'Não foi possível carregar as opções de login.'));
+      this.error.set(this.errors.message(cause, 'login.error.providers'));
     }
   }
 
@@ -83,7 +88,7 @@ export class Login {
       const user = await this.auth.loginWithGoogle(idToken, this.nonce);
       await this.afterLogin(user);
     } catch (cause) {
-      this.error.set(errorMessage(cause, 'Não foi possível entrar com o Google.'));
+      this.error.set(this.errors.message(cause, 'login.error.google'));
     } finally {
       this.loading.set(null);
     }
@@ -98,14 +103,14 @@ export class Login {
       const user = await this.auth.loginWithDev(email, this.devName().trim() || undefined);
       await this.afterLogin(user);
     } catch (cause) {
-      this.error.set(errorMessage(cause, 'Login de desenvolvimento falhou.'));
+      this.error.set(this.errors.message(cause, 'login.error.dev'));
     } finally {
       this.loading.set(null);
     }
   }
 
   private async afterLogin(user: SessionUser): Promise<void> {
-    this.toast.success(user.name ? `Olá, ${user.name.split(' ')[0]}!` : 'Bem-vindo!');
+    this.toast.success(user.name ? this.t('login.welcomeNamed', { name: user.name.split(' ')[0] }) : this.t('login.welcome'));
     const next = this.route.snapshot.queryParamMap.get('next');
     const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : null;
     await this.router.navigateByUrl(user.hasProfile ? (safeNext ?? '/app') : '/app/comecar');

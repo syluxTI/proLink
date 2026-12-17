@@ -136,7 +136,7 @@
   text-transform: none;
   letter-spacing: 0;
   color: var(--text-3);
-  margin-left: 6px;
+  margin-inline-start: 6px;
 }
 
 .prefixed {
@@ -154,7 +154,7 @@
   }
 
   .prefix {
-    padding-left: 16px;
+    padding-inline-start: 16px;
     color: var(--text-3);
     font-size: 14.5px;
   }
@@ -162,7 +162,7 @@
   input {
     background: transparent !important;
     border: 0 !important;
-    padding-left: 4px !important;
+    padding-inline-start: 4px !important;
   }
 }
 

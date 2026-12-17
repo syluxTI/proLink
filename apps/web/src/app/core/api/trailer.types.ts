@@ -62,20 +62,20 @@ export interface PageBackground {
   angle: number;
 }
 
-export const BACKGROUND_STYLES: { value: BackgroundStyle; label: string }[] = [
-  { value: 'AURORA', label: 'Aurora' },
-  { value: 'GRADIENT', label: 'Gradiente' },
-  { value: 'SOLID', label: 'Sólido' },
-  { value: 'IMAGE', label: 'Imagem' },
+export const BACKGROUND_STYLES: { value: BackgroundStyle; labelKey: string }[] = [
+  { value: 'AURORA', labelKey: 'background.style.AURORA' },
+  { value: 'GRADIENT', labelKey: 'background.style.GRADIENT' },
+  { value: 'SOLID', labelKey: 'background.style.SOLID' },
+  { value: 'IMAGE', labelKey: 'background.style.IMAGE' },
 ];
 
-export const BACKGROUND_PRESETS: { name: string; colors: string[] }[] = [
-  { name: 'Meia-noite', colors: ['#0A84FF', '#5E5CE6', '#000000'] },
-  { name: 'Pôr do sol', colors: ['#FF9500', '#FF2D55', '#1C1C1E'] },
-  { name: 'Floresta', colors: ['#30D158', '#0A7A4B', '#0B1F17'] },
-  { name: 'Lavanda', colors: ['#BF5AF2', '#5E5CE6', '#120B1E'] },
-  { name: 'Grafite', colors: ['#3A3A3C', '#1C1C1E', '#000000'] },
-  { name: 'Neve', colors: ['#F5F5F7', '#D9D9E0', '#FFFFFF'] },
+export const BACKGROUND_PRESETS: { nameKey: string; colors: string[] }[] = [
+  { nameKey: 'background.preset.midnight', colors: ['#0A84FF', '#5E5CE6', '#000000'] },
+  { nameKey: 'background.preset.sunset', colors: ['#FF9500', '#FF2D55', '#1C1C1E'] },
+  { nameKey: 'background.preset.forest', colors: ['#30D158', '#0A7A4B', '#0B1F17'] },
+  { nameKey: 'background.preset.lavender', colors: ['#BF5AF2', '#5E5CE6', '#120B1E'] },
+  { nameKey: 'background.preset.graphite', colors: ['#3A3A3C', '#1C1C1E', '#000000'] },
+  { nameKey: 'background.preset.snow', colors: ['#F5F5F7', '#D9D9E0', '#FFFFFF'] },
 ];
 
 export function defaultBackground(accent: string): PageBackground {

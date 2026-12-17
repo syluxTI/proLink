@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
 import { NavigationEnd } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { Logo } from '../brand/logo';
 
 @Component({
@@ -14,21 +15,21 @@ import { Logo } from '../brand/logo';
     <header class="nav">
       <div class="container shell">
         <div class="pill" [class.compact]="onDashboard()">
-          <a routerLink="/" class="brand" aria-label="LoopGate, página inicial">
+          <a routerLink="/" class="brand" [attr.aria-label]="i18n.t('nav.brandHome')">
             <app-logo />
           </a>
           <nav class="actions">
             <ng-content />
             @if (!onPlans()) {
-              <a routerLink="/planos" class="btn btn-ghost btn-sm nav-plans">Planos</a>
+              <a routerLink="/planos" class="btn btn-ghost btn-sm nav-plans">{{ i18n.t('nav.plans') }}</a>
             }
             @if (auth.isAuthenticated()) {
               @if (!onDashboard()) {
-                <a routerLink="/app" class="btn btn-primary btn-sm">Meu painel</a>
+                <a routerLink="/app" class="btn btn-primary btn-sm">{{ i18n.t('nav.dashboard') }}</a>
               }
-              <button type="button" class="btn btn-ghost btn-sm nav-logout" (click)="auth.logout()">Sair</button>
+              <button type="button" class="btn btn-ghost btn-sm nav-logout" (click)="auth.logout()">{{ i18n.t('nav.logout') }}</button>
             } @else {
-              <a routerLink="/entrar" class="btn btn-primary btn-sm">Entrar</a>
+              <a routerLink="/entrar" class="btn btn-primary btn-sm">{{ i18n.t('nav.login') }}</a>
             }
           </nav>
         </div>
@@ -105,6 +106,7 @@ import { Logo } from '../brand/logo';
 })
 export class TopNav {
   readonly auth = inject(AuthService);
+  readonly i18n = inject(I18nService);
   private readonly router = inject(Router);
   private readonly url = toSignal(
     this.router.events.pipe(

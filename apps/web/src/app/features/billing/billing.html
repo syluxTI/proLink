@@ -1,54 +1,54 @@
 <app-top-nav>
-  <a routerLink="/app" class="btn btn-ghost btn-sm">Painel</a>
+  <a routerLink="/app" class="btn btn-ghost btn-sm">{{ t('nav.panel') }}</a>
 </app-top-nav>
 
 <app-texture />
 
 <main class="container page">
   @if (loading()) {
-    <div class="loading" aria-busy="true"><span class="spinner"></span></div>
+    <div class="loading" [attr.aria-busy]="true" [attr.aria-label]="t('common.loading')"><span class="spinner"></span></div>
   } @else if (error(); as message) {
     <div class="card error-card">
-      <h2>Ops.</h2>
+      <h2>{{ t('common.oops') }}</h2>
       <p class="muted">{{ message }}</p>
-      <a routerLink="/app" class="btn btn-secondary">Voltar ao painel</a>
+      <a routerLink="/app" class="btn btn-secondary">{{ t('billing.backToDashboard') }}</a>
     </div>
   } @else {
     <header class="head">
       <div>
-        <p class="eyebrow">Assinatura</p>
-        <h1>Seu plano.</h1>
+        <p class="eyebrow">{{ t('billing.eyebrow') }}</p>
+        <h1>{{ t('billing.title') }}</h1>
       </div>
-      <a routerLink="/planos" class="btn btn-ghost btn-sm">Comparar planos</a>
+      <a routerLink="/planos" class="btn btn-ghost btn-sm">{{ t('billing.compare') }}</a>
     </header>
 
     @if (subscription(); as sub) {
       <section class="card status" [class.expired]="sub.status === 'EXPIRED' || sub.status === 'CANCELED'">
         <div class="status-main">
           <span class="micro">{{ statusLabel() }}</span>
-          <h2>{{ sub.planName }}</h2>
+          <h2>{{ planText.name(sub.plan, sub.planName) }}</h2>
           <p class="muted">
             @if (sub.status === 'EXPIRED' || sub.status === 'CANCELED') {
-              Sua página continua no ar, mas novas redes e trailers estão bloqueados até a renovação.
+              {{ t('billing.status.expiredText') }}
             } @else if (sub.status === 'TRIALING') {
-              Teste em andamento — {{ sub.daysLeft }} {{ sub.daysLeft === 1 ? 'dia restante' : 'dias restantes' }}.
+              {{ t('billing.status.trialText', { count: sub.daysLeft }) }}
             } @else {
-              Ativo — renova em {{ sub.daysLeft }} {{ sub.daysLeft === 1 ? 'dia' : 'dias' }}.
+              {{ t('billing.status.activeText', { count: sub.daysLeft }) }}
             }
           </p>
         </div>
         <dl class="status-facts">
           <div>
-            <dt>Redes incluídas</dt>
-            <dd>{{ sub.entitlements.maxLinks === null ? 'Ilimitadas' : sub.entitlements.maxLinks }}</dd>
+            <dt>{{ t('billing.facts.links') }}</dt>
+            <dd>{{ sub.entitlements.maxLinks === null ? t('common.unlimited') : i18n.formatNumber(sub.entitlements.maxLinks) }}</dd>
           </div>
           <div>
-            <dt>Trailers com IA</dt>
-            <dd>{{ sub.entitlements.aiTrailers ? 'Liberado' : 'Bloqueado' }}</dd>
+            <dt>{{ t('billing.facts.trailers') }}</dt>
+            <dd>{{ sub.entitlements.aiTrailers ? t('common.released') : t('common.blocked') }}</dd>
           </div>
           <div>
-            <dt>Válido até</dt>
-            <dd>{{ sub.currentPeriodEnd | date: 'dd/MM/yyyy' }}</dd>
+            <dt>{{ t('billing.facts.validUntil') }}</dt>
+            <dd>{{ i18n.formatDate(sub.currentPeriodEnd, 'medium') }}</dd>
           </div>
         </dl>
       </section>
@@ -57,22 +57,20 @@
     @if (stage() === 'overview') {
       @if (payment(); as method) {
         @if (!method.configured) {
-          <p class="notice">
-            A chave Pix de recebimento ainda não foi configurada no servidor. Assim que ela entrar, a assinatura paga fica disponível aqui.
-          </p>
+          <p class="notice">{{ t('billing.pixNotConfigured') }}</p>
         }
       }
 
-      <section class="options" aria-label="Planos pagos">
+      <section class="options" [attr.aria-label]="t('billing.paidPlansAria')">
         @for (plan of paidPlans(); track plan.code) {
           <article class="card option" [class.featured]="plan.highlight">
             <header>
-              <h3>{{ plan.name }}</h3>
-              <p class="muted">{{ plan.tagline }}</p>
+              <h3>{{ planText.name(plan.code, plan.name) }}</h3>
+              <p class="muted">{{ planText.tagline(plan) }}</p>
             </header>
-            <p class="amount">{{ price(plan) }}<span class="period"> {{ plan.periodLabel }}</span></p>
+            <p class="amount">{{ price(plan) }}<span class="period"> {{ planText.period(plan) }}</span></p>
             <ul>
-              @for (feature of plan.features; track feature) {
+              @for (feature of planText.features(plan); track feature) {
                 <li>{{ feature }}</li>
               }
             </ul>
@@ -85,7 +83,7 @@
               [disabled]="!payment()?.configured"
               (click)="select(plan.code)"
             >
-              {{ subscription()?.plan === plan.code && subscription()?.status === 'ACTIVE' ? 'Renovar agora' : 'Assinar' }}
+              {{ subscription()?.plan === plan.code && subscription()?.status === 'ACTIVE' ? t('billing.cta.renew') : t('billing.cta.subscribe') }}
             </button>
           </article>
         }
@@ -93,33 +91,25 @@
 
       @if (history().length > 0) {
         <section class="card history">
-          <h3>Histórico</h3>
+          <h3>{{ t('billing.history.title') }}</h3>
           <table>
             <thead>
               <tr>
-                <th>Referência</th>
-                <th>Plano</th>
-                <th>Valor</th>
-                <th>Situação</th>
-                <th>Data</th>
+                <th>{{ t('billing.history.reference') }}</th>
+                <th>{{ t('billing.history.plan') }}</th>
+                <th>{{ t('billing.history.amount') }}</th>
+                <th>{{ t('billing.history.status') }}</th>
+                <th>{{ t('billing.history.date') }}</th>
               </tr>
             </thead>
             <tbody>
               @for (item of history(); track item.id) {
                 <tr>
                   <td class="mono">{{ item.reference }}</td>
-                  <td>{{ item.planName }}</td>
-                  <td>{{ item.amountLabel }}</td>
-                  <td>
-                    {{
-                      item.status === 'PAID'
-                        ? 'Pago'
-                        : item.status === 'EXPIRED'
-                          ? 'Expirou'
-                          : 'Cancelado'
-                    }}
-                  </td>
-                  <td>{{ (item.paidAt ?? item.createdAt) | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td>{{ planText.name(item.plan, item.planName) }}</td>
+                  <td>{{ i18n.formatCurrency(item.amountCents) }}</td>
+                  <td>{{ t('billing.order.' + item.status) }}</td>
+                  <td>{{ i18n.formatDateTime(item.paidAt ?? item.createdAt) }}</td>
                 </tr>
               }
             </tbody>
@@ -130,19 +120,18 @@
 
     @if (stage() === 'form' && selectedPlan(); as plan) {
       <section class="card checkout">
-        <p class="eyebrow">Plano {{ plan.name }} · {{ price(plan) }} {{ plan.periodLabel }}</p>
-        <h2>Quem vai pagar?</h2>
-        <p class="muted intro">
-          Escreva o nome completo exatamente como aparece na conta bancária. A confirmação do banco é lida automaticamente e esse nome é
-          o que amarra a transferência à sua assinatura.
+        <p class="eyebrow">
+          {{ t('billing.checkout.eyebrow', { plan: planText.name(plan.code, plan.name), price: price(plan), period: planText.period(plan) }) }}
         </p>
+        <h2>{{ t('billing.checkout.title') }}</h2>
+        <p class="muted intro">{{ t('billing.checkout.intro') }}</p>
         <div class="field">
-          <label for="payer">Nome completo do pagador</label>
+          <label for="payer">{{ t('billing.checkout.payerLabel') }}</label>
           <input
             id="payer"
             type="text"
             autocomplete="name"
-            placeholder="Maria Aparecida de Souza"
+            [placeholder]="t('billing.checkout.payerPlaceholder')"
             [ngModel]="payerName()"
             (ngModelChange)="payerName.set($event)"
             (keydown.enter)="submit()"
@@ -150,13 +139,13 @@
           @if (formError(); as message) {
             <span class="error">{{ message }}</span>
           } @else {
-            <span class="hint">Vai no comprovante da sua assinatura. Pode ser outra pessoa: o nome não é conferido com o do Pix.</span>
+            <span class="hint">{{ t('billing.checkout.payerHint') }}</span>
           }
         </div>
         <div class="actions">
-          <button type="button" class="btn btn-ghost" (click)="back()" [disabled]="busy()">Voltar</button>
+          <button type="button" class="btn btn-ghost" (click)="back()" [disabled]="busy()">{{ t('common.back') }}</button>
           <button type="button" appMagnetic class="btn btn-primary" (click)="submit()" [disabled]="busy()">
-            {{ busy() ? 'Abrindo…' : 'Gerar Pix' }}
+            {{ busy() ? t('billing.checkout.submitting') : t('billing.checkout.submit') }}
           </button>
         </div>
       </section>
@@ -166,12 +155,12 @@
       <section class="card pix">
         <header class="pix-head">
           <div>
-            <p class="eyebrow">Aguardando pagamento</p>
-            <h2>{{ pix.amountLabel }}</h2>
-            <p class="muted">Plano {{ pix.planName }} · referência {{ pix.reference }}</p>
+            <p class="eyebrow">{{ t('billing.pix.eyebrow') }}</p>
+            <h2>{{ i18n.formatCurrency(pix.amountCents) }}</h2>
+            <p class="muted">{{ t('billing.pix.plan', { plan: pix.planName, reference: pix.reference }) }}</p>
           </div>
           <div class="timer" [class.over]="expired()">
-            <span class="micro">{{ expired() ? 'Janela encerrada' : 'Expira em' }}</span>
+            <span class="micro">{{ expired() ? t('billing.pix.windowClosed') : t('billing.pix.expiresIn') }}</span>
             <strong>{{ remaining() }}</strong>
           </div>
         </header>
@@ -180,49 +169,50 @@
           <div class="pay">
             <figure class="qr">
               <app-pix-qr [payload]="brcode" />
-              <figcaption class="micro">Aponte a câmera do seu banco</figcaption>
+              <figcaption class="micro">{{ t('billing.pix.qrCaption') }}</figcaption>
             </figure>
             <div class="pay-side">
               <ol class="steps">
-                <li>Abra o app do seu banco em <strong>Pix &rsaquo; Pagar com QR Code</strong> e aponte para o código.</li>
-                <li>O valor de <strong>{{ pix.amountLabel }}</strong> e o recebedor já vêm preenchidos — é só confirmar.</li>
-                <li>Pague dentro dos <strong>{{ pix.windowMinutes }} minutos</strong> da janela: é o horário do Pix que libera a sua assinatura.</li>
+                <li><app-rich [text]="t('billing.pix.qr.step1')" /></li>
+                <li><app-rich [text]="t('billing.pix.qr.step2', { amount: i18n.formatCurrency(pix.amountCents) })" /></li>
+                <li><app-rich [text]="t('billing.pix.qr.step3', { count: pix.windowMinutes })" /></li>
               </ol>
               <button type="button" class="btn btn-glass copy-code" (click)="copyBrcode()">
-                {{ copiedCode() ? 'Código copiado' : 'Copiar código copia e cola' }}
+                {{ copiedCode() ? t('billing.pix.codeCopied') : t('billing.pix.copyCode') }}
               </button>
-              <p class="micro fallback">Prefere digitar? Chave {{ pix.bank }}: <span class="key-inline">{{ pix.key }}</span></p>
+              <p class="micro fallback">
+                {{ t('billing.pix.fallback', { bank: pix.bank }) }} <span class="key-inline">{{ pix.key }}</span>
+              </p>
             </div>
           </div>
         } @else {
           <div class="key">
             <div>
-              <span class="micro">Chave Pix · {{ pix.bank }}</span>
+              <span class="micro">{{ t('billing.pix.keyLabel', { bank: pix.bank }) }}</span>
               <p class="key-value">{{ pix.key }}</p>
               <span class="micro">{{ pix.receiver }}</span>
             </div>
-            <button type="button" class="btn btn-glass btn-sm" (click)="copyKey()">{{ copied() ? 'Copiado' : 'Copiar chave' }}</button>
+            <button type="button" class="btn btn-glass btn-sm" (click)="copyKey()">
+              {{ copied() ? t('common.copied') : t('billing.pix.copyKey') }}
+            </button>
           </div>
 
           <ol class="steps">
-            <li>Abra o app do seu banco e faça um Pix de <strong>{{ pix.amountLabel }}</strong> para a chave acima.</li>
-            <li>Pague dentro dos <strong>{{ pix.windowMinutes }} minutos</strong> da janela — é o horário do Pix que identifica o pagamento.</li>
-            <li>Volte aqui: a liberação acontece em até dois minutos depois da confirmação do banco.</li>
+            <li><app-rich [text]="t('billing.pix.key.step1', { amount: i18n.formatCurrency(pix.amountCents) })" /></li>
+            <li><app-rich [text]="t('billing.pix.key.step2', { count: pix.windowMinutes })" /></li>
+            <li>{{ t('billing.pix.key.step3') }}</li>
           </ol>
         }
 
         @if (expired()) {
-          <p class="notice">
-            A janela de {{ pix.windowMinutes }} minutos passou. Se você já pagou, aguarde — a conciliação ainda roda. Se não, gere um
-            novo Pix.
-          </p>
+          <p class="notice">{{ t('billing.pix.expiredNotice', { count: pix.windowMinutes }) }}</p>
         }
 
         <div class="actions">
-          <button type="button" class="btn btn-ghost" (click)="cancel()" [disabled]="busy()">Cancelar cobrança</button>
-          <button type="button" class="btn btn-secondary" (click)="check()">Já paguei, verificar</button>
+          <button type="button" class="btn btn-ghost" (click)="cancel()" [disabled]="busy()">{{ t('billing.pix.cancel') }}</button>
+          <button type="button" class="btn btn-secondary" (click)="check()">{{ t('billing.pix.check') }}</button>
         </div>
-        <p class="micro waiting"><span class="dot"></span> Verificando a caixa de entrada automaticamente</p>
+        <p class="micro waiting"><span class="dot"></span> {{ t('billing.pix.waiting') }}</p>
       </section>
     }
   }

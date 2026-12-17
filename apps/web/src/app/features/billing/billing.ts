@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { BillingService } from '../../core/api/billing.service';
-import { formatBrl, type BillingOverview, type CheckoutResponse, type Order, type PixInstructions, type Plan, type PlanCode, type Subscription } from '../../core/api/billing.types';
-import { errorMessage } from '../../core/api/api.types';
+import type { BillingOverview, CheckoutResponse, Order, PixInstructions, Plan, PlanCode, Subscription } from '../../core/api/billing.types';
+import { ApiErrorService } from '../../core/api/api-errors';
+import { PlanTextService } from '../../core/api/plan-text';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { RichText } from '../../shared/rich-text/rich-text';
 import { AuthService } from '../../core/auth/auth.service';
 import { ProfileViewIntent } from '../../core/ui/profile-view.intent';
 import { ToastService } from '../../shared/toast/toast';
@@ -20,7 +22,7 @@ type Stage = 'overview' | 'form' | 'pix';
 @Component({
   selector: 'app-billing',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, FormsModule, RouterLink, TopNav, Texture, MagneticDirective, PixQr],
+  imports: [FormsModule, RouterLink, TopNav, Texture, MagneticDirective, PixQr, RichText],
   templateUrl: './billing.html',
   styleUrl: './billing.scss',
 })
@@ -31,6 +33,10 @@ export class Billing {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly profileView = inject(ProfileViewIntent);
+  private readonly errors = inject(ApiErrorService);
+  readonly planText = inject(PlanTextService);
+  readonly i18n = inject(I18nService);
+  readonly t = this.i18n.t;
 
   readonly overview = signal<BillingOverview | null>(null);
   readonly loading = signal(true);
@@ -62,17 +68,7 @@ export class Billing {
 
   readonly statusLabel = computed(() => {
     const subscription = this.subscription();
-    if (!subscription) return '';
-    switch (subscription.status) {
-      case 'TRIALING':
-        return 'Em teste';
-      case 'ACTIVE':
-        return 'Ativo';
-      case 'EXPIRED':
-        return 'Expirado';
-      default:
-        return 'Cancelado';
-    }
+    return subscription ? this.t(`billing.status.${subscription.status}`) : '';
   });
 
   readonly remaining = computed(() => {
@@ -108,7 +104,7 @@ export class Billing {
         this.select(wanted);
       }
     } catch (error) {
-      this.error.set(errorMessage(error, 'Não foi possível carregar sua assinatura.'));
+      this.error.set(this.errors.message(error, 'billing.error.load'));
     } finally {
       this.loading.set(false);
     }
@@ -124,7 +120,7 @@ export class Billing {
   }
 
   price(plan: Plan): string {
-    return formatBrl(plan.priceCents);
+    return this.i18n.formatCurrency(plan.priceCents);
   }
 
   select(code: PlanCode): void {
@@ -143,7 +139,7 @@ export class Billing {
     if (plan !== 'MONTHLY' && plan !== 'ANNUAL') return;
     const name = this.payerName().replace(/\s+/g, ' ').trim();
     if (name.split(' ').filter((part) => part.length > 1).length < 2) {
-      this.formError.set('Escreva o nome completo, igual ao da conta de quem vai pagar.');
+      this.formError.set(this.t('billing.checkout.payerError'));
       return;
     }
     this.busy.set(true);
@@ -155,7 +151,7 @@ export class Billing {
       this.stage.set('pix');
       this.startTimers();
     } catch (error) {
-      this.formError.set(errorMessage(error, 'Não foi possível abrir o pagamento.'));
+      this.formError.set(this.errors.message(error, 'billing.checkout.error'));
     } finally {
       this.busy.set(false);
     }
@@ -169,7 +165,7 @@ export class Billing {
       this.copiedCode.set(true);
       setTimeout(() => this.copiedCode.set(false), 2400);
     } catch {
-      this.toast.error('Copie o código manualmente.');
+      this.toast.error(this.t('billing.toast.copyCodeManually'));
     }
   }
 
@@ -181,7 +177,7 @@ export class Billing {
       this.copied.set(true);
       setTimeout(() => this.copied.set(false), 2200);
     } catch {
-      this.toast.error('Copie a chave manualmente.');
+      this.toast.error(this.t('billing.toast.copyKeyManually'));
     }
   }
 
@@ -197,7 +193,7 @@ export class Billing {
       this.stage.set('overview');
       await this.refresh();
     } catch (error) {
-      this.toast.error(errorMessage(error, 'Não foi possível cancelar.'));
+      this.toast.error(this.errors.message(error, 'billing.toast.cancelFailed'));
     } finally {
       this.busy.set(false);
     }
@@ -217,7 +213,7 @@ export class Billing {
     this.order.set(result.order);
     if (result.order.status === 'PAID') {
       this.stopTimers();
-      this.toast.success('Pagamento identificado. Acesso liberado!');
+      this.toast.success(this.t('billing.toast.paid'));
       this.instructions.set(null);
       this.stage.set('overview');
       this.profileView.request();

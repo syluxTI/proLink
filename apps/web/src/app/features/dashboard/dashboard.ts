@@ -11,11 +11,15 @@ import { BioBackground } from '../../shared/bio-background/bio-background';
 import { ImagePicker } from '../../shared/image-picker/image-picker';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { errorMessage, type Link, type Profile, type Theme } from '../../core/api/api.types';
+import type { Link, Profile, Theme } from '../../core/api/api.types';
+import { ApiErrorService } from '../../core/api/api-errors';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { PlatformTextService } from '../../core/platforms/platform-text';
+import { MAX_UPLOAD_BYTES } from '../../core/api/uploads.service';
 import { LinksService } from '../../core/api/links.service';
 import { ProfileService } from '../../core/api/profile.service';
 import { AuthService } from '../../core/auth/auth.service';
-import { displayHandle, platformMeta } from '../../core/platforms/platforms';
+import { displayHandle } from '../../core/platforms/platforms';
 import { BioScreen, type BioData } from '../../shared/bio-screen/bio-screen';
 import { DeviceFrame } from '../../shared/device-frame/device-frame';
 import { PlatformIcon } from '../../shared/platform-icon/platform-icon';
@@ -52,13 +56,18 @@ export class Dashboard {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly profileViewIntent = inject(ProfileViewIntent);
+  private readonly errors = inject(ApiErrorService);
+  private readonly platformText = inject(PlatformTextService);
+  readonly i18n = inject(I18nService);
+  readonly t = this.i18n.t;
 
   readonly accents = ACCENTS;
-  readonly themes: { value: Theme; label: string }[] = [
-    { value: 'SYSTEM', label: 'Automático' },
-    { value: 'LIGHT', label: 'Claro' },
-    { value: 'DARK', label: 'Escuro' },
+  readonly themes: { value: Theme; labelKey: string }[] = [
+    { value: 'SYSTEM', labelKey: 'theme.auto' },
+    { value: 'LIGHT', labelKey: 'theme.light' },
+    { value: 'DARK', labelKey: 'theme.dark' },
   ];
+  readonly maxImageSize = computed(() => this.i18n.formatBytes(MAX_UPLOAD_BYTES));
 
   readonly profile = signal<Profile | null>(null);
   readonly links = signal<Link[]>([]);
@@ -142,6 +151,7 @@ export class Dashboard {
   }));
 
   readonly pageUrl = computed(() => `${this.document.location.origin}/${this.profile()?.username ?? ''}`);
+  readonly firstName = computed(() => this.displayName().trim().split(' ')[0] || this.t('dashboard.greetingFallback'));
   readonly totalClicks = computed(() => this.links().reduce((sum, l) => sum + l.clicks, 0));
 
   constructor() {
@@ -167,7 +177,7 @@ export class Dashboard {
       }
       afterNextRender(() => this.enter(), { injector: this.injector });
     } catch (error) {
-      this.loadError.set(errorMessage(error, 'Não foi possível carregar seu perfil.'));
+      this.loadError.set(this.errors.message(error, 'dashboard.error.load'));
     } finally {
       this.loading.set(false);
     }
@@ -232,9 +242,9 @@ export class Dashboard {
         background: this.background(),
       });
       this.applyProfile(updated);
-      this.toast.success('Perfil salvo.');
+      this.toast.success(this.t('dashboard.profile.saved'));
     } catch (error) {
-      this.saveError.set(errorMessage(error, 'Não foi possível salvar.'));
+      this.saveError.set(this.errors.message(error, 'dashboard.profile.saveError'));
     } finally {
       this.saving.set(false);
     }
@@ -303,7 +313,7 @@ export class Dashboard {
   startAiVideo(): void {
     const list = this.links();
     if (list.length === 0) {
-      this.toast.show('Adicione uma rede para a IA montar o vídeo.');
+      this.toast.show(this.t('dashboard.toast.addForAi'));
       void this.setProfileView(false);
       this.openEditor();
       return;
@@ -340,12 +350,12 @@ export class Dashboard {
           coverMuted: result.payload.coverMuted,
         });
         this.links.update((list) => list.map((l) => (l.id === updated.id ? updated : l)));
-        this.toast.success('Link atualizado.');
+        this.toast.success(this.t('dashboard.toast.linkUpdated'));
         if (result.generateTrailer) this.pendingHype = updated;
       } else {
         const created = await this.linksApi.create(result.payload);
         this.links.update((list) => [...list, created]);
-        this.toast.success(`${platformMeta(created.platform).name} adicionado.`);
+        this.toast.success(this.t('dashboard.toast.linkAdded', { platform: this.platformText.name(created.platform) }));
         if (result.generateTrailer) this.pendingHype = created;
         afterNextRender(
           () => {
@@ -365,7 +375,7 @@ export class Dashboard {
         void this.generateTrailer(hype.trailer?.notes ?? '', 'hype');
       }
     } catch (error) {
-      this.editorError.set(errorMessage(error, 'Não foi possível salvar o link.'));
+      this.editorError.set(this.errors.message(error, 'dashboard.toast.linkSaveError'));
     } finally {
       this.editorBusy.set(false);
     }
@@ -377,14 +387,14 @@ export class Dashboard {
       const updated = await this.linksApi.update(link.id, { isActive: !link.isActive });
       this.links.update((list) => list.map((l) => (l.id === updated.id ? updated : l)));
     } catch (error) {
-      this.toast.error(errorMessage(error));
+      this.toast.error(this.errors.message(error));
     } finally {
       this.busyLinkId.set(null);
     }
   }
 
   async removeLink(link: Link): Promise<void> {
-    if (!confirm(`Remover ${this.labelFor(link)} da sua página?`)) return;
+    if (!confirm(this.t('dashboard.confirmRemove', { label: this.labelFor(link) }))) return;
     this.busyLinkId.set(link.id);
     try {
       await this.linksApi.remove(link.id);
@@ -393,9 +403,9 @@ export class Dashboard {
         await animate(row, { opacity: 0, translateX: 30, duration: 280, ease: 'inQuad' }).then();
       }
       this.links.update((list) => list.filter((l) => l.id !== link.id));
-      this.toast.show('Link removido.');
+      this.toast.show(this.t('dashboard.toast.linkRemoved'));
     } catch (error) {
-      this.toast.error(errorMessage(error));
+      this.toast.error(this.errors.message(error));
     } finally {
       this.busyLinkId.set(null);
     }
@@ -417,16 +427,16 @@ export class Dashboard {
       this.links.set(ordered);
     } catch (error) {
       this.links.set(previous);
-      this.toast.error(errorMessage(error, 'Não foi possível reordenar.'));
+      this.toast.error(this.errors.message(error, 'dashboard.toast.reorderError'));
     }
   }
 
   async copyUrl(): Promise<void> {
     try {
       await navigator.clipboard.writeText(this.pageUrl());
-      this.toast.success('Link copiado!');
+      this.toast.success(this.t('dashboard.toast.copied'));
     } catch {
-      this.toast.error('Não foi possível copiar.');
+      this.toast.error(this.t('dashboard.toast.copyError'));
     }
   }
 
@@ -489,7 +499,7 @@ export class Dashboard {
 
   toggleEdit(): void {
     this.editMode.update((v) => !v);
-    this.toast.show(this.editMode() ? 'Arraste para reordenar. Toque nos ícones para redimensionar ou gerar o trailer.' : 'Layout salvo.');
+    this.toast.show(this.t(this.editMode() ? 'dashboard.toast.editOn' : 'dashboard.toast.editOff'));
   }
 
   private linkById(id: string): Link | null {
@@ -543,9 +553,13 @@ export class Dashboard {
       const updated = await this.linksApi.generateTrailer(link.id, notes || undefined, mode);
       this.links.update((list) => list.map((l) => (l.id === updated.id ? updated : l)));
       this.trailerLink.set(updated);
-      this.toast.success(updated.trailer?.source === 'claude' ? (mode === 'hype' ? 'LoopGate AI montou seu trailer.' : 'Trailer gerado com o Claude.') : 'Trailer gerado.');
+      this.toast.success(
+        updated.trailer?.source === 'claude'
+          ? this.t(mode === 'hype' ? 'dashboard.trailer.generatedAi' : 'dashboard.trailer.generatedClaude')
+          : this.t('dashboard.trailer.generated'),
+      );
     } catch (error) {
-      this.trailerError.set(errorMessage(error, 'Não foi possível gerar o trailer.'));
+      this.trailerError.set(this.errors.message(error, 'dashboard.trailer.error'));
     } finally {
       this.trailerBusy.set(false);
     }
@@ -559,9 +573,9 @@ export class Dashboard {
       const updated = await this.linksApi.removeTrailer(link.id);
       this.links.update((list) => list.map((l) => (l.id === updated.id ? updated : l)));
       this.trailerLink.set(updated);
-      this.toast.show('Trailer removido.');
+      this.toast.show(this.t('dashboard.trailer.removed'));
     } catch (error) {
-      this.trailerError.set(errorMessage(error));
+      this.trailerError.set(this.errors.message(error));
     } finally {
       this.trailerBusy.set(false);
     }
@@ -579,12 +593,12 @@ export class Dashboard {
       const saved = await this.linksApi.updateLayout(items);
       this.links.set(saved);
     } catch (error) {
-      this.toast.error(errorMessage(error, 'Não foi possível salvar o layout.'));
+      this.toast.error(this.errors.message(error, 'dashboard.toast.layoutError'));
     }
   }
 
   labelFor(link: Link): string {
-    return link.label?.trim() || platformMeta(link.platform).name;
+    return link.label?.trim() || this.platformText.name(link.platform);
   }
 
   handleFor(link: Link): string {

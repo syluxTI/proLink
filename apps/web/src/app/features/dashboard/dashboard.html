@@ -1,7 +1,7 @@
 <app-top-nav>
-  <a routerLink="/app/assinatura" class="btn btn-ghost btn-sm">Assinatura</a>
+  <a routerLink="/app/assinatura" class="btn btn-ghost btn-sm">{{ t('nav.subscription') }}</a>
   @if (profile()) {
-    <a [href]="pageUrl()" target="_blank" rel="noopener" class="btn btn-secondary btn-sm desktop-only">Ver página</a>
+    <a [href]="pageUrl()" target="_blank" rel="noopener" class="btn btn-secondary btn-sm desktop-only">{{ t('nav.viewPage') }}</a>
   }
 </app-top-nav>
 
@@ -12,25 +12,25 @@
     <app-aurora-scene class="page-aurora" [accent]="auroraAccent()" [intensity]="0.4" [interactive]="false" />
   }
   @if (loading()) {
-    <div class="loading" aria-busy="true"><span class="spinner"></span></div>
+    <div class="loading" [attr.aria-busy]="true" [attr.aria-label]="t('common.loading')"><span class="spinner"></span></div>
   } @else if (loadError(); as message) {
     <div class="card error-card">
-      <h2>Ops.</h2>
+      <h2>{{ t('common.oops') }}</h2>
       <p class="muted">{{ message }}</p>
-      <a routerLink="/app/comecar" class="btn btn-primary">Criar minha página</a>
+      <a routerLink="/app/comecar" class="btn btn-primary">{{ t('onboarding.submit') }}</a>
     </div>
   } @else {
     <section class="editor">
       <header class="page-head pane pane-redes pane-perfil">
         <div>
-          <p class="eyebrow">Seu painel</p>
-          <h1>Olá, {{ displayName().split(' ')[0] || 'você' }}.</h1>
+          <p class="eyebrow">{{ t('dashboard.eyebrow') }}</p>
+          <h1>{{ t('dashboard.greeting', { name: firstName() }) }}</h1>
         </div>
         <div class="head-right">
           <div class="url-pill">
             <span class="url">{{ pageUrl() }}</span>
-            <button type="button" class="btn btn-ghost btn-sm" (click)="copyUrl()">Copiar</button>
-            <button type="button" class="btn btn-primary btn-sm" (click)="sharePage()" appMagnetic [magneticStrength]="0.2">Compartilhar</button>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="copyUrl()">{{ t('common.copy') }}</button>
+            <button type="button" class="btn btn-primary btn-sm" (click)="sharePage()" appMagnetic [magneticStrength]="0.2">{{ t('common.share') }}</button>
           </div>
           <button type="button" class="enter-profile" [class.leaving]="profileView()" [style.--ep-accent]="accentColor()" (click)="toggleProfileView()" appMagnetic [magneticStrength]="0.26">
             <span class="ep-icon" aria-hidden="true">
@@ -40,7 +40,7 @@
                 <svg viewBox="0 0 24 24" focusable="false"><path d="M12 12a4.5 4.5 0 100-9 4.5 4.5 0 000 9zm0 2c-4.4 0-8 2.5-8 5.5V21h16v-1.5c0-3-3.6-5.5-8-5.5z" fill="currentColor"/></svg>
               }
             </span>
-            <span class="ep-label">{{ profileView() ? 'Voltar ao painel' : 'Entrar no Perfil' }}</span>
+            <span class="ep-label">{{ profileView() ? t('dashboard.backToPanel') : t('dashboard.enterProfile') }}</span>
             <span class="ep-arrow" aria-hidden="true">
               <svg viewBox="0 0 24 24" focusable="false"><path d="M5 12h12m-5-6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </span>
@@ -60,27 +60,27 @@
         />
       } @else {
         <div class="stats pane pane-redes pane-perfil swap">
-          <div class="stat"><span class="value" [appCountUp]="profile()!.views">0</span><span class="label micro">visitas</span></div>
-          <div class="stat"><span class="value" [appCountUp]="totalClicks()">0</span><span class="label micro">cliques</span></div>
-          <div class="stat"><span class="value" [appCountUp]="links().length">0</span><span class="label micro">redes</span></div>
+          <div class="stat"><span class="value" [appCountUp]="profile()!.views">0</span><span class="label micro">{{ t('dashboard.stats.views') }}</span></div>
+          <div class="stat"><span class="value" [appCountUp]="totalClicks()">0</span><span class="label micro">{{ t('dashboard.stats.clicks') }}</span></div>
+          <div class="stat"><span class="value" [appCountUp]="links().length">0</span><span class="label micro">{{ t('dashboard.stats.networks') }}</span></div>
         </div>
 
         <section class="card block pane pane-redes swap">
           <div class="block-head">
-            <h2>Suas redes</h2>
-            <button type="button" class="btn btn-primary btn-sm" (click)="openEditor()" appMagnetic [magneticStrength]="0.2">+ Adicionar</button>
+            <h2>{{ t('dashboard.links.title') }}</h2>
+            <button type="button" class="btn btn-primary btn-sm" (click)="openEditor()" appMagnetic [magneticStrength]="0.2">{{ t('dashboard.links.add') }}</button>
           </div>
 
           @if (links().length === 0) {
             <div class="empty">
-              <p>Você ainda não adicionou nenhuma rede.</p>
-              <button type="button" class="btn btn-secondary" (click)="openEditor()">Adicionar a primeira</button>
+              <p>{{ t('dashboard.links.empty') }}</p>
+              <button type="button" class="btn btn-secondary" (click)="openEditor()">{{ t('dashboard.links.addFirst') }}</button>
             </div>
           } @else {
             <ul class="link-list" cdkDropList (cdkDropListDropped)="drop($event)">
               @for (link of links(); track link.id) {
                 <li class="link-row" [attr.data-id]="link.id" cdkDrag [cdkDragDisabled]="busyLinkId() !== null" [cdkDragStartDelay]="dragDelay" [class.inactive]="!link.isActive" [class.busy]="busyLinkId() === link.id">
-                  <button type="button" class="handle" cdkDragHandle aria-label="Arrastar para reordenar">
+                  <button type="button" class="handle" cdkDragHandle [attr.aria-label]="t('dashboard.links.dragAria')">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm6 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3zM9 13.5a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm6 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3zM9 21a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm6 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3z"/></svg>
                   </button>
                   <app-platform-icon [platform]="link.platform" [size]="44" />
@@ -88,19 +88,19 @@
                     <span class="link-label">{{ labelFor(link) }}</span>
                     <span class="link-handle muted">{{ handleFor(link) }}</span>
                   </div>
-                  <span class="clicks muted" [title]="link.clicks + ' cliques'">{{ link.clicks }}</span>
-                  <label class="switch" [attr.aria-label]="link.isActive ? 'Ocultar' : 'Mostrar'">
+                  <span class="clicks muted" [title]="t('dashboard.links.clicks', { count: link.clicks })">{{ i18n.formatNumber(link.clicks) }}</span>
+                  <label class="switch" [attr.aria-label]="link.isActive ? t('dashboard.links.hide') : t('dashboard.links.show')">
                     <input type="checkbox" [checked]="link.isActive" (change)="toggleLink(link)" [disabled]="busyLinkId() !== null" />
                     <span></span>
                   </label>
                   <div class="row-actions">
-                    <button type="button" class="icon-btn magic" [class.has]="link.trailer?.status === 'READY'" (click)="openTrailer(link)" aria-label="Mini trailer" title="Mini trailer">
+                    <button type="button" class="icon-btn magic" [class.has]="link.trailer?.status === 'READY'" (click)="openTrailer(link)" [attr.aria-label]="t('dashboard.links.trailer')" [title]="t('dashboard.links.trailer')">
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8L12 3zm6.5 10l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3z" fill="currentColor"/></svg>
                     </button>
-                    <button type="button" class="icon-btn" (click)="openEditor(link)" aria-label="Editar">
+                    <button type="button" class="icon-btn" (click)="openEditor(link)" [attr.aria-label]="t('common.edit')">
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17v3zm11.7-13.2l1.5 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                     </button>
-                    <button type="button" class="icon-btn danger" (click)="removeLink(link)" aria-label="Remover">
+                    <button type="button" class="icon-btn danger" (click)="removeLink(link)" [attr.aria-label]="t('common.remove')">
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3m-7 3v8m4-8v8M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                     </button>
                   </div>
@@ -112,106 +112,112 @@
 
         <form class="card block pane pane-perfil swap" (ngSubmit)="saveProfile()">
           <div class="block-head">
-            <h2>Perfil</h2>
+            <h2>{{ t('dashboard.profile.title') }}</h2>
             @if (dirty()) {
-              <span class="unsaved micro">Alterações não salvas</span>
+              <span class="unsaved micro">{{ t('dashboard.profile.unsaved') }}</span>
             }
           </div>
 
           <div class="grid-2">
             <div class="field">
-              <label for="displayName">Nome</label>
+              <label for="displayName">{{ t('dashboard.profile.name') }}</label>
               <input id="displayName" name="displayName" type="text" maxlength="60" required autocomplete="name" [ngModel]="displayName()" (ngModelChange)="displayName.set($event)" />
             </div>
             <div class="field">
-              <label for="username">URL</label>
+              <label for="username">{{ t('dashboard.profile.url') }}</label>
               <input id="username" name="username" type="text" maxlength="30" autocapitalize="none" autocorrect="off" spellcheck="false" required [ngModel]="username()" (ngModelChange)="username.set($event)" />
             </div>
           </div>
 
           <div class="field">
-            <label for="headline">Título</label>
-            <input id="headline" name="headline" type="text" maxlength="90" [ngModel]="headline()" (ngModelChange)="headline.set($event)" placeholder="Ex.: Advogada · OAB 1234" />
+            <label for="headline">{{ t('dashboard.profile.headline') }}</label>
+            <input id="headline" name="headline" type="text" maxlength="90" [ngModel]="headline()" (ngModelChange)="headline.set($event)" [placeholder]="t('dashboard.profile.headlinePlaceholder')" />
           </div>
 
           <div class="field">
-            <label for="bio">Bio</label>
-            <textarea id="bio" name="bio" maxlength="280" [ngModel]="bio()" (ngModelChange)="bio.set($event)" placeholder="Uma frase sobre você."></textarea>
-            <span class="hint">{{ bio().length }}/280</span>
+            <label for="bio">{{ t('dashboard.profile.bio') }}</label>
+            <textarea id="bio" name="bio" maxlength="280" [ngModel]="bio()" (ngModelChange)="bio.set($event)" [placeholder]="t('dashboard.profile.bioPlaceholder')"></textarea>
+            <span class="hint">{{ i18n.formatNumber(bio().length) }}/{{ i18n.formatNumber(280) }}</span>
           </div>
 
           <div class="field">
-            <label for="tasteNotes">Seu gosto <span class="opt">usado nos trailers</span></label>
-            <textarea id="tasteNotes" name="tasteNotes" maxlength="600" [ngModel]="tasteNotes()" (ngModelChange)="tasteNotes.set($event)" placeholder="Ex.: Estilo minimalista, tom direto, gosto de preto e branco com um toque de cor. Público: profissionais de tecnologia."></textarea>
-            <span class="hint">O Claude usa isso para adaptar tom, ritmo e cores de todos os seus mini trailers.</span>
+            <label for="tasteNotes">{{ t('dashboard.profile.taste') }} <span class="opt">{{ t('dashboard.profile.tasteOpt') }}</span></label>
+            <textarea id="tasteNotes" name="tasteNotes" maxlength="600" [ngModel]="tasteNotes()" (ngModelChange)="tasteNotes.set($event)" [placeholder]="t('dashboard.profile.tastePlaceholder')"></textarea>
+            <span class="hint">{{ t('dashboard.profile.tasteHint') }}</span>
           </div>
 
           <div class="field">
-            <label>Foto de perfil</label>
-            <app-image-picker kind="avatar" shape="round" placeholder="Sua foto" [value]="avatarUrl() || null" (valueChange)="avatarUrl.set($event ?? '')" />
-            <span class="hint">Envie uma imagem (até 5 MB) ou use uma URL. A foto do seu login já vem preenchida quando disponível.</span>
+            <label>{{ t('dashboard.profile.avatar') }}</label>
+            <app-image-picker kind="avatar" shape="round" [placeholder]="t('dashboard.profile.avatarPlaceholder')" [value]="avatarUrl() || null" (valueChange)="avatarUrl.set($event ?? '')" />
+            <span class="hint">{{ t('dashboard.profile.avatarHint', { size: maxImageSize() }) }}</span>
           </div>
 
           <div class="grid-2">
             <div class="field">
-              <label>Cor de destaque</label>
-              <div class="swatches" role="radiogroup" aria-label="Cor de destaque">
+              <label>{{ t('dashboard.profile.accent') }}</label>
+              <div class="swatches" role="radiogroup" [attr.aria-label]="t('dashboard.profile.accent')">
                 @for (color of accents; track color) {
                   <button type="button" class="swatch" role="radio" [attr.aria-checked]="accentColor().toUpperCase() === color" [class.active]="accentColor().toUpperCase() === color" [style.background]="color" (click)="accentColor.set(color)" [attr.aria-label]="color"></button>
                 }
-                <label class="swatch custom" [style.background]="accentColor()" aria-label="Cor personalizada">
+                <label class="swatch custom" [style.background]="accentColor()" [attr.aria-label]="t('dashboard.profile.customColor')">
                   <input type="color" [value]="accentColor()" (input)="accentColor.set($any($event.target).value.toUpperCase())" />
                 </label>
               </div>
             </div>
             <div class="field">
-              <label>Tema</label>
-              <div class="segmented" role="radiogroup" aria-label="Tema">
+              <label>{{ t('dashboard.profile.theme') }}</label>
+              <div class="segmented" role="radiogroup" [attr.aria-label]="t('dashboard.profile.theme')">
                 @for (option of themes; track option.value) {
-                  <button type="button" role="radio" [attr.aria-checked]="theme() === option.value" [class.active]="theme() === option.value" (click)="theme.set(option.value)">{{ option.label }}</button>
+                  <button type="button" role="radio" [attr.aria-checked]="theme() === option.value" [class.active]="theme() === option.value" (click)="theme.set(option.value)">{{ t(option.labelKey) }}</button>
                 }
               </div>
             </div>
           </div>
 
           <div class="field bg-field">
-            <label>Fundo da página</label>
-            <div class="segmented" role="radiogroup" aria-label="Estilo do fundo">
+            <label>{{ t('dashboard.profile.background') }}</label>
+            <div class="segmented" role="radiogroup" [attr.aria-label]="t('dashboard.profile.backgroundStyle')">
               @for (option of backgroundStyles; track option.value) {
-                <button type="button" role="radio" [attr.aria-checked]="background().style === option.value" [class.active]="background().style === option.value" (click)="setBackgroundStyle(option.value)">{{ option.label }}</button>
+                <button type="button" role="radio" [attr.aria-checked]="background().style === option.value" [class.active]="background().style === option.value" (click)="setBackgroundStyle(option.value)">{{ t(option.labelKey) }}</button>
               }
             </div>
             <div class="bg-preview" aria-hidden="true">
               <app-bio-background [background]="background()" [accent]="accentColor()" [interactive]="false" />
             </div>
             <div class="bg-presets">
-              @for (preset of backgroundPresets; track preset.name) {
-                <button type="button" class="preset" [title]="preset.name" (click)="applyPreset(preset.colors)" [style.background]="'linear-gradient(135deg,' + preset.colors.join(',') + ')'"></button>
+              @for (preset of backgroundPresets; track preset.nameKey) {
+                <button type="button" class="preset" [title]="t(preset.nameKey)" [attr.aria-label]="t(preset.nameKey)" (click)="applyPreset(preset.colors)" [style.background]="'linear-gradient(135deg,' + preset.colors.join(',') + ')'"></button>
               }
             </div>
             <div class="bg-colors">
               @for (i of [0, 1, 2]; track i) {
                 <label class="color-chip" [class.muted-chip]="background().style === 'SOLID' && i > 0">
                   <span class="dot" [style.background]="backgroundColor(i)"></span>
-                  <span>{{ i === 0 ? 'Cor 1' : i === 1 ? 'Cor 2' : 'Cor 3' }}</span>
+                  <span>{{ t('dashboard.profile.backgroundColor', { index: i + 1 }) }}</span>
                   <input type="color" [value]="backgroundColor(i)" (input)="setBackgroundColor(i, $any($event.target).value)" />
                 </label>
               }
             </div>
             @if (background().style === 'IMAGE') {
-              <app-image-picker kind="background" placeholder="Imagem de fundo" [value]="background().imageUrl" (valueChange)="setBackgroundImage($event ?? '')" />
+              <app-image-picker kind="background" [placeholder]="t('dashboard.profile.backgroundImage')" [value]="background().imageUrl" (valueChange)="setBackgroundImage($event ?? '')" />
             }
             @if (background().style === 'GRADIENT') {
-              <label class="range"><span>Ângulo · {{ background().angle }}°</span><input type="range" min="0" max="360" step="5" [value]="background().angle" (input)="setBackgroundAngle(+$any($event.target).value)" /></label>
+              <label class="range">
+                <span>{{ t('dashboard.profile.angle', { value: i18n.formatNumber(background().angle) }) }}</span>
+                <input type="range" min="0" max="360" step="5" [value]="background().angle" (input)="setBackgroundAngle(+$any($event.target).value)" />
+              </label>
             }
-            <label class="range"><span>Escurecer · {{ (background().overlay * 100).toFixed(0) }}%</span><input type="range" min="0" max="0.9" step="0.05" [value]="background().overlay" (input)="setBackgroundOverlay(+$any($event.target).value)" /></label>
-            <span class="hint">Aparece atrás da sua galeria na página pública. A prévia ao lado atualiza na hora.</span>
+            <label class="range">
+              <span>{{ t('dashboard.profile.darken', { value: i18n.formatPercent(background().overlay) }) }}</span>
+              <input type="range" min="0" max="0.9" step="0.05" [value]="background().overlay" (input)="setBackgroundOverlay(+$any($event.target).value)" />
+            </label>
+            <span class="hint">{{ t('dashboard.profile.backgroundHint') }}</span>
           </div>
 
           <label class="publish">
             <span>
-              <strong>Página publicada</strong>
-              <span class="muted">Quando desligado, sua página mostra 404 para visitantes.</span>
+              <strong>{{ t('dashboard.profile.published') }}</strong>
+              <span class="muted">{{ t('dashboard.profile.publishedHint') }}</span>
             </span>
             <span class="switch">
               <input type="checkbox" [checked]="isPublished()" (change)="isPublished.set($any($event.target).checked)" />
@@ -224,8 +230,10 @@
           }
 
           <div class="actions" [class.floating]="dirty()">
-            <button type="button" class="btn btn-secondary" (click)="discard()" [disabled]="!dirty() || saving()">Descartar</button>
-            <button type="submit" class="btn btn-primary" appMagnetic [magneticStrength]="0.2" [disabled]="!dirty() || saving()">{{ saving() ? 'Salvando…' : 'Salvar perfil' }}</button>
+            <button type="button" class="btn btn-secondary" (click)="discard()" [disabled]="!dirty() || saving()">{{ t('common.discard') }}</button>
+            <button type="submit" class="btn btn-primary" appMagnetic [magneticStrength]="0.2" [disabled]="!dirty() || saving()">
+              {{ saving() ? t('common.saving') : t('dashboard.profile.save') }}
+            </button>
           </div>
         </form>
       }
@@ -235,7 +243,7 @@
       <div class="sticky">
         <div class="edit-bar desktop-only">
           <button type="button" class="btn btn-sm" [class.btn-primary]="editMode()" [class.btn-glass]="!editMode()" (click)="toggleEdit()" appMagnetic [magneticStrength]="0.2">
-            {{ editMode() ? 'Concluir' : 'Editar layout' }}
+            {{ editMode() ? t('common.done') : t('dashboard.preview.editLayout') }}
           </button>
         </div>
 
@@ -258,19 +266,19 @@
           <div class="stage-actions">
             <button type="button" class="action" [class.active]="editMode()" (click)="toggleEdit()">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17v3zm11.7-13.2l1.5 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              {{ editMode() ? 'Concluir' : 'Editar' }}
+              {{ editMode() ? t('common.done') : t('common.edit') }}
             </button>
             <button type="button" class="action primary" (click)="openEditor()">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
-              Adicionar
+              {{ t('common.add') }}
             </button>
-            <button type="button" class="action" (click)="sharePage()" aria-label="Compartilhar">
+            <button type="button" class="action" (click)="sharePage()" [attr.aria-label]="t('common.share')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l4 4h-3v8h-2V7H8l4-4zm-7 9h2v7h10v-7h2v9H5v-9z" fill="currentColor"/></svg>
-              Enviar
+              {{ t('common.send') }}
             </button>
             <a class="action" [href]="pageUrl()" target="_blank" rel="noopener">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              Abrir
+              {{ t('common.open') }}
             </a>
           </div>
         } @else {
@@ -290,26 +298,26 @@
               />
             </app-device-frame>
           </div>
-          <p class="muted preview-hint">{{ editMode() ? 'Arraste as telinhas. ✦ gera o trailer, ⤢ muda o tamanho.' : 'Pré-visualização ao vivo. Toque em uma telinha para abrir.' }}</p>
+          <p class="muted preview-hint">{{ editMode() ? t('dashboard.preview.hintEditing') : t('dashboard.preview.hint') }}</p>
         }
       </div>
     </aside>
 
-    <nav class="tabbar" aria-label="Seções do painel">
+    <nav class="tabbar" [attr.aria-label]="t('dashboard.tabs.aria')">
       <button type="button" [class.active]="tab() === 'telas'" (click)="setTab('telas')">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 012-2h5v8H4V5zm9-2h5a2 2 0 012 2v4h-7V3zM4 13h7v8H6a2 2 0 01-2-2v-6zm9-2h7v8a2 2 0 01-2 2h-5V11z" fill="currentColor"/></svg>
-        <span>Telas</span>
+        <span>{{ t('dashboard.tabs.screens') }}</span>
       </button>
       <button type="button" [class.active]="tab() === 'redes'" (click)="setTab('redes')">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 13.4a1 1 0 010-1.4l2.8-2.8a3 3 0 10-4.2-4.2L7.1 7.1A1 1 0 015.6 5.6l2.2-2.1a5 5 0 117 7l-2.8 2.8a1 1 0 01-1.4 0zm2.8-2.8a1 1 0 010 1.4l-2.8 2.8a3 3 0 104.2 4.2l2.1-2.1a1 1 0 011.4 1.4l-2.1 2.2a5 5 0 11-7-7l2.8-2.8a1 1 0 011.4 0z" fill="currentColor"/></svg>
-        <span>Redes</span>
+        <span>{{ t('dashboard.tabs.networks') }}</span>
         @if (links().length > 0) {
-          <i class="count">{{ links().length }}</i>
+          <i class="count">{{ i18n.formatNumber(links().length) }}</i>
         }
       </button>
       <button type="button" [class.active]="tab() === 'perfil'" (click)="setTab('perfil')">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 100-9 4.5 4.5 0 000 9zm0 2c-4.4 0-8 2.5-8 5.5V21h16v-1.5c0-3-3.6-5.5-8-5.5z" fill="currentColor"/></svg>
-        <span>Perfil</span>
+        <span>{{ t('dashboard.tabs.profile') }}</span>
         @if (dirty()) {
           <i class="dot"></i>
         }

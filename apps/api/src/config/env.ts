@@ -1,4 +1,6 @@
 const MAX_MATCH_WINDOW_MINUTES = 5;
+const DEFAULT_GEOIP_URL = 'https://ipwho.is/{ip}';
+const DISABLED = ['off', 'none', 'false', '0'];
 
 export interface AppEnv {
   nodeEnv: 'development' | 'test' | 'production';
@@ -21,6 +23,7 @@ export interface AppEnv {
   uploadsDir: string;
   publicUrl: string;
   pix: { key?: string; receiver?: string; bank: string; city: string; postalCode?: string };
+  geo: { providerUrl?: string; providerToken?: string; cacheTtlMinutes: number };
   annualTrafficBudgetCents: number;
   trialDays: number;
   payments: {
@@ -107,6 +110,22 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
   if (isProd && !googleClientId) {
     throw new Error('GOOGLE_CLIENT_ID must be configured in production');
   }
+  const geoSetting = raw.GEOIP_URL?.trim() || DEFAULT_GEOIP_URL;
+  const geoProviderUrl = DISABLED.includes(geoSetting.toLowerCase()) ? undefined : geoSetting;
+  if (geoProviderUrl) {
+    let parsed: URL;
+    try {
+      parsed = new URL(geoProviderUrl);
+    } catch {
+      throw new Error('GEOIP_URL must be a valid URL with an {ip} placeholder');
+    }
+    if (isProd && parsed.protocol !== 'https:') {
+      throw new Error('GEOIP_URL must use https in production');
+    }
+    if (!geoProviderUrl.includes('{ip}')) {
+      throw new Error('GEOIP_URL must contain the {ip} placeholder');
+    }
+  }
   const mailDriver = str(raw, 'MAIL_DRIVER', 'log').toLowerCase();
   if (!['resend', 'smtp', 'log'].includes(mailDriver)) {
     throw new Error('MAIL_DRIVER must be resend, smtp or log');
@@ -143,6 +162,11 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
       bank: str(raw, 'PIX_BANK', 'Nubank'),
       city: str(raw, 'PIX_CITY', 'SAO PAULO'),
       postalCode: raw.PIX_POSTAL_CODE?.trim() || undefined,
+    },
+    geo: {
+      providerUrl: geoProviderUrl,
+      providerToken: raw.GEOIP_TOKEN?.trim() || undefined,
+      cacheTtlMinutes: int(raw, 'GEOIP_CACHE_TTL_MINUTES', 720),
     },
     annualTrafficBudgetCents: int(raw, 'ANNUAL_TRAFFIC_BUDGET_CENTS', 30000),
     trialDays: int(raw, 'TRIAL_DAYS', 30),

@@ -95,6 +95,7 @@ loopgate/
 | POST   | `/api/billing/orders/:id/cancel`    | bearer | Desiste da cobrança aberta                  |
 | POST   | `/api/payments/sync`                | admin  | Força a varredura da caixa de entrada       |
 | GET    | `/api/payments`                     | admin  | Últimas transferências lidas (`?unmatched=true`) |
+| GET    | `/api/geo`                          | não    | País/região aproximados do visitante (i18n) |
 | GET    | `/api/p/:username`                  | não    | Página pública (só links ativos)            |
 | POST   | `/api/p/:username/links/:id/click`  | não    | Registra clique                             |
 
@@ -273,6 +274,82 @@ O template está em `apps/api/src/mail/templates/welcome.ts`: Ink/Paper, hierarq
 tabelas para sobreviver aos clientes de e-mail. Ele mostra o plano, o valor, o pagador identificado, o documento
 mascarado quando o banco envia, a referência da cobrança e a validade.
 
+## Idiomas, região e formatos
+
+A interface se adapta sozinha ao visitante, sem recarregar a página. Dez locales acompanhados:
+`pt-BR`, `en-US`, `en-GB`, `es-ES`, `fr-FR`, `de-DE`, `ja-JP`, `zh-CN`, `ar-SA` e `he-IL` — os dois últimos em RTL.
+
+### Como o idioma é escolhido
+
+Quem entra de qualquer país cai direto no idioma daquela região. A ordem de decisão está em
+`core/i18n/locale-resolver.ts`:
+
+1. Escolha manual guardada em `localStorage` — sempre vence (o seletor de idioma grava aqui).
+2. `?lang=` / `?hl=` na URL — útil para links e campanhas.
+3. **País estimado pelo IP** (`GET /api/geo`) → idioma predominante da região, incluindo a variante
+   (`GB` → `en-GB`, `PT` → `pt-BR`, `AT` → `de-DE`).
+4. `navigator.languages`, quando o país não é coberto pelos idiomas que acompanhamos ou quando a
+   geolocalização falha.
+5. `en-US` como padrão neutro.
+
+O IP é o sinal principal, mas não o único: sem país resolvido a decisão cai para o navegador, e a
+escolha manual sempre prevalece sobre os dois. Na primeira visita o app espera no máximo 1,2 s pela
+geolocalização antes de pintar (`REGION_WAIT_MS`), para não trocar de idioma na frente do visitante;
+a resposta fica em `sessionStorage` e as próximas navegações são instantâneas. Se a geolocalização
+chegar depois desse limite, a troca acontece em tempo real, sem recarregar.
+
+### Geolocalização aproximada
+
+`GET /api/geo` responde `{ ip, country, region, city, timezone, languages, source }`. A ordem de
+resolução é: headers de borda (`cf-ipcountry`, `x-vercel-ip-country`, `x-appengine-country` e os
+campos de região/cidade/fuso equivalentes) → consulta por IP no provedor configurado → nada.
+Endereços privados nunca são consultados e cada IP fica em cache por `GEOIP_CACHE_TTL_MINUTES`.
+
+| Variável                  | Padrão                  | Descrição                                           |
+| ------------------------- | ----------------------- | --------------------------------------------------- |
+| `GEOIP_URL`               | `https://ipwho.is/{ip}` | Template da consulta, com `{ip}` e opcional `{token}` |
+| `GEOIP_TOKEN`             | —                       | Token do provedor, quando exigido                    |
+| `GEOIP_CACHE_TTL_MINUTES` | `720`                   | Validade do cache em memória                         |
+
+Já vem com um provedor público gratuito, então a detecção funciona sem configuração. Para
+desligar a consulta externa use `GEOIP_URL=off` — aí valem só os headers do CDN (atrás da
+Cloudflare, por exemplo, `cf-ipcountry` já resolve tudo sem chamada nenhuma). Em volume alto, troque
+por um provedor com contrato ou ponha o site atrás de um CDN que envie o país: o plano gratuito do
+provedor padrão tem limite mensal, e o app simplesmente cai para o idioma do navegador quando a
+consulta falha. O parser aceita os formatos usuais (`country_code`/`countryCode`, `region`/
+`region_name`, `timezone` como string ou objeto `{ id }`).
+
+### Formatos regionais
+
+`I18nService` expõe os formatadores baseados em `Intl`: datas, horas (12h/24h conforme o locale),
+números com os separadores locais, percentuais, listas, tempo relativo, tamanho de arquivo e moeda.
+O fuso vem da geolocalização (ou do navegador).
+
+**Preços não são convertidos.** A cobrança é por Pix e segue em BRL em qualquer idioma: muda só a
+notação (`R$ 27,00`, `R$ 27.00`, `٢٧٫٠٠ R$`). `TRANSACTION_CURRENCY` em `core/i18n/locales.ts`
+registra essa regra.
+
+### Onde ficam os textos
+
+| Arquivo                                   | Conteúdo                                                   |
+| ----------------------------------------- | ---------------------------------------------------------- |
+| `core/i18n/messages/pt-BR.ts`             | Catálogo base: define as chaves e tipa os demais            |
+| `core/i18n/messages/<locale>.ts`          | Traduções (carregadas sob demanda, um chunk por locale)     |
+| `core/i18n/legal/`                        | Política de privacidade e termos (pt e en)                  |
+| `core/i18n/seo.service.ts`                | `title`, `description`, Open Graph, canonical e `hreflang`  |
+
+Nos componentes o acesso é `t('chave', { parâmetro })`, um método do `I18nService` lido dentro do
+template — como ele lê signals, trocar de idioma redesenha a tela na hora. Plurais usam
+`Intl.PluralRules` (`chave.one`, `chave.other`, e as formas extras de árabe e hebraico);
+`**trechos**` viram `<strong>` pelo componente `app-rich`.
+
+Para adicionar um idioma: registre o locale em `core/i18n/locales.ts` (direção, ciclo de horas,
+moeda de exibição), mapeie os países em `COUNTRY_LOCALE`, crie `messages/<locale>.ts` a partir do
+catálogo base e registre o loader em `messages/index.ts`. O TypeScript acusa qualquer chave faltando.
+
+Os documentos legais seguem apenas em português e inglês: o original é o português (é ele que vale
+juridicamente) e as demais línguas recebem a versão em inglês com um aviso de tradução de cortesia.
+
 ## Segurança
 
 - Access token JWT de curta duração (15 min) em memória no frontend; refresh token opaco de 30 dias em cookie `httpOnly`, `SameSite=Strict`, `Secure`, com rotação e detecção de reuso (a família inteira é revogada se um token antigo for reapresentado). Há uma janela de tolerância de 30 s após cada rotação para não derrubar a sessão quando duas abas ou uma navegação abortada fazem refresh ao mesmo tempo.
@@ -289,7 +366,8 @@ mascarado quando o banco envia, a referência da cobrança e a validade.
 ## Testes e qualidade
 
 ```bash
-npm test            # vitest da API (validação de URL, username e plataformas)
+npm test            # vitest da API (URL, username, plataformas, Pix e geolocalização)
+npm --prefix apps/web test -- --no-watch   # vitest do Web (resolução de idioma e região)
 npm run lint        # oxlint com análise de tipos
 npm run build       # compila API e Web
 ```

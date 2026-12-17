@@ -11,7 +11,7 @@
 .back {
   position: absolute;
   top: 20px;
-  right: 20px;
+  inset-inline-end: 20px;
   z-index: 2;
 }
 
@@ -92,7 +92,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  text-align: left;
+  text-align: start;
 
   .dev-title {
     text-align: center;

@@ -50,7 +50,7 @@
     text-transform: none;
     letter-spacing: 0;
     color: var(--text-3);
-    margin-left: 4px;
+    margin-inline-start: 4px;
   }
 }
 
@@ -88,7 +88,7 @@
     min-width: 0;
     background: transparent !important;
     border: 0 !important;
-    padding-left: 2px !important;
+    padding-inline-start: 2px !important;
   }
 }
 

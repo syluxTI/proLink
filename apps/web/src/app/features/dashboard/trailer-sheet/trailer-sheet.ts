@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, comput
 import { FormsModule } from '@angular/forms';
 import { animate, spring } from 'animejs';
 import type { Link } from '../../../core/api/api.types';
+import { I18nService } from '../../../core/i18n/i18n.service';
 import { MotionService } from '../../../core/motion/motion';
+import { PlatformTextService } from '../../../core/platforms/platform-text';
 import { platformMeta } from '../../../core/platforms/platforms';
 import { MiniScreen } from '../../../shared/mini-screen/mini-screen';
 import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
@@ -16,17 +18,17 @@ import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
   },
   template: `
     <div class="scrim" (click)="cancel.emit()"></div>
-    <div class="sheet" role="dialog" aria-modal="true" aria-label="Mini trailer">
+    <div class="sheet" role="dialog" aria-modal="true" [attr.aria-label]="t('trailer.aria')">
       <span class="grabber" aria-hidden="true"></span>
       <div class="head">
         <app-platform-icon [platform]="link().platform" [size]="44" />
         <div>
-          <h2>Mini trailer · {{ meta().name }}</h2>
+          <h2>{{ t('trailer.title', { platform: platformText.name(meta()) }) }}</h2>
           <p class="muted small">
             @if (claude()) {
-              O Claude analisa o que você contar e escreve um trailer curto, no seu estilo, que roda em loop na tela.
+              {{ t('trailer.claudeHint') }}
             } @else {
-              Geramos um trailer padrão a partir do que você contar. Configure ANTHROPIC_API_KEY no servidor para usar o Claude.
+              {{ t('trailer.fallbackHint') }}
             }
           </p>
         </div>
@@ -39,18 +41,18 @@ import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
       </div>
 
       <div class="field">
-        <label>Ritmo</label>
-        <div class="segmented" role="radiogroup" aria-label="Ritmo do trailer">
-          <button type="button" role="radio" [attr.aria-checked]="mode() === 'hype'" [class.active]="mode() === 'hype'" (click)="mode.set('hype')">⚡ LoopGate AI rápido</button>
-          <button type="button" role="radio" [attr.aria-checked]="mode() === 'standard'" [class.active]="mode() === 'standard'" (click)="mode.set('standard')">Clássico</button>
+        <label>{{ t('trailer.pace') }}</label>
+        <div class="segmented" role="radiogroup" [attr.aria-label]="t('trailer.paceAria')">
+          <button type="button" role="radio" [attr.aria-checked]="mode() === 'hype'" [class.active]="mode() === 'hype'" (click)="mode.set('hype')">{{ t('trailer.pace.fast') }}</button>
+          <button type="button" role="radio" [attr.aria-checked]="mode() === 'standard'" [class.active]="mode() === 'standard'" (click)="mode.set('standard')">{{ t('trailer.pace.classic') }}</button>
         </div>
-        <span class="hint">O rápido tem 9 a 12 cenas de menos de 1,3 s, estilo brainrot: em segundos a pessoa entende toda a sua página.</span>
+        <span class="hint">{{ t('trailer.paceHint') }}</span>
       </div>
 
       <div class="field">
-        <label for="ts-notes">Sobre o que é essa rede</label>
-        <textarea id="ts-notes" name="notes" rows="4" maxlength="800" [ngModel]="notes()" (ngModelChange)="notes.set($event)" placeholder="Ex.: Posto bastidores dos meus projetos, dicas rápidas e lançamentos. Tom leve, visual limpo, público de designers e PMs."></textarea>
-        <span class="hint">{{ notes().length }}/800 · Quanto mais específico, mais o trailer fica com a sua cara.</span>
+        <label for="ts-notes">{{ t('trailer.notes') }}</label>
+        <textarea id="ts-notes" name="notes" rows="4" [maxlength]="maxNotes" [ngModel]="notes()" (ngModelChange)="notes.set($event)" [placeholder]="t('trailer.notesPlaceholder')"></textarea>
+        <span class="hint">{{ t('trailer.notesHint', { count: notes().length, max: maxNotes }) }}</span>
       </div>
 
       @if (error(); as message) {
@@ -59,15 +61,15 @@ import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
 
       <div class="actions">
         @if (link().trailer) {
-          <button type="button" class="btn btn-danger" (click)="remove.emit()" [disabled]="busy()">Remover trailer</button>
+          <button type="button" class="btn btn-danger" (click)="remove.emit()" [disabled]="busy()">{{ t('trailer.remove') }}</button>
         }
         <span class="spacer"></span>
-        <button type="button" class="btn btn-secondary" (click)="cancel.emit()" [disabled]="busy()">Fechar</button>
+        <button type="button" class="btn btn-secondary" (click)="cancel.emit()" [disabled]="busy()">{{ t('common.close') }}</button>
         <button type="button" class="btn btn-primary" (click)="generate.emit({ notes: notes().trim(), mode: mode() })" [disabled]="busy()">
           @if (busy()) {
-            <span class="spinner small"></span> Gerando…
+            <span class="spinner small"></span> {{ t('trailer.generating') }}
           } @else {
-            ✦ {{ link().trailer ? 'Gerar de novo' : mode() === 'hype' ? 'Deixe com o LoopGate AI' : claude() ? 'Gerar com Claude' : 'Gerar trailer' }}
+            ✦ {{ generateLabel() }}
           }
         </button>
       </div>
@@ -100,6 +102,15 @@ export class TrailerSheet {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly motion = inject(MotionService);
+  readonly platformText = inject(PlatformTextService);
+  readonly i18n = inject(I18nService);
+  readonly t = this.i18n.t;
+  readonly maxNotes = 800;
+  readonly generateLabel = computed(() => {
+    if (this.link().trailer) return this.t('trailer.regenerate');
+    if (this.mode() === 'hype') return this.t('trailer.generateAi');
+    return this.t(this.claude() ? 'trailer.generateClaude' : 'trailer.generate');
+  });
 
   constructor() {
     afterNextRender(() => {

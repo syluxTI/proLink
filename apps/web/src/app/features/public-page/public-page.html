@@ -18,7 +18,7 @@
       <div class="actions">
         <button type="button" class="pill" (click)="share()">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l4 4h-3v8h-2V7H8l4-4zm-7 9h2v7h10v-7h2v9H5v-9z" fill="currentColor"/></svg>
-          Compartilhar
+          {{ t('common.share') }}
         </button>
         <button type="button" class="pill" (click)="copy()">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7V5a2 2 0 012-2h9a2 2 0 012 2v9a2 2 0 01-2 2h-2v-2h2V5h-9v2H8zm-3 2h9a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2v-9a2 2 0 012-2zm0 2v9h9v-9H5z" fill="currentColor"/></svg>
@@ -28,7 +28,7 @@
     </header>
 
     @if (data.links.length > 0) {
-      <section class="gallery" role="list" aria-label="Redes" [style.--tracks]="tracks()">
+      <section class="gallery" role="list" [attr.aria-label]="t('public.networksAria')" [style.--tracks]="tracks()">
         @for (link of data.links; track link.id) {
           <button
             type="button"
@@ -38,18 +38,19 @@
             [style.grid-row]="area(link).row"
             [style.--brand]="brandFor(link)"
             (click)="open(link)"
-            [attr.aria-label]="'Abrir ' + labelFor(link)"
+            [attr.aria-label]="t('bio.openAria', { label: labelFor(link) })"
           >
             <app-mini-screen [link]="link" [playing]="opened() === null" />
           </button>
         }
       </section>
     } @else {
-      <p class="empty">Esta página ainda não tem redes.</p>
+      <p class="empty">{{ t('public.empty') }}</p>
     }
 
     <footer class="foot">
-      <a routerLink="/" class="badge">Crie a sua no <strong>LoopGate</strong></a>
+      <a routerLink="/" class="badge"><app-rich [text]="t('public.badge')" /></a>
+      <app-locale-switch [inline]="true" />
     </footer>
   </main>
 
@@ -64,7 +65,7 @@
       aria-modal="true"
       [attr.aria-label]="labelFor(link)"
     >
-      <button type="button" class="veil" (click)="close()" aria-label="Fechar"></button>
+      <button type="button" class="veil" (click)="close()" [attr.aria-label]="t('common.close')"></button>
 
       <div class="panel">
         <div class="panel-inner">
@@ -101,7 +102,7 @@
           <div class="stage-top">
             <button type="button" class="back" (click)="close()">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              Voltar
+              {{ t('common.back') }}
             </button>
           </div>
 
@@ -113,7 +114,7 @@
 
           <div class="sheet-wrap">
             <div class="sheet">
-              <p class="sheet-title">{{ data.displayName }} no {{ metaFor(link).name }}</p>
+              <p class="sheet-title">{{ t('bio.profileOn', { name: data.displayName, platform: platformText.name(link.platform) }) }}</p>
               <p class="sheet-url">{{ prettyUrl(link.url) }}</p>
               <a class="cta" [href]="link.url" target="_blank" rel="noopener noreferrer nofollow" (click)="track(link)">
                 {{ ctaFor(link) }}
@@ -126,5 +127,5 @@
     </section>
   }
 } @else if (status() === 'loading') {
-  <div class="loading" aria-busy="true"><span class="spinner"></span></div>
+  <div class="loading" [attr.aria-busy]="true" [attr.aria-label]="t('common.loading')"><span class="spinner"></span></div>
 }

@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { errorMessage } from '../../core/api/api.types';
+import { ApiErrorService } from '../../core/api/api-errors';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { RichText } from '../../shared/rich-text/rich-text';
 import { ProfileService } from '../../core/api/profile.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { BioScreen } from '../../shared/bio-screen/bio-screen';
@@ -21,7 +23,7 @@ const SUGESTOES = ['marina.arq', 'drrafael', 'joaoalbino', 'ana.fotografia', 'st
 @Component({
   selector: 'app-onboarding',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DeviceFrame, BioScreen, AuroraScene, Texture, TiltDirective, RevealDirective, MagneticDirective],
+  imports: [FormsModule, DeviceFrame, BioScreen, AuroraScene, Texture, TiltDirective, RevealDirective, MagneticDirective, RichText],
   templateUrl: './onboarding.html',
   styleUrl: './onboarding.scss',
 })
@@ -33,6 +35,9 @@ export class Onboarding {
   private readonly profiles = inject(ProfileService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly errors = inject(ApiErrorService);
+  readonly i18n = inject(I18nService);
+  readonly t = this.i18n.t;
 
   readonly username = signal(suggestUsername(this.auth.user()?.email ?? ''));
   readonly displayName = signal(this.auth.user()?.name ?? '');
@@ -80,7 +85,7 @@ export class Onboarding {
     }
     if (!USERNAME_PATTERN.test(value)) {
       this.availability.set('invalid');
-      this.availabilityMessage.set('Use 3 a 30 caracteres: letras minúsculas, números, ponto, hífen ou underline.');
+      this.availabilityMessage.set(this.t('onboarding.invalid'));
       return;
     }
     this.availability.set('checking');
@@ -89,11 +94,11 @@ export class Onboarding {
         const result = await this.profiles.checkUsername(value);
         if (this.normalized() !== value) return;
         this.availability.set(result.available ? 'available' : 'taken');
-        this.availabilityMessage.set(result.available ? 'Disponível' : 'Esse nome já está em uso.');
+        this.availabilityMessage.set(this.t(result.available ? 'onboarding.available' : 'onboarding.taken'));
       } catch (error) {
         if (this.normalized() !== value) return;
         this.availability.set('invalid');
-        this.availabilityMessage.set(errorMessage(error, 'Nome inválido.'));
+        this.availabilityMessage.set(this.errors.message(error, 'onboarding.invalidName'));
       }
     }, 350);
   }
@@ -110,10 +115,10 @@ export class Onboarding {
         avatarUrl: this.auth.user()?.avatarUrl ?? null,
       });
       this.auth.patchUser({ hasProfile: true, username: profile.username });
-      this.toast.success('Sua página foi criada!');
+      this.toast.success(this.t('onboarding.created'));
       await this.router.navigateByUrl('/app');
     } catch (error) {
-      this.error.set(errorMessage(error, 'Não foi possível criar sua página.'));
+      this.error.set(this.errors.message(error, 'onboarding.error'));
     } finally {
       this.submitting.set(false);
     }

@@ -13,6 +13,7 @@ import { UploadsModule } from './uploads/uploads.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { BillingModule } from './billing/billing.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
+import { GeoModule } from './geo/geo.module.js';
 import { HealthController } from './health/health.controller.js';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
@@ -37,6 +38,7 @@ import { TokenService } from './auth/token.service.js';
     MailModule,
     BillingModule,
     PaymentsModule,
+    GeoModule,
   ],
   controllers: [HealthController],
   providers: [

@@ -36,7 +36,7 @@ export class IdentityProvidersService {
   ): Promise<void> {
     await this.loadScript(GOOGLE_SCRIPT);
     const google = window.google;
-    if (!google) throw new Error('Google Identity Services não carregou');
+    if (!google) throw new Error('Google Identity Services failed to load');
     google.accounts.id.initialize({
       client_id: clientId,
       nonce,

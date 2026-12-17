@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { errorMessage } from '../../core/api/api.types';
+import { ApiErrorService } from '../../core/api/api-errors';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { MAX_UPLOAD_BYTES, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, UploadsService, type UploadKind } from '../../core/api/uploads.service';
 import { ToastService } from '../toast/toast';
 import { ImageCropper } from '../image-cropper/image-cropper';
@@ -33,19 +34,19 @@ export function isVideoUrl(url: string | null | undefined): boolean {
         @if (value(); as url) {
           @if (isVideo()) {
             <video [src]="url" [muted]="muted()" autoplay loop playsinline preload="metadata" (error)="broken.set(true)" [class.hidden]="broken()"></video>
-            <span class="tag">vídeo</span>
+            <span class="tag">{{ t('picker.videoTag') }}</span>
           } @else {
             <img [src]="url" alt="" referrerpolicy="no-referrer" (error)="broken.set(true)" [class.hidden]="broken()" />
           }
           @if (broken()) {
-            <span class="broken">Mídia indisponível</span>
+            <span class="broken">{{ t('picker.broken') }}</span>
           }
         } @else {
           <span class="icon" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 012-2h12a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm2 0v10.6l3.3-3.3a1 1 0 011.4 0l2.3 2.3 4.3-4.3a1 1 0 011.4 0L20 11.6V5H6zm9.5 1.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3z" fill="currentColor"/></svg>
           </span>
           <span class="label">{{ placeholder() }}</span>
-          <span class="sub">{{ allowVideo() ? 'Imagem ou vídeo de até ' + maxSeconds + 's' : 'Arraste, toque ou cole uma URL' }}</span>
+          <span class="sub">{{ allowVideo() ? t('picker.subVideo', { seconds: maxSeconds }) : t('picker.subImage') }}</span>
         }
         @if (busy()) {
           <span class="busy"><span class="spinner small"></span></span>
@@ -53,20 +54,20 @@ export function isVideoUrl(url: string | null | undefined): boolean {
         <input type="file" [accept]="accept()" [attr.capture]="capture() ? 'environment' : null" (change)="onFile($event)" [disabled]="busy()" />
       </label>
       @if (allowVideo() && isVideo()) {
-        <button type="button" class="audio" [class.on]="!muted()" (click)="toggleMuted()" [attr.aria-pressed]="!muted()" [title]="muted() ? 'Áudio desativado' : 'Áudio ativado'">
+        <button type="button" class="audio" [class.on]="!muted()" (click)="toggleMuted()" [attr.aria-pressed]="!muted()" [title]="t(muted() ? 'picker.audioOff' : 'picker.audioOn')">
           @if (muted()) {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3l2.3-2.3-1.4-1.4L15 10.6l-2.4-2.3-1.4 1.4L13.6 12l-2.4 2.3 1.4 1.4 2.4-2.3 2.4 2.3 1.4-1.4L16.5 12z" fill="currentColor"/></svg>
           } @else {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zm11 3a3 3 0 00-1.7-2.7v5.4A3 3 0 0015 12zm-1.7-7v2.1a5 5 0 010 9.8V19a7 7 0 000-14z" fill="currentColor"/></svg>
           }
-          <span>{{ muted() ? 'Áudio desativado' : 'Áudio ativado' }}</span>
+          <span>{{ t(muted() ? 'picker.audioOff' : 'picker.audioOn') }}</span>
         </button>
       }
       <div class="controls">
-        <button type="button" class="btn btn-secondary btn-sm" (click)="urlMode.set(!urlMode())">{{ urlMode() ? 'Fechar URL' : 'Usar URL' }}</button>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="urlMode.set(!urlMode())">{{ t(urlMode() ? 'picker.closeUrl' : 'picker.useUrl') }}</button>
         <ng-content />
         @if (value()) {
-          <button type="button" class="btn btn-ghost btn-sm danger" (click)="clear()">Remover</button>
+          <button type="button" class="btn btn-ghost btn-sm danger" (click)="clear()">{{ t('common.remove') }}</button>
         }
       </div>
       @if (urlMode()) {
@@ -271,6 +272,9 @@ export class ImagePicker {
   readonly mutedChange = output<boolean>();
 
   private readonly uploads = inject(UploadsService);
+  private readonly errors = inject(ApiErrorService);
+  readonly i18n = inject(I18nService);
+  readonly t = this.i18n.t;
   private readonly toast = inject(ToastService);
 
   readonly maxSeconds = MAX_VIDEO_SECONDS;
@@ -340,21 +344,21 @@ export class ImagePicker {
       return;
     }
     if (!file.type.startsWith('image/') && !(isVideo && this.allowVideo())) {
-      this.error.set(this.allowVideo() ? 'Escolha uma imagem ou um vídeo MP4/WebM.' : 'Escolha um arquivo de imagem.');
+      this.error.set(this.t(this.allowVideo() ? 'picker.error.type' : 'picker.error.typeImage'));
       return;
     }
     if (!isVideo && file.size > MAX_UPLOAD_BYTES) {
-      this.error.set('A imagem deve ter no máximo 5 MB.');
+      this.error.set(this.t('picker.error.imageSize', { size: this.i18n.formatBytes(MAX_UPLOAD_BYTES) }));
       return;
     }
     if (isVideo) {
       if (file.size > MAX_VIDEO_BYTES) {
-        this.error.set('O vídeo deve ter no máximo 25 MB.');
+        this.error.set(this.t('picker.error.videoSize', { size: this.i18n.formatBytes(MAX_VIDEO_BYTES) }));
         return;
       }
       const seconds = await readVideoDuration(file);
       if (seconds !== null && seconds > MAX_VIDEO_SECONDS + 0.5) {
-        this.error.set(`O vídeo deve ter no máximo ${MAX_VIDEO_SECONDS} segundos (este tem ${Math.round(seconds)}s).`);
+        this.error.set(this.t('picker.error.videoDuration', { max: MAX_VIDEO_SECONDS, seconds: Math.round(seconds) }));
         return;
       }
     }
@@ -367,9 +371,9 @@ export class ImagePicker {
       const result = await this.uploads.upload(this.kind(), file);
       this.broken.set(false);
       this.emit(result.url);
-      this.toast.success(result.type === 'VIDEO' ? 'Vídeo enviado.' : 'Imagem enviada.');
+      this.toast.success(this.t(result.type === 'VIDEO' ? 'picker.uploaded.video' : 'picker.uploaded.image'));
     } catch (error) {
-      this.error.set(errorMessage(error, 'Não foi possível enviar o arquivo.'));
+      this.error.set(this.errors.message(error, 'picker.error.upload'));
     } finally {
       this.busy.set(false);
     }

@@ -1,22 +1,23 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { ThemeService, type ThemeChoice } from '../../core/theme/theme';
 
 interface Option {
   value: ThemeChoice;
-  label: string;
+  labelKey: string;
   path: string;
 }
 
 const OPTIONS: Option[] = [
-  { value: 'system', label: 'Sistema', path: 'M4 5.5h16v9.5H4zM9 19h6M12 15v4' },
-  { value: 'dark', label: 'Escuro', path: 'M19 14.5A7.5 7.5 0 019.5 5a7.5 7.5 0 109.5 9.5z' },
-  { value: 'light', label: 'Claro', path: 'M12 7.5a4.5 4.5 0 100 9 4.5 4.5 0 000-9zM12 2.5v2M12 19.5v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2.5 12h2M19.5 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4' },
+  { value: 'system', labelKey: 'theme.system', path: 'M4 5.5h16v9.5H4zM9 19h6M12 15v4' },
+  { value: 'dark', labelKey: 'theme.dark', path: 'M19 14.5A7.5 7.5 0 019.5 5a7.5 7.5 0 109.5 9.5z' },
+  { value: 'light', labelKey: 'theme.light', path: 'M12 7.5a4.5 4.5 0 100 9 4.5 4.5 0 000-9zM12 2.5v2M12 19.5v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2.5 12h2M19.5 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4' },
 ];
 
 @Component({
   selector: 'app-theme-switch',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { role: 'group', '[attr.aria-label]': '"Tema da interface"' },
+  host: { role: 'group', '[attr.aria-label]': "t('theme.aria')" },
   template: `
     <div class="pill">
       <span class="slider" [style.--index]="index()" aria-hidden="true"></span>
@@ -25,13 +26,13 @@ const OPTIONS: Option[] = [
           type="button"
           [class.active]="theme.choice() === option.value"
           [attr.aria-pressed]="theme.choice() === option.value"
-          [title]="option.label"
+          [title]="t(option.labelKey)"
           (click)="theme.set(option.value)"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path [attr.d]="option.path" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
-          <span class="sr-only">{{ option.label }}</span>
+          <span class="sr-only">{{ t(option.labelKey) }}</span>
         </button>
       }
     </div>
@@ -40,7 +41,7 @@ const OPTIONS: Option[] = [
     :host {
       position: fixed;
       top: 14px;
-      left: clamp(14px, 2.4vw, 26px);
+      inset-inline-start: clamp(14px, 2.4vw, 26px);
       z-index: 60;
       display: block;
     }
@@ -60,7 +61,7 @@ const OPTIONS: Option[] = [
     .slider {
       position: absolute;
       top: 8.8px;
-      left: 8.8px;
+      inset-inline-start: 8.8px;
       width: 30px;
       height: 30px;
       border-radius: 50%;
@@ -95,14 +96,14 @@ const OPTIONS: Option[] = [
     @media (max-width: 900px) {
       :host {
         top: 11px;
-        left: 10px;
+        inset-inline-start: 10px;
       }
       .pill {
         padding: 5px;
       }
       .slider {
         top: 5px;
-        left: 5px;
+        inset-inline-start: 5px;
         width: 26px;
         height: 26px;
         transform: translateX(calc(var(--index) * 28px));
@@ -125,6 +126,7 @@ const OPTIONS: Option[] = [
 })
 export class ThemeSwitch {
   readonly theme = inject(ThemeService);
+  readonly t = inject(I18nService).t;
   readonly options = OPTIONS;
 
   index(): number {

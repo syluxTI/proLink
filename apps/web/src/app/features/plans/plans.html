@@ -1,5 +1,5 @@
 <app-top-nav>
-  <a routerLink="/" class="btn btn-ghost btn-sm desktop-only">Início</a>
+  <a routerLink="/" class="btn btn-ghost btn-sm desktop-only">{{ t('common.home') }}</a>
 </app-top-nav>
 
 <app-texture />
@@ -10,49 +10,46 @@
   }
 
   <header class="container intro" appReveal=".intro > *">
-    <p class="eyebrow">Planos e assinatura</p>
-    <h1>Um link no ar hoje.<br /><strong>Uma página sua</strong> no mês que vem.</h1>
-    <p class="lead">
-      Comece pelo teste de {{ plans()[0]?.durationDays ?? 30 }} dias sem cartão. Depois escolha entre renovar todo mês ou travar o ano
-      inteiro com tráfego pago incluso. Pagamento por Pix, liberação automática.
-    </p>
+    <p class="eyebrow">{{ t('plans.eyebrow') }}</p>
+    <h1>{{ t('plans.title.lead') }}<br /><strong>{{ t('plans.title.highlight') }}</strong> {{ t('plans.title.rest') }}</h1>
+    <p class="lead">{{ t('plans.lead', { days: trialDays() }) }}</p>
   </header>
 
   @if (error(); as message) {
     <section class="container">
       <div class="card error-card">
-        <h3>Ops.</h3>
+        <h3>{{ t('common.oops') }}</h3>
         <p class="muted">{{ message }}</p>
       </div>
     </section>
   } @else if (plans().length === 0) {
-    <div class="loading" aria-busy="true"><span class="spinner"></span></div>
+    <div class="loading" [attr.aria-busy]="true" [attr.aria-label]="t('common.loading')"><span class="spinner"></span></div>
   } @else {
-    <section class="container grid" aria-label="Planos disponíveis" appReveal=".plan">
+    <section class="container grid" [attr.aria-label]="t('plans.availableAria')" appReveal=".plan">
       @for (plan of plans(); track plan.code) {
         <article class="plan glass" [class.featured]="plan.highlight">
           <header class="plan-head">
             <div class="plan-title">
-              <h2>{{ plan.name }}</h2>
+              <h2>{{ planText.name(plan.code, plan.name) }}</h2>
               @if (plan.highlight) {
-                <span class="tag">Mais escolhido</span>
+                <span class="tag">{{ t('plans.badge.popular') }}</span>
               } @else if (plan.code === 'ANNUAL' && annualSaving()) {
-                <span class="tag">Economize {{ annualSaving() }}</span>
+                <span class="tag">{{ t('plans.badge.save', { amount: annualSaving() }) }}</span>
               }
             </div>
-            <p class="tagline">{{ plan.tagline }}</p>
+            <p class="tagline">{{ planText.tagline(plan) }}</p>
           </header>
 
           <div class="price">
             <span class="amount">{{ price(plan) }}</span>
-            <span class="period">{{ plan.periodLabel }}</span>
+            <span class="period">{{ planText.period(plan) }}</span>
             @if (monthlyEquivalent(plan); as equivalent) {
               <span class="micro equivalent">{{ equivalent }}</span>
             }
           </div>
 
           <ul class="features">
-            @for (feature of plan.features; track feature) {
+            @for (feature of planText.features(plan); track feature) {
               <li>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
                 <span>{{ feature }}</span>
@@ -75,36 +72,24 @@
     </section>
 
     <section class="container how" appReveal=".how-item">
-      <p class="eyebrow">Como funciona o pagamento</p>
+      <p class="eyebrow">{{ t('plans.how.eyebrow') }}</p>
       <div class="how-grid">
-        <div class="how-item">
-          <span class="step">01</span>
-          <h3>Você escolhe o plano</h3>
-          <p class="muted">Informe o nome que está na conta de quem vai pagar. É por ele que o robô reconhece a transferência.</p>
-        </div>
-        <div class="how-item">
-          <span class="step">02</span>
-          <h3>Paga por Pix</h3>
-          <p class="muted">
-            Mostramos a chave e o valor exato. Nada de cartão salvo, nada de redirecionamento para terceiros.
-          </p>
-        </div>
-        <div class="how-item">
-          <span class="step">03</span>
-          <h3>O acesso abre sozinho</h3>
-          <p class="muted">
-            A confirmação do banco é lida automaticamente, o plano é liberado em segundos e o comprovante chega no seu e-mail.
-          </p>
-        </div>
+        @for (step of howSteps(); track step.index) {
+          <div class="how-item">
+            <span class="step">{{ step.index }}</span>
+            <h3>{{ step.title }}</h3>
+            <p class="muted">{{ step.text }}</p>
+          </div>
+        }
       </div>
     </section>
 
     <footer class="container foot">
-      <span class="micro">© 2026 Sylux Technologies</span>
-      <nav class="foot-links" aria-label="Links institucionais">
-        <a routerLink="/privacidade">Privacidade</a>
-        <a routerLink="/termos">Termos</a>
-        <a routerLink="/">Início</a>
+      <span class="micro">{{ t('nav.copyright', { year: year }) }}</span>
+      <nav class="foot-links" [attr.aria-label]="t('nav.institutional')">
+        <a routerLink="/privacidade">{{ t('nav.privacy') }}</a>
+        <a routerLink="/termos">{{ t('nav.terms') }}</a>
+        <a routerLink="/">{{ t('common.home') }}</a>
       </nav>
     </footer>
   }

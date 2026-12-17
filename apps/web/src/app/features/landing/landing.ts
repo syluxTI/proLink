@@ -16,7 +16,9 @@ import { AuroraScene } from '../../shared/scene/aurora-scene';
 import { HeroScene } from '../../shared/scene/hero-scene';
 import { ToastService } from '../../shared/toast/toast';
 import { TopNav } from '../../shared/top-nav/top-nav';
-import { DEMO_BIOS } from './demo-data';
+import { demoBios } from './demo-data';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { PlatformTextService } from '../../core/platforms/platform-text';
 import { ThemeService } from '../../core/theme/theme';
 
 @Component({
@@ -36,17 +38,27 @@ export class Landing {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly demos = DEMO_BIOS;
+  readonly i18n = inject(I18nService);
+  readonly platformText = inject(PlatformTextService);
+  readonly t = this.i18n.t;
+  readonly trialDays = 30;
+  readonly year = String(new Date().getFullYear());
+
+  readonly demos = computed(() => demoBios(this.i18n, this.platformText));
   readonly platforms = [...PLATFORM_LIST, ...PLATFORM_LIST];
   readonly compact = computed(() => this.motion.compact());
   readonly storyIndex = signal(0);
-  readonly storyDemo = computed(() => (this.storyIndex() + 1) % this.demos.length);
+  readonly storyDemo = computed(() => (this.storyIndex() + 1) % this.demos().length);
   readonly centerDemo = computed(() => (this.compact() ? 1 : this.storyDemo()));
-  readonly storySteps = [
-    { title: 'Entre em segundos', text: 'Login com a conta Google. Sem senha para lembrar, sem formulário longo.' },
-    { title: 'Adicione suas redes', text: 'Instagram, WhatsApp, LinkedIn, YouTube, GitHub e mais. Só o @ já basta.' },
-    { title: 'Compartilhe um link', text: 'Seu endereço fica em loopgate/seunome. Coloque na bio e pronto.' },
-  ];
+  readonly heroLine1 = computed(() => this.t('landing.title.line1').split(' '));
+  readonly heroLine2 = computed(() => this.t('landing.title.line2').split(' '));
+  readonly heroAria = computed(() => `${this.t('landing.title.line1')} ${this.t('landing.title.line2')}`);
+  readonly storySteps = computed(() =>
+    [1, 2, 3].map((step) => ({
+      title: this.t(`landing.story.step${step}.title`),
+      text: this.t(`landing.story.step${step}.text`),
+    })),
+  );
 
   readonly heroTitle = viewChild<ElementRef<HTMLElement>>('heroTitle');
   readonly storySection = viewChild<ElementRef<HTMLElement>>('story');
@@ -67,7 +79,7 @@ export class Landing {
   }
 
   demoAction(): void {
-    this.toast.show('Na sua página isso compartilha o seu link.');
+    this.toast.show(this.t('landing.demoToast'));
   }
 
   scrollToStory(event: Event): void {

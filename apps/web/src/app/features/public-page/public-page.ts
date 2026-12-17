@@ -1,10 +1,12 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { animate, spring, stagger, utils } from 'animejs';
 import type { PublicLink, PublicPage as PublicPageData } from '../../core/api/api.types';
 import { PublicService } from '../../core/api/public.service';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { SeoService } from '../../core/i18n/seo.service';
+import { PlatformTextService } from '../../core/platforms/platform-text';
 import { defaultBackground } from '../../core/api/trailer.types';
 import { MotionService } from '../../core/motion/motion';
 import { brandLine, displayHandle, platformMeta } from '../../core/platforms/platforms';
@@ -14,6 +16,8 @@ import { MiniScreen } from '../../shared/mini-screen/mini-screen';
 import { PlatformIcon } from '../../shared/platform-icon/platform-icon';
 import { ToastService } from '../../shared/toast/toast';
 import { TrailerPlayer } from '../../shared/trailer-player/trailer-player';
+import { RichText } from '../../shared/rich-text/rich-text';
+import { LocaleSwitch } from '../../shared/locale-switch/locale-switch';
 
 const EXIT_MS = 760;
 const VIDEO_FILE = /\.(mp4|webm|mov|m4v)(\?|#|$)/i;
@@ -27,7 +31,7 @@ interface HeroMedia {
 @Component({
   selector: 'app-public-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, BioBackground, MiniScreen, PlatformIcon, TrailerPlayer],
+  imports: [RouterLink, BioBackground, MiniScreen, PlatformIcon, TrailerPlayer, RichText, LocaleSwitch],
   host: {
     '[style.--accent]': 'page()?.accentColor ?? null',
     '[style.--accent-ink]': 'accentInk()',
@@ -42,7 +46,10 @@ export class PublicPage {
 
   private readonly service = inject(PublicService);
   private readonly router = inject(Router);
-  private readonly title = inject(Title);
+  private readonly seo = inject(SeoService);
+  readonly i18n = inject(I18nService);
+  readonly platformText = inject(PlatformTextService);
+  readonly t = this.i18n.t;
   private readonly toast = inject(ToastService);
   private readonly document = inject(DOCUMENT);
   private readonly motion = inject(MotionService);
@@ -122,6 +129,7 @@ export class PublicPage {
     this.destroyRef.onDestroy(() => {
       if (this.exitTimer) clearTimeout(this.exitTimer);
       this.lockScroll(false);
+      this.seo.clearDocument();
     });
   }
 
@@ -149,10 +157,11 @@ export class PublicPage {
       const data = await this.service.getPage(username);
       this.page.set(data);
       this.status.set('ready');
-      this.title.setTitle(`${data.displayName} — LoopGate`);
+      this.seo.setDocument('seo.public.title', 'seo.public.description', { name: data.displayName });
       afterNextRender(() => this.enter(), { injector: this.injector });
     } catch {
       this.status.set('missing');
+      this.seo.clearDocument();
       await this.router.navigateByUrl('/404', { skipLocationChange: true });
     }
   }
@@ -334,7 +343,7 @@ export class PublicPage {
   }
 
   labelFor(link: PublicLink): string {
-    return link.label?.trim() || platformMeta(link.platform).name;
+    return link.label?.trim() || this.platformText.name(link.platform);
   }
 
   handleFor(link: PublicLink): string {
@@ -342,7 +351,7 @@ export class PublicPage {
   }
 
   ctaFor(link: PublicLink): string {
-    return platformMeta(link.platform).cta;
+    return this.platformText.cta(link.platform);
   }
 
   async share(): Promise<void> {
@@ -365,7 +374,7 @@ export class PublicPage {
       await navigator.clipboard.writeText(this.pageUrl());
       this.toast.success('Link copiado!');
     } catch {
-      this.toast.error('Não foi possível copiar o link.');
+      this.toast.error(this.t('public.copyError'));
     }
   }
 }

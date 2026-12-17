@@ -163,11 +163,3 @@ export interface ApiError {
   message: string | string[];
   path: string;
 }
-
-export function errorMessage(error: unknown, fallback = 'Algo deu errado. Tente novamente.'): string {
-  const body = (error as { error?: Partial<ApiError> } | undefined)?.error;
-  const message = body?.message;
-  if (Array.isArray(message)) return message.join(' ');
-  if (typeof message === 'string' && message.trim()) return message;
-  return fallback;
-}

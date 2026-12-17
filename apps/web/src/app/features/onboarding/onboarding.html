@@ -5,34 +5,34 @@
   }
   <div class="container inner">
   <section class="form-col" appReveal=".form > *, .eyebrow, h1, .lead" [revealY]="22">
-    <p class="eyebrow">Quase lá</p>
-    <h1>Escolha a URL da sua página.</h1>
-    <p class="muted lead">Você pode mudar depois. Esse é o link que vai na sua bio.</p>
+    <p class="eyebrow">{{ t('onboarding.eyebrow') }}</p>
+    <h1>{{ t('onboarding.title') }}</h1>
+    <p class="muted lead">{{ t('onboarding.lead') }}</p>
 
     <form (ngSubmit)="submit()" class="form">
       <div class="field">
-        <label for="username">Sua URL</label>
+        <label for="username">{{ t('onboarding.url.label') }}</label>
         <div class="url-input" [class.ok]="availability() === 'available'" [class.bad]="availability() === 'taken' || availability() === 'invalid'">
           <span class="prefix">{{ origin }}/</span>
           <input id="username" name="username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30" required [ngModel]="username()" (ngModelChange)="username.set($event)" [placeholder]="placeholder()" />
         </div>
         @switch (availability()) {
-          @case ('checking') { <span class="hint">Verificando…</span> }
-          @case ('available') { <span class="hint ok">{{ availabilityMessage() }} — sua página vai viver em <strong>{{ fullUrl() }}</strong></span> }
+          @case ('checking') { <span class="hint">{{ t('onboarding.checking') }}</span> }
+          @case ('available') { <span class="hint ok"><app-rich [text]="t('onboarding.availableHint', { message: availabilityMessage(), url: fullUrl() })" /></span> }
           @case ('taken') { <span class="error">{{ availabilityMessage() }}</span> }
           @case ('invalid') { <span class="error">{{ availabilityMessage() }}</span> }
-          @default { <span class="hint">Letras minúsculas, números, ponto, hífen ou underline. Vai virar <strong>{{ fullUrl() }}</strong></span> }
+          @default { <span class="hint"><app-rich [text]="t('onboarding.rulesHint', { url: fullUrl() })" /></span> }
         }
       </div>
 
       <div class="field">
-        <label for="displayName">Nome de exibição</label>
-        <input id="displayName" name="displayName" type="text" maxlength="60" required [ngModel]="displayName()" (ngModelChange)="displayName.set($event)" placeholder="Como você quer aparecer" />
+        <label for="displayName">{{ t('onboarding.displayName.label') }}</label>
+        <input id="displayName" name="displayName" type="text" maxlength="60" required [ngModel]="displayName()" (ngModelChange)="displayName.set($event)" [placeholder]="t('onboarding.displayName.placeholder')" />
       </div>
 
       <div class="field">
-        <label for="headline">Título <span class="opt">opcional</span></label>
-        <input id="headline" name="headline" type="text" maxlength="90" [ngModel]="headline()" (ngModelChange)="headline.set($event)" placeholder="Ex.: Nutricionista · CRN 1234" />
+        <label for="headline">{{ t('onboarding.headline.label') }} <span class="opt">{{ t('common.optional') }}</span></label>
+        <input id="headline" name="headline" type="text" maxlength="90" [ngModel]="headline()" (ngModelChange)="headline.set($event)" [placeholder]="t('onboarding.headline.placeholder')" />
       </div>
 
       @if (error(); as message) {
@@ -40,12 +40,12 @@
       }
 
       <button type="submit" class="btn btn-primary btn-lg" appMagnetic [magneticStrength]="0.15" [disabled]="!valid() || submitting() || availability() === 'taken' || availability() === 'checking'">
-        {{ submitting() ? 'Criando…' : 'Criar minha página' }}
+        {{ submitting() ? t('onboarding.submitting') : t('onboarding.submit') }}
       </button>
     </form>
   </section>
 
-  <aside class="preview-col" aria-label="Pré-visualização">
+  <aside class="preview-col" [attr.aria-label]="t('onboarding.preview.aria')">
     <div appTilt [tiltMax]="8">
       <app-device-frame [width]="320">
         <app-bio-screen [data]="preview()" />

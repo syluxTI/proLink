@@ -19,18 +19,45 @@ import {
 } from 'simple-icons';
 import type { Platform } from '../api/api.types';
 
+export type PlatformCta =
+  | 'open'
+  | 'watch'
+  | 'listen'
+  | 'chat'
+  | 'view'
+  | 'read'
+  | 'join'
+  | 'portfolio'
+  | 'subscribe'
+  | 'email'
+  | 'site'
+  | 'link';
+
+export type HandleToken =
+  | 'username'
+  | 'handle'
+  | 'channel'
+  | 'profile'
+  | 'fullName'
+  | 'newsletter'
+  | 'email'
+  | 'phone'
+  | 'invite'
+  | 'siteHost';
+
 export interface PlatformMeta {
   key: Platform;
   name: string;
+  nameKey: string | null;
   path: string;
   color: string;
   gradient: string;
   dark?: boolean;
   acceptsHandle: boolean;
-  handlePlaceholder: string;
-  urlPlaceholder: string;
+  handleToken: HandleToken | null;
+  urlTemplate: string | null;
   prefix: string;
-  cta: string;
+  cta: PlatformCta;
 }
 
 const LINKEDIN_PATH =
@@ -47,27 +74,27 @@ function g(from: string, to: string): string {
 }
 
 export const PLATFORM_META: Record<Platform, PlatformMeta> = {
-  INSTAGRAM: { key: 'INSTAGRAM', name: 'Instagram', path: siInstagram.path, color: '#E1306C', gradient: 'linear-gradient(145deg,#feda75 0%,#fa7e1e 30%,#d62976 60%,#962fbf 85%,#4f5bd5 100%)', acceptsHandle: true, handlePlaceholder: 'seu.usuario', urlPlaceholder: 'https://instagram.com/seu.usuario', prefix: '@', cta: 'Abrir no Instagram' },
-  TIKTOK: { key: 'TIKTOK', name: 'TikTok', path: siTiktok.path, color: '#010101', gradient: g('#2b2b2b', '#000000'), dark: true, acceptsHandle: true, handlePlaceholder: 'seu.usuario', urlPlaceholder: 'https://www.tiktok.com/@seu.usuario', prefix: '@', cta: 'Abrir no TikTok' },
-  YOUTUBE: { key: 'YOUTUBE', name: 'YouTube', path: siYoutube.path, color: '#FF0000', gradient: g('#ff3b30', '#c40000'), acceptsHandle: true, handlePlaceholder: 'seucanal', urlPlaceholder: 'https://youtube.com/@seucanal', prefix: '@', cta: 'Assistir no YouTube' },
-  X: { key: 'X', name: 'X', path: siX.path, color: '#000000', gradient: g('#333333', '#000000'), dark: true, acceptsHandle: true, handlePlaceholder: 'seuusuario', urlPlaceholder: 'https://x.com/seuusuario', prefix: '@', cta: 'Abrir no X' },
-  LINKEDIN: { key: 'LINKEDIN', name: 'LinkedIn', path: LINKEDIN_PATH, color: '#0A66C2', gradient: g('#1a8ae5', '#0a66c2'), acceptsHandle: true, handlePlaceholder: 'seu-nome', urlPlaceholder: 'https://linkedin.com/in/seu-nome', prefix: 'in/', cta: 'Ver no LinkedIn' },
-  GITHUB: { key: 'GITHUB', name: 'GitHub', path: siGithub.path, color: '#181717', gradient: g('#3b3b3b', '#181717'), dark: true, acceptsHandle: true, handlePlaceholder: 'seuusuario', urlPlaceholder: 'https://github.com/seuusuario', prefix: '@', cta: 'Ver no GitHub' },
-  WHATSAPP: { key: 'WHATSAPP', name: 'WhatsApp', path: siWhatsapp.path, color: '#25D366', gradient: g('#5ff08a', '#1bb955'), acceptsHandle: true, handlePlaceholder: '+5511999999999', urlPlaceholder: 'https://wa.me/5511999999999', prefix: '', cta: 'Conversar no WhatsApp' },
-  TELEGRAM: { key: 'TELEGRAM', name: 'Telegram', path: siTelegram.path, color: '#26A5E4', gradient: g('#4fc3f7', '#1e8fd0'), acceptsHandle: true, handlePlaceholder: 'seuusuario', urlPlaceholder: 'https://t.me/seuusuario', prefix: '@', cta: 'Abrir no Telegram' },
-  FACEBOOK: { key: 'FACEBOOK', name: 'Facebook', path: siFacebook.path, color: '#0866FF', gradient: g('#3b8bff', '#0855d6'), acceptsHandle: true, handlePlaceholder: 'seu.perfil', urlPlaceholder: 'https://facebook.com/seu.perfil', prefix: '', cta: 'Abrir no Facebook' },
-  THREADS: { key: 'THREADS', name: 'Threads', path: siThreads.path, color: '#000000', gradient: g('#2a2a2a', '#000000'), dark: true, acceptsHandle: true, handlePlaceholder: 'seu.usuario', urlPlaceholder: 'https://threads.net/@seu.usuario', prefix: '@', cta: 'Abrir no Threads' },
-  PINTEREST: { key: 'PINTEREST', name: 'Pinterest', path: siPinterest.path, color: '#BD081C', gradient: g('#e60023', '#a0061a'), acceptsHandle: true, handlePlaceholder: 'seuusuario', urlPlaceholder: 'https://pinterest.com/seuusuario', prefix: '@', cta: 'Ver no Pinterest' },
-  SPOTIFY: { key: 'SPOTIFY', name: 'Spotify', path: siSpotify.path, color: '#1ED760', gradient: g('#1ed760', '#15903f'), acceptsHandle: false, handlePlaceholder: '', urlPlaceholder: 'https://open.spotify.com/artist/...', prefix: '', cta: 'Ouvir no Spotify' },
-  TWITCH: { key: 'TWITCH', name: 'Twitch', path: siTwitch.path, color: '#9146FF', gradient: g('#a970ff', '#7b2fe0'), acceptsHandle: true, handlePlaceholder: 'seucanal', urlPlaceholder: 'https://twitch.tv/seucanal', prefix: '', cta: 'Assistir na Twitch' },
-  DISCORD: { key: 'DISCORD', name: 'Discord', path: siDiscord.path, color: '#5865F2', gradient: g('#7289da', '#4752c4'), acceptsHandle: false, handlePlaceholder: '', urlPlaceholder: 'https://discord.gg/convite', prefix: '', cta: 'Entrar no Discord' },
-  BEHANCE: { key: 'BEHANCE', name: 'Behance', path: siBehance.path, color: '#1769FF', gradient: g('#3d86ff', '#0d55d6'), acceptsHandle: true, handlePlaceholder: 'seuusuario', urlPlaceholder: 'https://behance.net/seuusuario', prefix: '', cta: 'Ver portfólio' },
-  DRIBBBLE: { key: 'DRIBBBLE', name: 'Dribbble', path: siDribbble.path, color: '#EA4C89', gradient: g('#f27aa8', '#d3326f'), acceptsHandle: true, handlePlaceholder: 'seuusuario', urlPlaceholder: 'https://dribbble.com/seuusuario', prefix: '', cta: 'Ver no Dribbble' },
-  MEDIUM: { key: 'MEDIUM', name: 'Medium', path: siMedium.path, color: '#000000', gradient: g('#2e2e2e', '#000000'), dark: true, acceptsHandle: true, handlePlaceholder: 'seuusuario', urlPlaceholder: 'https://medium.com/@seuusuario', prefix: '@', cta: 'Ler no Medium' },
-  SUBSTACK: { key: 'SUBSTACK', name: 'Substack', path: siSubstack.path, color: '#FF6719', gradient: g('#ff8a4c', '#e5540f'), acceptsHandle: true, handlePlaceholder: 'suanewsletter', urlPlaceholder: 'https://suanewsletter.substack.com', prefix: '', cta: 'Assinar newsletter' },
-  EMAIL: { key: 'EMAIL', name: 'E-mail', path: MAIL_PATH, color: '#0066FF', gradient: g('#5ac8fa', '#007aff'), acceptsHandle: true, handlePlaceholder: 'voce@exemplo.com', urlPlaceholder: '', prefix: '', cta: 'Enviar e-mail' },
-  WEBSITE: { key: 'WEBSITE', name: 'Site', path: GLOBE_PATH, color: '#34C759', gradient: g('#5e5ce6', '#3634a3'), acceptsHandle: false, handlePlaceholder: '', urlPlaceholder: 'https://seusite.com', prefix: '', cta: 'Visitar site' },
-  CUSTOM: { key: 'CUSTOM', name: 'Link', path: LINK_PATH, color: '#8E8E93', gradient: g('#a2a2a8', '#636366'), acceptsHandle: false, handlePlaceholder: '', urlPlaceholder: 'https://', prefix: '', cta: 'Abrir link' },
+  INSTAGRAM: { key: 'INSTAGRAM', name: 'Instagram', nameKey: null, path: siInstagram.path, color: '#E1306C', gradient: 'linear-gradient(145deg,#feda75 0%,#fa7e1e 30%,#d62976 60%,#962fbf 85%,#4f5bd5 100%)', acceptsHandle: true, handleToken: 'username', urlTemplate: 'https://instagram.com/{handle}', prefix: '@', cta: 'open' },
+  TIKTOK: { key: 'TIKTOK', name: 'TikTok', nameKey: null, path: siTiktok.path, color: '#010101', gradient: g('#2b2b2b', '#000000'), dark: true, acceptsHandle: true, handleToken: 'username', urlTemplate: 'https://www.tiktok.com/@{handle}', prefix: '@', cta: 'open' },
+  YOUTUBE: { key: 'YOUTUBE', name: 'YouTube', nameKey: null, path: siYoutube.path, color: '#FF0000', gradient: g('#ff3b30', '#c40000'), acceptsHandle: true, handleToken: 'channel', urlTemplate: 'https://youtube.com/@{handle}', prefix: '@', cta: 'watch' },
+  X: { key: 'X', name: 'X', nameKey: null, path: siX.path, color: '#000000', gradient: g('#333333', '#000000'), dark: true, acceptsHandle: true, handleToken: 'handle', urlTemplate: 'https://x.com/{handle}', prefix: '@', cta: 'open' },
+  LINKEDIN: { key: 'LINKEDIN', name: 'LinkedIn', nameKey: null, path: LINKEDIN_PATH, color: '#0A66C2', gradient: g('#1a8ae5', '#0a66c2'), acceptsHandle: true, handleToken: 'fullName', urlTemplate: 'https://linkedin.com/in/{handle}', prefix: 'in/', cta: 'view' },
+  GITHUB: { key: 'GITHUB', name: 'GitHub', nameKey: null, path: siGithub.path, color: '#181717', gradient: g('#3b3b3b', '#181717'), dark: true, acceptsHandle: true, handleToken: 'handle', urlTemplate: 'https://github.com/{handle}', prefix: '@', cta: 'view' },
+  WHATSAPP: { key: 'WHATSAPP', name: 'WhatsApp', nameKey: null, path: siWhatsapp.path, color: '#25D366', gradient: g('#5ff08a', '#1bb955'), acceptsHandle: true, handleToken: 'phone', urlTemplate: 'https://wa.me/{handle}', prefix: '', cta: 'chat' },
+  TELEGRAM: { key: 'TELEGRAM', name: 'Telegram', nameKey: null, path: siTelegram.path, color: '#26A5E4', gradient: g('#4fc3f7', '#1e8fd0'), acceptsHandle: true, handleToken: 'handle', urlTemplate: 'https://t.me/{handle}', prefix: '@', cta: 'open' },
+  FACEBOOK: { key: 'FACEBOOK', name: 'Facebook', nameKey: null, path: siFacebook.path, color: '#0866FF', gradient: g('#3b8bff', '#0855d6'), acceptsHandle: true, handleToken: 'profile', urlTemplate: 'https://facebook.com/{handle}', prefix: '', cta: 'open' },
+  THREADS: { key: 'THREADS', name: 'Threads', nameKey: null, path: siThreads.path, color: '#000000', gradient: g('#2a2a2a', '#000000'), dark: true, acceptsHandle: true, handleToken: 'username', urlTemplate: 'https://threads.net/@{handle}', prefix: '@', cta: 'open' },
+  PINTEREST: { key: 'PINTEREST', name: 'Pinterest', nameKey: null, path: siPinterest.path, color: '#BD081C', gradient: g('#e60023', '#a0061a'), acceptsHandle: true, handleToken: 'handle', urlTemplate: 'https://pinterest.com/{handle}', prefix: '@', cta: 'view' },
+  SPOTIFY: { key: 'SPOTIFY', name: 'Spotify', nameKey: null, path: siSpotify.path, color: '#1ED760', gradient: g('#1ed760', '#15903f'), acceptsHandle: false, handleToken: null, urlTemplate: 'https://open.spotify.com/artist/...', prefix: '', cta: 'listen' },
+  TWITCH: { key: 'TWITCH', name: 'Twitch', nameKey: null, path: siTwitch.path, color: '#9146FF', gradient: g('#a970ff', '#7b2fe0'), acceptsHandle: true, handleToken: 'channel', urlTemplate: 'https://twitch.tv/{handle}', prefix: '', cta: 'watch' },
+  DISCORD: { key: 'DISCORD', name: 'Discord', nameKey: null, path: siDiscord.path, color: '#5865F2', gradient: g('#7289da', '#4752c4'), acceptsHandle: false, handleToken: 'invite', urlTemplate: 'https://discord.gg/{handle}', prefix: '', cta: 'join' },
+  BEHANCE: { key: 'BEHANCE', name: 'Behance', nameKey: null, path: siBehance.path, color: '#1769FF', gradient: g('#3d86ff', '#0d55d6'), acceptsHandle: true, handleToken: 'handle', urlTemplate: 'https://behance.net/{handle}', prefix: '', cta: 'portfolio' },
+  DRIBBBLE: { key: 'DRIBBBLE', name: 'Dribbble', nameKey: null, path: siDribbble.path, color: '#EA4C89', gradient: g('#f27aa8', '#d3326f'), acceptsHandle: true, handleToken: 'handle', urlTemplate: 'https://dribbble.com/{handle}', prefix: '', cta: 'view' },
+  MEDIUM: { key: 'MEDIUM', name: 'Medium', nameKey: null, path: siMedium.path, color: '#000000', gradient: g('#2e2e2e', '#000000'), dark: true, acceptsHandle: true, handleToken: 'handle', urlTemplate: 'https://medium.com/@{handle}', prefix: '@', cta: 'read' },
+  SUBSTACK: { key: 'SUBSTACK', name: 'Substack', nameKey: null, path: siSubstack.path, color: '#FF6719', gradient: g('#ff8a4c', '#e5540f'), acceptsHandle: true, handleToken: 'newsletter', urlTemplate: 'https://{handle}.substack.com', prefix: '', cta: 'subscribe' },
+  EMAIL: { key: 'EMAIL', name: 'E-mail', nameKey: 'platform.name.EMAIL', path: MAIL_PATH, color: '#0066FF', gradient: g('#5ac8fa', '#007aff'), acceptsHandle: true, handleToken: 'email', urlTemplate: null, prefix: '', cta: 'email' },
+  WEBSITE: { key: 'WEBSITE', name: 'Site', nameKey: 'platform.name.WEBSITE', path: GLOBE_PATH, color: '#34C759', gradient: g('#5e5ce6', '#3634a3'), acceptsHandle: false, handleToken: 'siteHost', urlTemplate: 'https://{handle}', prefix: '', cta: 'site' },
+  CUSTOM: { key: 'CUSTOM', name: 'Link', nameKey: 'platform.name.CUSTOM', path: LINK_PATH, color: '#8E8E93', gradient: g('#a2a2a8', '#636366'), acceptsHandle: false, handleToken: null, urlTemplate: 'https://', prefix: '', cta: 'link' },
 };
 
 export const PLATFORM_LIST: PlatformMeta[] = Object.values(PLATFORM_META);

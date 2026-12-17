@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { I18nService } from '../../core/i18n/i18n.service';
 import qrcode from 'qrcode-generator';
 
 const QUIET = 2;
@@ -14,7 +15,7 @@ interface Shape {
   selector: 'app-pix-qr',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <svg [attr.viewBox]="viewBox()" role="img" aria-label="Código Pix para pagamento" preserveAspectRatio="xMidYMid meet">
+    <svg [attr.viewBox]="viewBox()" role="img" [attr.aria-label]="t('pixQr.aria')" preserveAspectRatio="xMidYMid meet">
       <rect class="ground" [attr.width]="size()" [attr.height]="size()" rx="2" />
       <g class="dots">
         @for (dot of dots(); track dot.x + ':' + dot.y) {
@@ -69,6 +70,7 @@ interface Shape {
   `,
 })
 export class PixQr {
+  readonly t = inject(I18nService).t;
   readonly payload = input.required<string>();
 
   private readonly model = computed(() => {

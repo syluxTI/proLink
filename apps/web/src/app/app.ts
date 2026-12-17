@@ -5,14 +5,17 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
 import { Toasts } from './shared/toast/toast';
 import { ThemeSwitch } from './shared/theme-switch/theme-switch';
+import { LocaleSwitch } from './shared/locale-switch/locale-switch';
+import { SeoService } from './core/i18n/seo.service';
 
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, Toasts, ThemeSwitch],
+  imports: [RouterOutlet, Toasts, ThemeSwitch, LocaleSwitch],
   template: `
     @if (showChrome()) {
       <app-theme-switch />
+      <app-locale-switch />
     }
     <router-outlet />
     <app-toasts />
@@ -22,6 +25,7 @@ export class App {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly document = inject(DOCUMENT);
+  private readonly seo = inject(SeoService);
 
   private readonly navigation = toSignal(
     this.router.events.pipe(

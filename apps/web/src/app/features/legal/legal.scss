@@ -57,7 +57,7 @@
 
   li {
     position: relative;
-    padding-left: 18px;
+    padding-inline-start: 18px;
     font-size: 14px;
     line-height: 1.65;
     color: var(--text-2);
@@ -67,7 +67,7 @@
   li::before {
     content: '';
     position: absolute;
-    left: 0;
+    inset-inline-start: 0;
     top: 9px;
     width: 4px;
     height: 4px;
@@ -89,4 +89,16 @@
   .desktop-only {
     display: none;
   }
+}
+
+.loading {
+  display: grid;
+  place-items: center;
+  min-height: 50vh;
+}
+
+.intro .notice {
+  margin-top: 6px;
+  color: var(--text-3);
+  max-width: 62ch;
 }

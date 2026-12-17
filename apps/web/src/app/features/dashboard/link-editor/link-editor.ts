@@ -3,7 +3,10 @@ import { animate, spring, stagger, utils } from 'animejs';
 import { MotionService } from '../../../core/motion/motion';
 import { FormsModule } from '@angular/forms';
 import type { CreateLinkPayload, Link, Platform } from '../../../core/api/api.types';
+import { I18nService } from '../../../core/i18n/i18n.service';
+import { PlatformTextService } from '../../../core/platforms/platform-text';
 import { PLATFORM_LIST, platformMeta } from '../../../core/platforms/platforms';
+import { MAX_VIDEO_SECONDS } from '../../../core/api/uploads.service';
 import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
 import { ImagePicker } from '../../../shared/image-picker/image-picker';
 
@@ -22,15 +25,15 @@ export interface LinkEditorResult {
   },
   template: `
     <div class="scrim" (click)="cancel.emit()"></div>
-    <div class="sheet" role="dialog" aria-modal="true" [attr.aria-label]="link() ? 'Editar link' : 'Adicionar rede'">
+    <div class="sheet" role="dialog" aria-modal="true" [attr.aria-label]="t(link() ? 'linkEditor.aria.edit' : 'linkEditor.aria.add')">
       <span class="grabber" aria-hidden="true"></span>
       @if (!platform()) {
-        <h2>Qual rede você quer adicionar?</h2>
+        <h2>{{ t('linkEditor.chooseTitle') }}</h2>
         <div class="platform-grid">
           @for (item of platforms; track item.key) {
             <button type="button" class="platform" (click)="choose(item.key)">
               <app-platform-icon [platform]="item.key" [size]="52" />
-              <span>{{ item.name }}</span>
+              <span>{{ platformText.name(item) }}</span>
             </button>
           }
         </div>
@@ -38,51 +41,51 @@ export interface LinkEditorResult {
         <form (ngSubmit)="submit()" class="form">
           <div class="head">
             @if (!link()) {
-              <button type="button" class="back" (click)="platform.set(null)" aria-label="Voltar para a lista de redes">‹</button>
+              <button type="button" class="back" (click)="platform.set(null)" [attr.aria-label]="t('linkEditor.backToList')">‹</button>
             }
             <app-platform-icon [platform]="platform()!" [size]="44" />
             <div>
-              <h2>{{ meta().name }}</h2>
-              <p class="muted small">{{ link() ? 'Edite os dados do link.' : 'Preencha os dados do link.' }}</p>
+              <h2>{{ platformText.name(meta()) }}</h2>
+              <p class="muted small">{{ t(link() ? 'linkEditor.subtitleEdit' : 'linkEditor.subtitleNew') }}</p>
             </div>
           </div>
 
           @if (meta().acceptsHandle) {
             <div class="field">
-              <label for="le-handle">{{ platform() === 'WHATSAPP' ? 'Número com DDI' : platform() === 'EMAIL' ? 'E-mail' : 'Usuário' }}</label>
+              <label for="le-handle">{{ handleLabel() }}</label>
               <div class="prefixed">
                 @if (meta().prefix) {
                   <span class="prefix">{{ meta().prefix }}</span>
                 }
-                <input id="le-handle" name="handle" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" [ngModel]="handle()" (ngModelChange)="handle.set($event)" [placeholder]="meta().handlePlaceholder" />
+                <input id="le-handle" name="handle" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" [ngModel]="handle()" (ngModelChange)="handle.set($event)" [placeholder]="platformText.handlePlaceholder(meta())" />
               </div>
               @if (platform() !== 'EMAIL') {
-                <span class="hint">Geramos a URL automaticamente. Se preferir, informe a URL completa abaixo.</span>
+                <span class="hint">{{ t('linkEditor.handleHint') }}</span>
               }
             </div>
           }
 
           @if (platform() !== 'EMAIL') {
             <div class="field">
-              <label for="le-url">URL {{ meta().acceptsHandle ? '(opcional)' : '' }}</label>
-              <input id="le-url" name="url" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" [ngModel]="url()" (ngModelChange)="url.set($event)" [placeholder]="meta().urlPlaceholder" />
+              <label for="le-url">{{ t('linkEditor.url') }} {{ meta().acceptsHandle ? t('linkEditor.urlOptional') : '' }}</label>
+              <input id="le-url" name="url" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" [ngModel]="url()" (ngModelChange)="url.set($event)" [placeholder]="platformText.urlPlaceholder(meta())" />
             </div>
           }
 
           <div class="field">
-            <label>Capa da telinha <span class="opt">opcional</span></label>
-            <app-image-picker kind="cover" placeholder="Imagem ou vídeo da telinha" [allowVideo]="true" [value]="cover()" [muted]="coverMuted()" (valueChange)="cover.set($event)" (mutedChange)="coverMuted.set($event)">
-              <button type="button" class="btn btn-sm loopgate-ai" (click)="submit(true)" [disabled]="!canSubmit() || busy()" title="O LoopGate AI acessa o link, analisa o conteúdo e monta um trailer ultrarrápido">
+            <label>{{ t('linkEditor.cover') }} <span class="opt">{{ t('common.optional') }}</span></label>
+            <app-image-picker kind="cover" [placeholder]="t('linkEditor.coverPlaceholder')" [allowVideo]="true" [value]="cover()" [muted]="coverMuted()" (valueChange)="cover.set($event)" (mutedChange)="coverMuted.set($event)">
+              <button type="button" class="btn btn-sm loopgate-ai" (click)="submit(true)" [disabled]="!canSubmit() || busy()" [title]="t('linkEditor.aiTitle')">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8L12 3zm6.5 10l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3z" fill="currentColor"/></svg>
-                Deixe com o LoopGate AI
+                {{ t('linkEditor.ai') }}
               </button>
             </app-image-picker>
-            <span class="hint">Vídeo de até 10 s roda em loop na telinha; o botão de áudio define se toca com som. Ou deixe o LoopGate AI analisar o link e criar um trailer ultrarrápido.</span>
+            <span class="hint">{{ t('linkEditor.coverHint', { seconds: maxVideoSeconds }) }}</span>
           </div>
 
           <div class="field">
-            <label for="le-label">Nome do botão <span class="opt">opcional</span></label>
-            <input id="le-label" name="label" type="text" maxlength="60" [ngModel]="label()" (ngModelChange)="label.set($event)" [placeholder]="meta().name" />
+            <label for="le-label">{{ t('linkEditor.label') }} <span class="opt">{{ t('common.optional') }}</span></label>
+            <input id="le-label" name="label" type="text" maxlength="60" [ngModel]="label()" (ngModelChange)="label.set($event)" [placeholder]="platformText.name(meta())" />
           </div>
 
           @if (error(); as message) {
@@ -90,8 +93,10 @@ export interface LinkEditorResult {
           }
 
           <div class="actions">
-            <button type="button" class="btn btn-secondary" (click)="cancel.emit()">Cancelar</button>
-            <button type="submit" class="btn btn-primary" [disabled]="!canSubmit() || busy()">{{ busy() ? 'Salvando…' : link() ? 'Salvar' : 'Adicionar' }}</button>
+            <button type="button" class="btn btn-secondary" (click)="cancel.emit()">{{ t('common.cancel') }}</button>
+            <button type="submit" class="btn btn-primary" [disabled]="!canSubmit() || busy()">
+              {{ busy() ? t('common.saving') : link() ? t('common.save') : t('common.add') }}
+            </button>
           </div>
         </form>
       }
@@ -108,6 +113,10 @@ export class LinkEditor {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly motion = inject(MotionService);
+  readonly platformText = inject(PlatformTextService);
+  readonly i18n = inject(I18nService);
+  readonly t = this.i18n.t;
+  readonly maxVideoSeconds = MAX_VIDEO_SECONDS;
 
   readonly platforms = PLATFORM_LIST;
   readonly platform = signal<Platform | null>(null);
@@ -118,6 +127,12 @@ export class LinkEditor {
   readonly coverMuted = signal(true);
 
   readonly meta = computed(() => platformMeta(this.platform() ?? 'CUSTOM'));
+  readonly handleLabel = computed(() => {
+    const platform = this.platform();
+    if (platform === 'WHATSAPP') return this.t('linkEditor.handle.phone');
+    if (platform === 'EMAIL') return this.t('linkEditor.handle.email');
+    return this.t('linkEditor.handle.user');
+  });
   readonly canSubmit = computed(() => {
     const platform = this.platform();
     if (!platform) return false;

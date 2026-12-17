@@ -141,7 +141,7 @@
   min-height: 0;
   border-radius: 18px;
   opacity: 0;
-  text-align: left;
+  text-align: start;
   transition: transform 0.4s var(--ease);
 
   &:active {
@@ -157,7 +157,10 @@
 
 .foot {
   display: flex;
+  align-items: center;
   justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
   padding-top: 10px;
 
   .badge {

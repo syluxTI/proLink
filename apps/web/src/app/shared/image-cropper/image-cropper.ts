@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { I18nService } from '../../core/i18n/i18n.service';
 
 const MAX_OUTPUT = 1600;
 const MAX_ZOOM = 4;
@@ -9,10 +10,10 @@ const MAX_ZOOM = 4;
   host: { '(window:keydown.escape)': 'cancel.emit()' },
   template: `
     <div class="scrim" (click)="cancel.emit()"></div>
-    <section class="sheet" role="dialog" aria-modal="true" aria-label="Enquadrar imagem">
+    <section class="sheet" role="dialog" aria-modal="true" [attr.aria-label]="t('cropper.aria')">
       <header>
-        <h2>Enquadre a imagem</h2>
-        <p>Arraste para escolher o que aparece. Use a barra ou a roda do mouse para aproximar.</p>
+        <h2>{{ t('cropper.title') }}</h2>
+        <p>{{ t('cropper.hint') }}</p>
       </header>
 
       <div
@@ -40,13 +41,13 @@ const MAX_ZOOM = 4;
       </div>
 
       <label class="zoom">
-        <span class="sr-only">Aproximação</span>
+        <span class="sr-only">{{ t('cropper.zoom') }}</span>
         <input type="range" min="1" [max]="maxZoom" step="0.01" [value]="zoom()" (input)="setZoom($event)" />
       </label>
 
       <div class="actions">
-        <button type="button" class="btn btn-ghost" (click)="cancel.emit()">Cancelar</button>
-        <button type="button" class="btn btn-primary" (click)="apply()" [disabled]="!loaded()">Usar imagem</button>
+        <button type="button" class="btn btn-ghost" (click)="cancel.emit()">{{ t('common.cancel') }}</button>
+        <button type="button" class="btn btn-primary" (click)="apply()" [disabled]="!loaded()">{{ t('cropper.apply') }}</button>
       </div>
     </section>
   `,
@@ -145,6 +146,7 @@ const MAX_ZOOM = 4;
   `,
 })
 export class ImageCropper {
+  readonly t = inject(I18nService).t;
   readonly file = input.required<File>();
   readonly aspect = input(1);
   readonly round = input(false);

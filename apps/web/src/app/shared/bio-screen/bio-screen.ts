@@ -4,7 +4,9 @@ import { animate, spring, stagger, utils } from 'animejs';
 import type { PublicLink, Theme } from '../../core/api/api.types';
 import type { PageBackground } from '../../core/api/trailer.types';
 import { BioBackground } from '../bio-background/bio-background';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { MotionService } from '../../core/motion/motion';
+import { PlatformTextService } from '../../core/platforms/platform-text';
 import { displayHandle, platformMeta } from '../../core/platforms/platforms';
 import { MiniScreen } from '../mini-screen/mini-screen';
 import { PlatformIcon } from '../platform-icon/platform-icon';
@@ -53,7 +55,7 @@ export interface BioData {
           <div class="avatar placeholder">{{ initials() }}</div>
         }
         <div class="who">
-          <h1 class="name">{{ data().displayName || 'Seu nome' }}</h1>
+          <h1 class="name">{{ data().displayName || i18n.t('bio.yourName') }}</h1>
           @if (data().headline) {
             <p class="headline">{{ data().headline }}</p>
           }
@@ -83,26 +85,26 @@ export interface BioData {
               role="listitem"
               [style.animation-delay.ms]="($index % 3) * -140"
             >
-              <button type="button" class="tile-btn" (click)="open(link, $event)" [attr.aria-label]="(editable() ? 'Editar ' : 'Abrir ') + labelFor(link)">
+              <button type="button" class="tile-btn" (click)="open(link, $event)" [attr.aria-label]="i18n.t(editable() ? 'bio.editAria' : 'bio.openAria', { label: labelFor(link) })">
                 <app-mini-screen [link]="link" [playing]="!editable() && opened() === null" />
               </button>
               @if (editable()) {
-                <button type="button" class="badge remove" (click)="remove.emit(link)" aria-label="Remover">
+                <button type="button" class="badge remove" (click)="remove.emit(link)" [attr.aria-label]="i18n.t('common.remove')">
                   <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
                 </button>
-                <button type="button" class="badge size" (click)="cycleSize.emit(link)" aria-label="Mudar tamanho">
+                <button type="button" class="badge size" (click)="cycleSize.emit(link)" [attr.aria-label]="i18n.t('bio.resizeAria')">
                   <svg viewBox="0 0 24 24"><path d="M9 5H5v4m10-4h4v4M9 19H5v-4m10 4h4v-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
-                <button type="button" class="badge magic" [class.has]="link.trailer" (click)="trailerRequest.emit(link)" aria-label="Trailer com Claude">
+                <button type="button" class="badge magic" [class.has]="link.trailer" (click)="trailerRequest.emit(link)" [attr.aria-label]="i18n.t('bio.trailerAria')">
                   <svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8L12 3zm6.5 10l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3z" fill="currentColor"/></svg>
                 </button>
               }
             </div>
           }
           @if (editable()) {
-            <button type="button" class="tile add size-S" (click)="add.emit()" aria-label="Adicionar rede">
+            <button type="button" class="tile add size-S" (click)="add.emit()" [attr.aria-label]="i18n.t('bio.addNetwork')">
               <span>+</span>
-              <small>Adicionar</small>
+              <small>{{ i18n.t('common.add') }}</small>
             </button>
           }
         </div>
@@ -113,16 +115,16 @@ export interface BioData {
               <span></span>
             }
           </div>
-          <p>Suas redes vão aparecer aqui.</p>
+          <p>{{ i18n.t('bio.emptyLinks') }}</p>
         </div>
       }
 
       <footer class="dock">
-        <button type="button" class="dock-btn" (click)="share.emit(); bounce($event)" aria-label="Compartilhar página">
+        <button type="button" class="dock-btn" (click)="share.emit(); bounce($event)" [attr.aria-label]="i18n.t('bio.shareAria')">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l4 4h-3v8h-2V7H8l4-4zm-7 9h2v7h10v-7h2v9H5v-9z"/></svg>
         </button>
         <span class="dock-handle">{{ '@' + (data().username || 'voce') }}</span>
-        <button type="button" class="dock-btn" (click)="copy.emit(); bounce($event)" aria-label="Copiar link da página">
+        <button type="button" class="dock-btn" (click)="copy.emit(); bounce($event)" [attr.aria-label]="i18n.t('bio.copyAria')">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7V5a2 2 0 012-2h9a2 2 0 012 2v9a2 2 0 01-2 2h-2v-2h2V5h-9v2H8zm-3 2h9a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2v-9a2 2 0 012-2zm0 2v9h9v-9H5z"/></svg>
         </button>
       </footer>
@@ -133,7 +135,7 @@ export interface BioData {
         <div class="app-top">
           <button type="button" class="back" (click)="close()">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            Início
+            {{ i18n.t('common.home') }}
           </button>
         </div>
         <div class="app-hero">
@@ -148,10 +150,10 @@ export interface BioData {
           <p class="handle hero-handle">{{ handleFor(link) }}</p>
         </div>
         <div class="sheet">
-          <p class="sheet-title">{{ data().displayName }} no {{ metaFor(link).name }}</p>
+          <p class="sheet-title">{{ i18n.t('bio.profileOn', { name: data().displayName, platform: platformText.name(link.platform) }) }}</p>
           <p class="sheet-url">{{ prettyUrl(link.url) }}</p>
           <a class="cta" [href]="link.url" target="_blank" rel="noopener noreferrer nofollow" (click)="linkOpen.emit(link)">
-            {{ metaFor(link).cta }}
+            {{ platformText.cta(link.platform) }}
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </a>
         </div>
@@ -179,7 +181,8 @@ export class BioScreen {
 
   readonly opened = signal<PublicLink | null>(null);
   readonly origin = signal('50% 60%');
-  readonly time = signal(formatTime(new Date()));
+  readonly time = computed(() => this.i18n.formatTime(this.clock()));
+  private readonly clock = signal(new Date());
 
   readonly isLight = computed(() => this.data().theme === 'LIGHT');
   readonly initials = computed(() =>
@@ -192,11 +195,13 @@ export class BioScreen {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly motion = inject(MotionService);
+  readonly i18n = inject(I18nService);
+  readonly platformText = inject(PlatformTextService);
   private closing = false;
   private lastLinkIds = '';
 
   constructor() {
-    const tick = setInterval(() => this.time.set(formatTime(new Date())), 30_000);
+    const tick = setInterval(() => this.clock.set(new Date()), 30_000);
     if (typeof tick === 'object' && 'unref' in tick) (tick as { unref(): void }).unref();
 
     afterRenderEffect(() => {
@@ -325,6 +330,4 @@ export class BioScreen {
   }
 }
 
-function formatTime(date: Date): string {
-  return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-}
+

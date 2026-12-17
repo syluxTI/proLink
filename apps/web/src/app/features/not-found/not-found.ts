@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { Texture } from '../../shared/texture/texture';
 
 @Component({
@@ -9,12 +10,12 @@ import { Texture } from '../../shared/texture/texture';
   template: `
     <main class="page">
       <app-texture />
-      <p class="eyebrow">Fora da malha · 404</p>
-      <h1>Essa página não existe.</h1>
-      <p class="muted">O endereço pode estar errado ou a página ainda não foi criada.</p>
+      <p class="eyebrow">{{ t('notFound.eyebrow') }}</p>
+      <h1>{{ t('notFound.title') }}</h1>
+      <p class="muted">{{ t('notFound.text') }}</p>
       <div class="row">
-        <a routerLink="/" class="btn btn-secondary">Início</a>
-        <a routerLink="/entrar" class="btn btn-primary">Criar essa página</a>
+        <a routerLink="/" class="btn btn-secondary">{{ t('common.home') }}</a>
+        <a routerLink="/entrar" class="btn btn-primary">{{ t('notFound.create') }}</a>
       </div>
     </main>
   `,
@@ -51,4 +52,6 @@ import { Texture } from '../../shared/texture/texture';
     }
   `,
 })
-export class NotFound {}
+export class NotFound {
+  readonly t = inject(I18nService).t;
+}
