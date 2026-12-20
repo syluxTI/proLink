@@ -52,7 +52,28 @@ export function nextTileSize(current: TileSize): TileSize {
   return order[(order.indexOf(current) + 1) % order.length]!;
 }
 
-export type BackgroundStyle = 'AURORA' | 'GRADIENT' | 'SOLID' | 'IMAGE';
+export type BackgroundStyle =
+  | 'SOLID'
+  | 'GRADIENT'
+  | 'MESH'
+  | 'AURORA'
+  | 'DUOTONE'
+  | 'BAUHAUS'
+  | 'MEMPHIS'
+  | 'GRID'
+  | 'WAVES'
+  | 'OPART'
+  | 'LOWPOLY'
+  | 'ISOMETRIC'
+  | 'GLASS'
+  | 'CLAY'
+  | 'CYBERPUNK'
+  | 'KRAFT'
+  | 'GRAIN'
+  | 'HALFTONE'
+  | 'GRUNGE'
+  | 'BOKEH'
+  | 'IMAGE';
 
 export interface PageBackground {
   style: BackgroundStyle;
@@ -63,11 +84,30 @@ export interface PageBackground {
 }
 
 export const BACKGROUND_STYLES: { value: BackgroundStyle; labelKey: string }[] = [
-  { value: 'AURORA', labelKey: 'background.style.AURORA' },
-  { value: 'GRADIENT', labelKey: 'background.style.GRADIENT' },
   { value: 'SOLID', labelKey: 'background.style.SOLID' },
+  { value: 'GRADIENT', labelKey: 'background.style.GRADIENT' },
+  { value: 'MESH', labelKey: 'background.style.MESH' },
+  { value: 'AURORA', labelKey: 'background.style.AURORA' },
+  { value: 'DUOTONE', labelKey: 'background.style.DUOTONE' },
+  { value: 'BAUHAUS', labelKey: 'background.style.BAUHAUS' },
+  { value: 'MEMPHIS', labelKey: 'background.style.MEMPHIS' },
+  { value: 'GRID', labelKey: 'background.style.GRID' },
+  { value: 'WAVES', labelKey: 'background.style.WAVES' },
+  { value: 'OPART', labelKey: 'background.style.OPART' },
+  { value: 'LOWPOLY', labelKey: 'background.style.LOWPOLY' },
+  { value: 'ISOMETRIC', labelKey: 'background.style.ISOMETRIC' },
+  { value: 'GLASS', labelKey: 'background.style.GLASS' },
+  { value: 'CLAY', labelKey: 'background.style.CLAY' },
+  { value: 'CYBERPUNK', labelKey: 'background.style.CYBERPUNK' },
+  { value: 'KRAFT', labelKey: 'background.style.KRAFT' },
+  { value: 'GRAIN', labelKey: 'background.style.GRAIN' },
+  { value: 'HALFTONE', labelKey: 'background.style.HALFTONE' },
+  { value: 'GRUNGE', labelKey: 'background.style.GRUNGE' },
+  { value: 'BOKEH', labelKey: 'background.style.BOKEH' },
   { value: 'IMAGE', labelKey: 'background.style.IMAGE' },
 ];
+
+export const BACKGROUND_STYLE_VALUES: BackgroundStyle[] = BACKGROUND_STYLES.map((style) => style.value);
 
 export const BACKGROUND_PRESETS: { nameKey: string; colors: string[] }[] = [
   { nameKey: 'background.preset.midnight', colors: ['#0A84FF', '#5E5CE6', '#000000'] },

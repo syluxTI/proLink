@@ -106,7 +106,7 @@ export const legalEn: LegalLibrary = {
         bullets: [
           'Trial: BRL 0.00 for 30 days, with the public page online for the whole period.',
           'Monthly: BRL 27.00 per month.',
-          'Annual: BRL 270.00 per year, with extended customization and managed paid traffic up to the limit stated on the pricing page.',
+          'Annual: BRL 270.00 per year, with extended customization. Paid traffic credit is not a fixed allowance: it is earned through the referral programme described on the pricing page and in the dashboard.',
         ],
       },
       {

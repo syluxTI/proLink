@@ -21,6 +21,7 @@ export type Platform =
   | 'WEBSITE'
   | 'CUSTOM';
 
+import type { PageLayout } from '../layout/page-layout';
 import type { LinkPreview, LinkTrailer, PageBackground, TileSize, TrailerScript } from './trailer.types';
 
 export type Theme = 'LIGHT' | 'DARK' | 'SYSTEM';
@@ -78,6 +79,7 @@ export interface Profile {
   accentColor: string;
   tasteNotes: string | null;
   background: PageBackground | null;
+  layout: PageLayout | null;
   isPublished: boolean;
   views: number;
   createdAt: string;
@@ -110,6 +112,7 @@ export interface PublicPage {
   theme: Theme;
   accentColor: string;
   background: PageBackground | null;
+  layout: PageLayout | null;
   links: PublicLink[];
 }
 
@@ -124,6 +127,7 @@ export interface CreateProfilePayload {
   isPublished?: boolean;
   tasteNotes?: string | null;
   background?: PageBackground | null;
+  layout?: PageLayout | null;
 }
 
 export type UpdateProfilePayload = Partial<CreateProfilePayload>;

@@ -24,7 +24,9 @@ export interface AppEnv {
   publicUrl: string;
   pix: { key?: string; receiver?: string; bank: string; city: string; postalCode?: string };
   geo: { providerUrl?: string; providerToken?: string; cacheTtlMinutes: number };
-  annualTrafficBudgetCents: number;
+  referral: { rewardCents: number; rewardPlan: 'MONTHLY' };
+  trafficReachPerBrl: number;
+  trafficMinCampaignCents: number;
   trialDays: number;
   payments: {
     enabled: boolean;
@@ -168,7 +170,9 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
       providerToken: raw.GEOIP_TOKEN?.trim() || undefined,
       cacheTtlMinutes: int(raw, 'GEOIP_CACHE_TTL_MINUTES', 720),
     },
-    annualTrafficBudgetCents: int(raw, 'ANNUAL_TRAFFIC_BUDGET_CENTS', 30000),
+    referral: { rewardCents: int(raw, 'REFERRAL_REWARD_CENTS', 2000), rewardPlan: 'MONTHLY' },
+    trafficReachPerBrl: int(raw, 'TRAFFIC_REACH_PER_BRL', 150),
+    trafficMinCampaignCents: int(raw, 'TRAFFIC_MIN_CAMPAIGN_CENTS', 2000),
     trialDays: int(raw, 'TRIAL_DAYS', 30),
     payments: {
       enabled: paymentsEnabled,

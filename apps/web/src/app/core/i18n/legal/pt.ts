@@ -106,7 +106,7 @@ export const legalPt: LegalLibrary = {
         bullets: [
           'Teste: R$ 0,00 por 30 dias, com a página pública no ar durante todo o período.',
           'Mensal: R$ 27,00 por mês.',
-          'Anual: R$ 270,00 por ano, com personalização estendida e gestão de tráfego pago até o limite informado na página de planos.',
+          'Anual: R$ 270,00 por ano, com personalização estendida. O crédito de tráfego pago não é fixo: ele é acumulado pelo programa de indicação, descrito na página de planos e no painel.',
         ],
       },
       {

@@ -5,6 +5,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { I18nService, type MessageParams, type TranslationKey } from './i18n.service';
+import { LocalizedRoutes } from './localized-routes';
 import { LOCALES, LOCALE_CODES, type LocaleCode } from './locales';
 
 interface SeoDescriptor {
@@ -23,6 +24,7 @@ export class SeoService {
   private readonly route = inject(ActivatedRoute);
   private readonly title = inject(Title);
   private readonly i18n = inject(I18nService);
+  private readonly urls = inject(LocalizedRoutes);
 
   private readonly override = signal<SeoDescriptor | null>(null);
 
@@ -119,16 +121,20 @@ export class SeoService {
       tag.remove();
     }
     for (const code of LOCALE_CODES) {
-      const url = new URL(view.location.href);
-      url.searchParams.delete('hl');
-      url.searchParams.set('lang', code);
-      this.link('alternate', url.toString(), code);
+      this.link('alternate', this.localizedHref(code), code);
     }
-    const base = new URL(view.location.href);
-    base.searchParams.delete('lang');
-    base.searchParams.delete('hl');
-    this.link('alternate', base.toString(), 'x-default');
+    this.link('alternate', this.localizedHref(null), 'x-default');
     this.document.documentElement.setAttribute('data-dir', LOCALES[active].dir);
+  }
+
+  private localizedHref(code: LocaleCode | null): string {
+    const view = this.document.defaultView!;
+    const translated = code ? this.urls.urlIn(code) : null;
+    const url = new URL(translated ?? view.location.href, view.location.origin);
+    url.searchParams.delete('hl');
+    if (code && !translated) url.searchParams.set('lang', code);
+    else url.searchParams.delete('lang');
+    return url.toString();
   }
 
   private link(rel: string, href: string, hreflang: string | null): void {

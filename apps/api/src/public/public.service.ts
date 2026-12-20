@@ -27,6 +27,7 @@ export class PublicService {
         theme: true,
         accentColor: true,
         background: true,
+        layout: true,
         isPublished: true,
         links: {
           where: { isActive: true },

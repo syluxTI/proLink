@@ -79,9 +79,9 @@ import type { LocaleCode } from '../../core/i18n/locales';
       height: 34px;
       padding-inline: 14px;
       background: var(--page-surface, var(--glass));
-      border-color: var(--page-border, var(--line));
+      box-shadow: 0 0 0 1px var(--page-border, var(--line)), var(--edge-soft), none;
       color: var(--page-text-2, var(--text-2));
-      box-shadow: none;
+      
     }
     :host(.inline) .menu {
       top: auto;
@@ -99,8 +99,8 @@ import type { LocaleCode } from '../../core/i18n/locales';
       background: var(--glass);
       backdrop-filter: blur(26px) saturate(180%);
       -webkit-backdrop-filter: blur(26px) saturate(180%);
-      border: 1px solid var(--line);
-      box-shadow: inset 0 1px 0 var(--film-edge), var(--shadow-s);
+      box-shadow: var(--edge-soft), inset 0 1px 0 var(--film-edge), var(--shadow-s);
+      
       color: var(--text-2);
       transition: color 0.35s var(--ease);
     }
@@ -130,8 +130,8 @@ import type { LocaleCode } from '../../core/i18n/locales';
       background: rgba(var(--bg-rgb), 0.86);
       backdrop-filter: blur(26px) saturate(180%);
       -webkit-backdrop-filter: blur(26px) saturate(180%);
-      border: 1px solid var(--line);
-      box-shadow: var(--shadow-m);
+      box-shadow: var(--edge-soft), var(--shadow-m);
+      
       animation: locale-in 0.3s var(--ease) both;
     }
     .option {

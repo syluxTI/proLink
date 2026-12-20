@@ -62,12 +62,12 @@
 
   &:hover {
     transform: translateY(-5px);
-    border-color: var(--border-strong);
+    box-shadow: 0 0 0 1px var(--border-strong), var(--edge-soft);
   }
 
   &.featured {
-    border-color: rgba(var(--fg-rgb), 0.28);
-    box-shadow: inset 0 1px 0 rgba(var(--fg-rgb), 0.2), 0 44px 140px rgba(var(--shadow-rgb), var(--shadow-a-085, 0.85));
+    box-shadow: 0 0 0 1px rgba(var(--fg-rgb), 0.28), var(--edge-soft), inset 0 1px 0 rgba(var(--fg-rgb), 0.2), 0 14px 36px rgba(var(--shadow-rgb), var(--shadow-a-085, 0.85));
+    
   }
 
   .btn {
@@ -101,7 +101,7 @@
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--text-3);
-  border: 1px solid var(--line);
+  box-shadow: var(--edge-soft);
   border-radius: var(--radius-pill);
   padding: 4px 9px;
   line-height: 1;
@@ -111,7 +111,7 @@
 
 .plan:hover .tag {
   color: var(--text-2);
-  border-color: var(--border-strong);
+  box-shadow: 0 0 0 1px var(--border-strong), var(--edge-soft);
 }
 
 .tagline {
@@ -140,8 +140,12 @@
     color: var(--text-2);
   }
 
-  .equivalent {
-    padding-top: 6px;
+  .times {
+    font-size: 0.42em;
+    font-weight: 400;
+    letter-spacing: normal;
+    color: var(--text-2);
+    padding-inline-start: 2px;
   }
 }
 

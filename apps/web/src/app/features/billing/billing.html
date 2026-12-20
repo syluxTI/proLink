@@ -1,5 +1,5 @@
 <app-top-nav>
-  <a routerLink="/app" class="btn btn-ghost btn-sm">{{ t('nav.panel') }}</a>
+  <a [routerLink]="urls.dashboard()" class="btn btn-ghost btn-sm">{{ t('nav.panel') }}</a>
 </app-top-nav>
 
 <app-texture />
@@ -11,7 +11,7 @@
     <div class="card error-card">
       <h2>{{ t('common.oops') }}</h2>
       <p class="muted">{{ message }}</p>
-      <a routerLink="/app" class="btn btn-secondary">{{ t('billing.backToDashboard') }}</a>
+      <a [routerLink]="urls.dashboard()" class="btn btn-secondary">{{ t('billing.backToDashboard') }}</a>
     </div>
   } @else {
     <header class="head">
@@ -19,8 +19,20 @@
         <p class="eyebrow">{{ t('billing.eyebrow') }}</p>
         <h1>{{ t('billing.title') }}</h1>
       </div>
-      <a routerLink="/planos" class="btn btn-ghost btn-sm">{{ t('billing.compare') }}</a>
+      <a [routerLink]="urls.plans()" class="btn btn-ghost btn-sm">{{ t('billing.compare') }}</a>
     </header>
+
+    @if (blocked(); as lock) {
+      <section class="card locked" role="alert">
+        <span class="lock-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M7 10.5V8a5 5 0 0 1 10 0v2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /><rect x="4.6" y="10.5" width="14.8" height="9.4" rx="3" stroke="currentColor" stroke-width="1.7" /></svg>
+        </span>
+        <div>
+          <h2>{{ lock.title }}</h2>
+          <p class="muted">{{ lock.text }}</p>
+        </div>
+      </section>
+    }
 
     @if (subscription(); as sub) {
       <section class="card status" [class.expired]="sub.status === 'EXPIRED' || sub.status === 'CANCELED'">
@@ -68,7 +80,12 @@
               <h3>{{ planText.name(plan.code, plan.name) }}</h3>
               <p class="muted">{{ planText.tagline(plan) }}</p>
             </header>
-            <p class="amount">{{ price(plan) }}<span class="period"> {{ planText.period(plan) }}</span></p>
+            <p class="amount">
+              {{ planText.headlineAmount(plan) }}<span class="period"> {{ planText.headlineSuffix(plan) ?? planText.period(plan) }}</span>
+            </p>
+            @if (planText.totalCaption(plan); as caption) {
+              <p class="price-note">{{ caption }}</p>
+            }
             <ul>
               @for (feature of planText.features(plan); track feature) {
                 <li>{{ feature }}</li>
@@ -106,7 +123,7 @@
               @for (item of history(); track item.id) {
                 <tr>
                   <td class="mono">{{ item.reference }}</td>
-                  <td>{{ planText.name(item.plan, item.planName) }}</td>
+                  <td>{{ item.plan ? planText.name(item.plan, item.planName) : t('credits.eyebrow') }}</td>
                   <td>{{ i18n.formatCurrency(item.amountCents) }}</td>
                   <td>{{ t('billing.order.' + item.status) }}</td>
                   <td>{{ i18n.formatDateTime(item.paidAt ?? item.createdAt) }}</td>

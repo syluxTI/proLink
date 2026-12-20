@@ -46,7 +46,7 @@ import { TrailerPlayer } from '../trailer-player/trailer-player';
       border-radius: 18px;
       overflow: hidden;
       background: #0b0b0d;
-      border: 1px solid var(--brand-line, var(--brand));
+      box-shadow: var(--edge-soft);
       box-sizing: border-box;
       transition: box-shadow 0.35s var(--ease);
       container-type: inline-size;

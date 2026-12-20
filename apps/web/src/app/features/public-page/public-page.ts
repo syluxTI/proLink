@@ -8,6 +8,8 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { SeoService } from '../../core/i18n/seo.service';
 import { PlatformTextService } from '../../core/platforms/platform-text';
 import { defaultBackground } from '../../core/api/trailer.types';
+import { normalizeLayout, type MediaSlot } from '../../core/layout/page-layout';
+import { BrandTitle } from '../../shared/brand-title/brand-title';
 import { MotionService } from '../../core/motion/motion';
 import { brandLine, displayHandle, platformMeta } from '../../core/platforms/platforms';
 import { BioBackground } from '../../shared/bio-background/bio-background';
@@ -31,7 +33,7 @@ interface HeroMedia {
 @Component({
   selector: 'app-public-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, BioBackground, MiniScreen, PlatformIcon, TrailerPlayer, RichText, LocaleSwitch],
+  imports: [RouterLink, BioBackground, BrandTitle, MiniScreen, PlatformIcon, TrailerPlayer, RichText, LocaleSwitch],
   host: {
     '[style.--accent]': 'page()?.accentColor ?? null',
     '[style.--accent-ink]': 'accentInk()',
@@ -80,6 +82,25 @@ export class PublicPage {
     return lum * (1 - bg.overlay) > 0.5;
   });
   readonly accentInk = computed(() => readableInk(this.page()?.accentColor ?? '#0066FF'));
+  readonly pageLayout = computed(() => {
+    const data = this.page();
+    return data?.layout ? normalizeLayout(data.layout, data.accentColor) : null;
+  });
+  readonly heroImage = computed(() => this.pageLayout()?.hero.imageUrl ?? null);
+  readonly brandText = computed(() => this.pageLayout()?.title.text?.trim() || null);
+  readonly slots = computed<MediaSlot[]>(() => this.pageLayout()?.slots ?? []);
+  readonly iconStyle = computed(() => this.pageLayout()?.icons ?? null);
+  readonly iconItems = computed(() => this.pageLayout()?.icons.items ?? []);
+  slotLink(slot: MediaSlot) {
+    if (slot.source !== 'AI' || !slot.platform) return null;
+    return this.page()?.links.find((link) => link.platform === slot.platform && link.trailer) ?? null;
+  }
+
+  readonly iconRadius = computed(() => {
+    const shape = this.iconStyle()?.shape ?? 'SQUIRCLE';
+    if (shape === 'ROUND') return '999px';
+    return shape === 'SQUARE' ? '8px' : '30%';
+  });
   readonly hero = computed<HeroMedia>(() => {
     const link = this.opened();
     const brand: HeroMedia = { kind: 'brand', url: null, muted: true };

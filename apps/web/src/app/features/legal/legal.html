@@ -36,7 +36,7 @@
 
     <footer class="foot">
       @if (other(); as alternate) {
-        <a [routerLink]="'/' + alternate.slug" class="btn btn-secondary btn-sm">{{ t('legal.readAlso', { document: alternate.eyebrow }) }}</a>
+        <a [routerLink]="alternateUrl()" class="btn btn-secondary btn-sm">{{ t('legal.readAlso', { document: alternate.eyebrow }) }}</a>
       }
       <span class="micro">{{ t('nav.copyright', { year: year }) }}</span>
     </footer>

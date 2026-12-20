@@ -6,7 +6,6 @@ export interface PlanEntitlements {
   customBackground: boolean;
   customDomain: boolean;
   prioritySupport: boolean;
-  paidTrafficBudgetCents: number;
 }
 
 export interface PlanDefinition {
@@ -18,6 +17,7 @@ export interface PlanDefinition {
   periodLabel: string;
   durationDays: number;
   highlight: boolean;
+  referralRewardCents: number;
   features: string[];
   entitlements: PlanEntitlements;
 }
@@ -25,7 +25,7 @@ export interface PlanDefinition {
 const MONTH_DAYS = 31;
 const YEAR_DAYS = 365;
 
-export function planCatalog(options: { trialDays: number; annualTrafficBudgetCents: number }): PlanDefinition[] {
+export function planCatalog(options: { trialDays: number; referralRewardCents: number }): PlanDefinition[] {
   return [
     {
       code: 'FREE_TRIAL',
@@ -36,6 +36,7 @@ export function planCatalog(options: { trialDays: number; annualTrafficBudgetCen
       periodLabel: `por ${options.trialDays} dias`,
       durationDays: options.trialDays,
       highlight: false,
+      referralRewardCents: options.referralRewardCents,
       features: [
         'Link público no ar durante todo o teste',
         'Até 8 redes na galeria',
@@ -48,7 +49,6 @@ export function planCatalog(options: { trialDays: number; annualTrafficBudgetCen
         customBackground: true,
         customDomain: false,
         prioritySupport: false,
-        paidTrafficBudgetCents: 0,
       },
     },
     {
@@ -60,6 +60,7 @@ export function planCatalog(options: { trialDays: number; annualTrafficBudgetCen
       periodLabel: 'por mês',
       durationDays: MONTH_DAYS,
       highlight: true,
+      referralRewardCents: options.referralRewardCents,
       features: [
         'Até 30 redes na galeria',
         'Trailers com IA sem limite de regeração',
@@ -72,22 +73,22 @@ export function planCatalog(options: { trialDays: number; annualTrafficBudgetCen
         customBackground: true,
         customDomain: false,
         prioritySupport: false,
-        paidTrafficBudgetCents: 0,
       },
     },
     {
       code: 'ANNUAL',
       name: 'Anual',
-      tagline: 'Ultra personalizável, com tráfego pago incluso.',
+      tagline: 'Ultra personalizável, com indicações valendo tráfego.',
       priceCents: 27000,
       period: 'YEAR',
       periodLabel: 'por ano',
       durationDays: YEAR_DAYS,
       highlight: false,
+      referralRewardCents: options.referralRewardCents,
       features: [
         'Redes ilimitadas e layout sob medida',
         'Domínio próprio apontado para a sua página',
-        `Tráfego pago gerenciado até ${formatBrl(options.annualTrafficBudgetCents)} por ano`,
+        `${formatBrl(options.referralRewardCents)} de tráfego pago a cada indicação que assinar`,
         'Atendimento prioritário e ajustes de design a pedido',
       ],
       entitlements: {
@@ -96,7 +97,6 @@ export function planCatalog(options: { trialDays: number; annualTrafficBudgetCen
         customBackground: true,
         customDomain: true,
         prioritySupport: true,
-        paidTrafficBudgetCents: options.annualTrafficBudgetCents,
       },
     },
   ];

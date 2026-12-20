@@ -65,10 +65,61 @@ enum OrderStatus {
   CANCELED
 }
 
+enum OrderKind {
+  PLAN
+  TRAFFIC_CREDIT
+}
+
+enum CreditEntryKind {
+  PURCHASE
+  REFERRAL
+  HOLD
+  RELEASE
+  SPEND
+  REFUND
+  ADJUSTMENT
+}
+
+enum CampaignStatus {
+  DRAFT
+  REVIEW
+  SCHEDULED
+  RUNNING
+  PAUSED
+  FINISHED
+  REJECTED
+}
+
+enum AdChannel {
+  GOOGLE_ADS
+  YOUTUBE
+  INSTAGRAM
+  FACEBOOK
+}
+
+enum AdObjective {
+  TRAFFIC
+  REACH
+  VIEWS
+}
+
 enum PaymentKind {
   CREDIT
   DEBIT
   UNKNOWN
+}
+
+enum ReferralStatus {
+  VISITED
+  JOINED
+  CONVERTED
+}
+
+enum NotificationType {
+  REFERRAL_VISIT
+  REFERRAL_JOINED
+  REFERRAL_CONVERTED
+  REFERRAL_NUDGE
 }
 
 enum Platform {
@@ -96,23 +147,72 @@ enum Platform {
 }
 
 model User {
-  id            String         @id @default(uuid()) @db.Uuid
-  email         String         @unique
-  emailVerified Boolean        @default(false)
-  name          String?
-  avatarUrl     String?
-  role          Role           @default(USER)
-  lastLoginAt   DateTime?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  deletedAt     DateTime?
-  identities    Identity[]
-  profile       Profile?
-  refreshTokens RefreshToken[]
-  subscription  Subscription?
-  orders        Order[]
+  id                 String         @id @default(uuid()) @db.Uuid
+  email              String         @unique
+  emailVerified      Boolean        @default(false)
+  name               String?
+  avatarUrl          String?
+  role               Role           @default(USER)
+  lastLoginAt        DateTime?
+  referralCode       String?        @unique
+  trafficCreditCents Int            @default(0)
+  trafficHeldCents   Int            @default(0)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  deletedAt          DateTime?
+  identities         Identity[]
+  profile            Profile?
+  refreshTokens      RefreshToken[]
+  subscription       Subscription?
+  orders             Order[]
+  referrals          Referral[]     @relation("ReferralHost")
+  invitation         Referral?      @relation("ReferralGuest")
+  notifications      Notification[]
+  creditEntries      CreditEntry[]
+  campaigns          Campaign[]
 
   @@index([deletedAt])
+  @@index([referralCode])
+}
+
+model Referral {
+  id            String         @id @default(uuid()) @db.Uuid
+  code          String
+  hostId        String         @db.Uuid
+  host          User           @relation("ReferralHost", fields: [hostId], references: [id], onDelete: Cascade)
+  guestId       String?        @unique @db.Uuid
+  guest         User?          @relation("ReferralGuest", fields: [guestId], references: [id], onDelete: SetNull)
+  status        ReferralStatus @default(VISITED)
+  visitorKey    String?
+  rewardCents   Int            @default(0)
+  nudgeCount    Int            @default(0)
+  nudgedAt      DateTime?
+  visitedAt     DateTime       @default(now())
+  joinedAt      DateTime?
+  convertedAt   DateTime?
+  notifications Notification[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([hostId, status])
+  @@index([code, visitorKey])
+}
+
+model Notification {
+  id         String           @id @default(uuid()) @db.Uuid
+  userId     String           @db.Uuid
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type       NotificationType
+  titleKey   String
+  bodyKey    String
+  params     Json?
+  referralId String?          @db.Uuid
+  referral   Referral?        @relation(fields: [referralId], references: [id], onDelete: Cascade)
+  readAt     DateTime?
+  createdAt  DateTime         @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
 }
 
 model Identity {
@@ -140,6 +240,7 @@ model Profile {
   accentColor String   @default("#0066FF")
   tasteNotes  String?
   background  Json?
+  layout      Json?
   isPublished Boolean  @default(true)
   views       Int      @default(0)
   links       Link[]
@@ -235,12 +336,71 @@ model Subscription {
   @@index([status, currentPeriodEnd])
 }
 
+model CreditEntry {
+  id           String          @id @default(uuid()) @db.Uuid
+  userId       String          @db.Uuid
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind         CreditEntryKind
+  amountCents  Int
+  balanceAfter Int
+  heldAfter    Int             @default(0)
+  orderId      String?         @db.Uuid
+  campaignId   String?         @db.Uuid
+  campaign     Campaign?       @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  note         String?
+  createdAt    DateTime        @default(now())
+
+  @@index([userId, createdAt])
+  @@index([campaignId])
+}
+
+model Campaign {
+  id          String            @id @default(uuid()) @db.Uuid
+  userId      String            @db.Uuid
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status      CampaignStatus    @default(DRAFT)
+  videoLinkId String?           @db.Uuid
+  budgetCents Int               @default(0)
+  heldCents   Int               @default(0)
+  spentCents  Int               @default(0)
+  startsAt    DateTime?
+  endsAt      DateTime?
+  reviewNote  String?
+  submittedAt DateTime?
+  channels    CampaignChannel[]
+  entries     CreditEntry[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([userId, status])
+  @@index([status, updatedAt])
+}
+
+model CampaignChannel {
+  id          String      @id @default(uuid()) @db.Uuid
+  campaignId  String      @db.Uuid
+  campaign    Campaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  channel     AdChannel
+  active      Boolean     @default(false)
+  objective   AdObjective @default(TRAFFIC)
+  interests   String[]
+  utm         Boolean     @default(true)
+  utmCampaign String?
+  ga4Id       String?
+  googleAdsId String?
+  metaPixelId String?
+
+  @@unique([campaignId, channel])
+}
+
 model Order {
   id          String      @id @default(uuid()) @db.Uuid
   reference   String      @unique
   userId      String      @db.Uuid
   user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  plan        PlanCode
+  kind        OrderKind   @default(PLAN)
+  plan        PlanCode?
+  creditCents Int         @default(0)
   amountCents Int
   payerName   String
   payerKey    String

@@ -3,6 +3,7 @@ import { Injectable, computed, inject, isDevMode, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { API_URL } from '../api/api.config';
+import { ReferralsService } from '../api/referrals.service';
 import type { ProvidersResponse, SessionResponse, SessionUser } from '../api/api.types';
 
 export const SKIP_AUTH_REFRESH = new HttpContextToken<boolean>(() => false);
@@ -14,6 +15,7 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly apiUrl = inject(API_URL);
+  private readonly referrals = inject(ReferralsService);
 
   private readonly tokenSignal = signal<string | null>(null);
   private readonly userSignal = signal<SessionUser | null>(null);
@@ -46,11 +48,16 @@ export class AuthService {
   }
 
   async loginWithGoogle(idToken: string, nonce: string): Promise<SessionUser> {
-    return this.exchange('google', { idToken, nonce });
+    return this.exchange('google', { idToken, nonce, ...this.referralBody() });
   }
 
   async loginWithDev(email: string, name?: string): Promise<SessionUser> {
-    return this.exchange('dev', { email, ...(name ? { name } : {}) });
+    return this.exchange('dev', { email, ...(name ? { name } : {}), ...this.referralBody() });
+  }
+
+  private referralBody(): { referralCode?: string } {
+    const code = this.referrals.pending();
+    return code ? { referralCode: code } : {};
   }
 
   async refresh(): Promise<string | null> {
@@ -115,6 +122,7 @@ export class AuthService {
       }),
     );
     this.applySession(session);
+    this.referrals.forget();
     return session.user;
   }
 

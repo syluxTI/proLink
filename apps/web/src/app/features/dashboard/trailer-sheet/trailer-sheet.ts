@@ -14,6 +14,7 @@ import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, MiniScreen, PlatformIcon],
   host: {
+    popover: 'manual',
     '(keydown.escape)': 'cancel.emit()',
   },
   template: `
@@ -78,6 +79,16 @@ import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
   styleUrl: './trailer-sheet.scss',
 })
 export class TrailerSheet {
+  private readonly overlayHost = inject<ElementRef<HTMLElement & { showPopover?: () => void }>>(ElementRef);
+
+  private readonly overlayBoot = afterNextRender(() => {
+    try {
+      this.overlayHost.nativeElement.showPopover?.();
+    } catch {
+      /* sem popover: segue como overlay fixo */
+    }
+  });
+
   readonly link = input.required<Link>();
   readonly claude = input(false);
   readonly busy = input(false);

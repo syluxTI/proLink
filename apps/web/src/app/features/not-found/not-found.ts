@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { LocalizedRoutes } from '../../core/i18n/localized-routes';
 import { Texture } from '../../shared/texture/texture';
 
 @Component({
@@ -15,7 +16,7 @@ import { Texture } from '../../shared/texture/texture';
       <p class="muted">{{ t('notFound.text') }}</p>
       <div class="row">
         <a routerLink="/" class="btn btn-secondary">{{ t('common.home') }}</a>
-        <a routerLink="/entrar" class="btn btn-primary">{{ t('notFound.create') }}</a>
+        <a [routerLink]="urls.login()" class="btn btn-primary">{{ t('notFound.create') }}</a>
       </div>
     </main>
   `,
@@ -53,5 +54,6 @@ import { Texture } from '../../shared/texture/texture';
   `,
 })
 export class NotFound {
+  readonly urls = inject(LocalizedRoutes);
   readonly t = inject(I18nService).t;
 }

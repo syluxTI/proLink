@@ -6,6 +6,7 @@ import { ApiErrorService } from '../../core/api/api-errors';
 import { PlanTextService } from '../../core/api/plan-text';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { LocalizedRoutes } from '../../core/i18n/localized-routes';
 import { TopNav } from '../../shared/top-nav/top-nav';
 import { Texture } from '../../shared/texture/texture';
 import { AuroraScene } from '../../shared/scene/aurora-scene';
@@ -29,6 +30,7 @@ export class Plans {
   private readonly errors = inject(ApiErrorService);
   readonly auth = inject(AuthService);
   readonly planText = inject(PlanTextService);
+  readonly urls = inject(LocalizedRoutes);
   readonly i18n = inject(I18nService);
   readonly t = this.i18n.t;
   readonly year = String(new Date().getFullYear());
@@ -65,15 +67,6 @@ export class Plans {
     }
   }
 
-  price(plan: Plan): string {
-    return this.i18n.formatCurrency(plan.priceCents);
-  }
-
-  monthlyEquivalent(plan: Plan): string | null {
-    if (plan.period !== 'YEAR') return null;
-    return this.t('plans.monthlyEquivalent', { amount: this.i18n.formatCurrency(Math.round(plan.priceCents / 12)) });
-  }
-
   ctaLabel(plan: Plan): string {
     if (plan.priceCents === 0) return this.t('plans.cta.free');
     if (!this.auth.isAuthenticated()) return this.t('plans.cta.loginSubscribe');
@@ -82,13 +75,13 @@ export class Plans {
 
   async choose(plan: Plan): Promise<void> {
     if (!this.auth.isAuthenticated()) {
-      await this.router.navigate(['/entrar'], { queryParams: { next: `/app/assinatura?plano=${plan.code}` } });
+      await this.router.navigate([this.urls.login()], { queryParams: { next: `${this.urls.billing()}?plano=${plan.code}` } });
       return;
     }
     if (plan.priceCents === 0) {
-      await this.router.navigateByUrl('/app');
+      await this.router.navigateByUrl(this.urls.dashboard());
       return;
     }
-    await this.router.navigate(['/app/assinatura'], { queryParams: { plano: plan.code } });
+    await this.router.navigate([this.urls.billing()], { queryParams: { plano: plan.code } });
   }
 }

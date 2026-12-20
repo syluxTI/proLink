@@ -75,7 +75,7 @@ export class ToastService {
     .toast.neutral {
       background: var(--text);
       color: var(--accent-contrast);
-      box-shadow: 0 24px 70px rgba(var(--shadow-rgb), var(--shadow-a-065, 0.65));
+      box-shadow: 0 9px 22px rgba(var(--shadow-rgb), var(--shadow-a-065, 0.65));
     }
     .toast.success {
       color: var(--text);
@@ -88,7 +88,7 @@ export class ToastService {
       width: 18px;
       height: 18px;
       border-radius: 50%;
-      border: 1px solid rgba(var(--fg-rgb), 0.3);
+      box-shadow: var(--edge-soft);
       flex: 0 0 auto;
     }
     .toast.success .tick svg {
@@ -98,7 +98,7 @@ export class ToastService {
     .toast.error {
       background: var(--hot);
       color: var(--accent-contrast);
-      box-shadow: 0 24px 70px rgba(var(--shadow-rgb), var(--shadow-a-065, 0.65));
+      box-shadow: 0 9px 22px rgba(var(--shadow-rgb), var(--shadow-a-065, 0.65));
     }
     @keyframes toast-in {
       from {

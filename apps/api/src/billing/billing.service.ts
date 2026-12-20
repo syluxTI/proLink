@@ -10,13 +10,16 @@ import { randomBytes } from 'node:crypto';
 import { APP_ENV } from '../config/config.module.js';
 import type { AppEnv } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { CreditsService } from '../credits/credits.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { PaymentsPulse } from '../payments/payments.pulse.js';
+import { ReferralsService } from '../referrals/referrals.service.js';
 import { buildWelcomeMail } from '../mail/templates/welcome.js';
 import { formatBrl, planCatalog, type PlanDefinition, type PlanEntitlements } from './plans.js';
+import { creditCatalog, findCreditPack, type CreditCatalog } from './credits.js';
 import { payerKey } from './payer-name.js';
 import { buildPixCode } from './pix-brcode.js';
-import type { CheckoutDto } from './dto/billing.dto.js';
+import type { CheckoutDto, CreditCheckoutDto } from './dto/billing.dto.js';
 import type { Order, Payment, Subscription } from '../generated/prisma/client.js';
 import type { PlanCode, SubscriptionStatus } from '../generated/prisma/enums.js';
 
@@ -38,8 +41,10 @@ export interface SubscriptionView {
 export interface OrderView {
   id: string;
   reference: string;
-  plan: PlanCode;
+  kind: Order['kind'];
+  plan: PlanCode | null;
   planName: string;
+  creditCents: number;
   amountCents: number;
   amountLabel: string;
   payerName: string;
@@ -59,10 +64,12 @@ export class BillingService {
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
     private readonly pulse: PaymentsPulse,
+    private readonly referrals: ReferralsService,
+    private readonly ledger: CreditsService,
   ) {}
 
   get plans(): PlanDefinition[] {
-    return planCatalog({ trialDays: this.env.trialDays, annualTrafficBudgetCents: this.env.annualTrafficBudgetCents });
+    return planCatalog({ trialDays: this.env.trialDays, referralRewardCents: this.env.referral.rewardCents });
   }
 
   plan(code: PlanCode): PlanDefinition {
@@ -71,9 +78,14 @@ export class BillingService {
     return found;
   }
 
+  get credits(): CreditCatalog {
+    return creditCatalog(this.env.trafficReachPerBrl);
+  }
+
   catalog() {
     return {
       plans: this.plans,
+      credits: this.credits,
       payment: {
         method: 'PIX',
         bank: this.env.pix.bank,
@@ -97,7 +109,7 @@ export class BillingService {
     });
     return {
       subscription: this.view(subscription),
-      pending: pending ? this.checkoutView(pending, this.plan(pending.plan)) : null,
+      pending: pending ? this.checkoutView(pending) : null,
       history: history.map((order) => this.orderView(order)),
       ...this.catalog(),
     };
@@ -131,11 +143,9 @@ export class BillingService {
     }
     await this.ensure(userId);
 
-    const open = await this.prisma.order.findFirst({
-      where: { userId, status: 'AWAITING_PAYMENT', expiresAt: { gt: new Date() } },
-    });
+    const open = await this.openOrder(userId);
     if (open) {
-      if (open.plan === plan.code) return this.checkoutView(open, plan);
+      if (open.kind === 'PLAN' && open.plan === plan.code) return this.checkoutView(open);
       await this.prisma.order.update({ where: { id: open.id }, data: { status: 'CANCELED' } });
     }
 
@@ -143,6 +153,7 @@ export class BillingService {
       data: {
         reference: await this.nextReference(),
         userId,
+        kind: 'PLAN',
         plan: plan.code,
         amountCents: plan.priceCents,
         payerName: dto.payerName,
@@ -153,7 +164,46 @@ export class BillingService {
     });
     this.logger.log(`Order ${order.reference} opened for plan ${plan.code} (${formatBrl(plan.priceCents)})`);
     void this.pulse.ping('checkout');
-    return this.checkoutView(order, plan);
+    return this.checkoutView(order);
+  }
+
+  async checkoutCredit(userId: string, dto: CreditCheckoutDto) {
+    const pack = findCreditPack(dto.packId, this.env.trafficReachPerBrl);
+    if (!pack) throw new NotFoundException(`Unknown credit pack ${dto.packId}`);
+    if (!this.env.pix.key || !this.env.pix.receiver) {
+      throw new BadRequestException('A chave Pix de recebimento ainda não foi configurada.');
+    }
+    await this.ensure(userId);
+
+    const open = await this.openOrder(userId);
+    if (open) {
+      if (open.kind === 'TRAFFIC_CREDIT' && open.amountCents === pack.amountCents) return this.checkoutView(open);
+      await this.prisma.order.update({ where: { id: open.id }, data: { status: 'CANCELED' } });
+    }
+
+    const order = await this.prisma.order.create({
+      data: {
+        reference: await this.nextReference(),
+        userId,
+        kind: 'TRAFFIC_CREDIT',
+        plan: null,
+        creditCents: pack.amountCents,
+        amountCents: pack.amountCents,
+        payerName: dto.payerName,
+        payerKey: payerKey(dto.payerName),
+        status: 'AWAITING_PAYMENT',
+        expiresAt: new Date(Date.now() + this.env.payments.matchWindowMinutes * 60_000),
+      },
+    });
+    this.logger.log(`Order ${order.reference} opened for ${formatBrl(pack.amountCents)} of traffic credit`);
+    void this.pulse.ping('checkout');
+    return this.checkoutView(order);
+  }
+
+  private openOrder(userId: string) {
+    return this.prisma.order.findFirst({
+      where: { userId, status: 'AWAITING_PAYMENT', expiresAt: { gt: new Date() } },
+    });
   }
 
   async orderStatus(userId: string, orderId: string) {
@@ -181,7 +231,7 @@ export class BillingService {
   async entitlements(userId: string): Promise<PlanEntitlements> {
     const subscription = await this.ensure(userId);
     if (subscription.status === 'EXPIRED' || subscription.status === 'CANCELED') {
-      return { maxLinks: 0, aiTrailers: false, customBackground: false, customDomain: false, prioritySupport: false, paidTrafficBudgetCents: 0 };
+      return { maxLinks: 0, aiTrailers: false, customBackground: false, customDomain: false, prioritySupport: false };
     }
     return this.plan(subscription.plan).entitlements;
   }
@@ -206,7 +256,8 @@ export class BillingService {
   }
 
   async activate(order: Order, payment: Payment): Promise<void> {
-    const plan = this.plan(order.plan);
+    if (order.kind === 'TRAFFIC_CREDIT') return this.creditTraffic(order, payment);
+    const plan = this.plan(order.plan ?? 'MONTHLY');
     const paidAt = payment.receivedAt;
     const periodEnd = new Date(paidAt.getTime() + plan.durationDays * DAY_MS);
 
@@ -231,9 +282,23 @@ export class BillingService {
       }),
     ]);
     this.logger.log(`Order ${order.reference} paid: ${plan.code} active until ${base.toISOString()}`);
+    await this.referrals.settlePaidOrder(order).catch((error: Error) => {
+      this.logger.warn(`Referral reward for order ${order.reference} failed: ${error.message}`);
+    });
     this.welcomeTask = this.sendWelcome(order, payment, plan, base).catch((error: Error) => {
       this.logger.warn(`Welcome e-mail for order ${order.reference} failed: ${error.message}`);
     });
+  }
+
+  private async creditTraffic(order: Order, payment: Payment): Promise<void> {
+    await this.prisma.order.update({ where: { id: order.id }, data: { status: 'PAID', paidAt: payment.receivedAt } });
+    const balance = await this.ledger.earn(order.userId, 'PURCHASE', order.creditCents, {
+      orderId: order.id,
+      note: order.reference,
+    });
+    this.logger.log(
+      `Order ${order.reference} paid: ${formatBrl(order.creditCents)} of traffic credit, balance ${balance.availableLabel}`,
+    );
   }
 
   private async sendWelcome(order: Order, payment: Payment, plan: PlanDefinition, renewsAt: Date): Promise<void> {
@@ -297,7 +362,7 @@ export class BillingService {
       daysLeft: Math.max(0, Math.ceil((subscription.currentPeriodEnd.getTime() - Date.now()) / DAY_MS)),
       trialUsed: subscription.trialUsedAt !== null,
       entitlements: expired
-        ? { maxLinks: 0, aiTrailers: false, customBackground: false, customDomain: false, prioritySupport: false, paidTrafficBudgetCents: 0 }
+        ? { maxLinks: 0, aiTrailers: false, customBackground: false, customDomain: false, prioritySupport: false }
         : plan.entitlements,
     };
   }
@@ -319,8 +384,10 @@ export class BillingService {
     return {
       id: order.id,
       reference: order.reference,
+      kind: order.kind,
       plan: order.plan,
-      planName: this.plan(order.plan).name,
+      planName: order.plan ? this.plan(order.plan).name : formatBrl(order.creditCents),
+      creditCents: order.creditCents,
       amountCents: order.amountCents,
       amountLabel: formatBrl(order.amountCents),
       payerName: order.payerName,
@@ -331,7 +398,7 @@ export class BillingService {
     };
   }
 
-  private checkoutView(order: Order, plan: PlanDefinition) {
+  private checkoutView(order: Order) {
     return {
       order: this.orderView(order),
       instructions: {
@@ -346,7 +413,8 @@ export class BillingService {
         reference: order.reference,
         expiresAt: order.expiresAt.toISOString(),
         windowMinutes: this.env.payments.matchWindowMinutes,
-        planName: plan.name,
+        planName: order.plan ? this.plan(order.plan).name : formatBrl(order.creditCents),
+        kind: order.kind,
       },
     };
   }

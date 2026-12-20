@@ -1,13 +1,17 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { smartCutout } from '../../core/media/grabcut';
+import { LiquidRange } from '../liquid-range/liquid-range';
 
 const MAX_OUTPUT = 1600;
 const MAX_ZOOM = 4;
+const MIN_MELT_MS = 1200;
 
 @Component({
   selector: 'app-image-cropper',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(window:keydown.escape)': 'cancel.emit()' },
+  imports: [LiquidRange],
+  host: { popover: 'manual', '(window:keydown.escape)': 'cancel.emit()' },
   template: `
     <div class="scrim" (click)="cancel.emit()"></div>
     <section class="sheet" role="dialog" aria-modal="true" [attr.aria-label]="t('cropper.aria')">
@@ -38,16 +42,49 @@ const MAX_ZOOM = 4;
           />
         }
         <span class="frame" aria-hidden="true"></span>
+
+        @if (working()) {
+          <span class="melt" aria-hidden="true">
+            <span class="melt-veil"></span>
+            <span class="melt-blob one"></span>
+            <span class="melt-blob two"></span>
+            <span class="melt-blob three"></span>
+            <span class="melt-sheen"></span>
+          </span>
+        }
       </div>
 
-      <label class="zoom">
-        <span class="sr-only">{{ t('cropper.zoom') }}</span>
-        <input type="range" min="1" [max]="maxZoom" step="0.01" [value]="zoom()" (input)="setZoom($event)" />
-      </label>
+      <div class="zoom">
+        <span class="glass small" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <circle cx="10.6" cy="10.6" r="5.6" stroke="currentColor" stroke-width="1.8" />
+            <path d="M14.8 14.8L20 20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            <path d="M8.2 10.6h4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+        </span>
+        <app-liquid-range
+          glyph="none"
+          [min]="1"
+          [max]="maxZoom"
+          [step]="0.01"
+          [value]="zoom()"
+          [ariaLabel]="t('cropper.zoom')"
+          (valueChange)="setZoomValue($event)"
+        />
+        <span class="glass large" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <circle cx="10.6" cy="10.6" r="5.6" stroke="currentColor" stroke-width="1.8" />
+            <path d="M14.8 14.8L20 20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            <path d="M8.2 10.6h4.8M10.6 8.2v4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+        </span>
+      </div>
 
       <div class="actions">
         <button type="button" class="btn btn-ghost" (click)="cancel.emit()">{{ t('common.cancel') }}</button>
-        <button type="button" class="btn btn-primary" (click)="apply()" [disabled]="!loaded()">{{ t('cropper.apply') }}</button>
+        <button type="button" class="btn btn-primary" (click)="apply()" [disabled]="!loaded() || working()">
+          {{ working() ? t('cropper.working') : t('cropper.apply') }}
+        </button>
       </div>
     </section>
   `,
@@ -56,16 +93,31 @@ const MAX_ZOOM = 4;
       position: fixed;
       inset: 0;
       z-index: 240;
+      width: 100%;
+      max-width: 100%;
+      height: 100%;
+      max-height: 100%;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      overflow: visible;
+      background: transparent;
       display: flex;
       align-items: center;
       justify-content: center;
+    }
+    :host(:popover-open) {
+      display: flex;
+    }
+    :host::backdrop {
+      background: transparent;
     }
     .scrim {
       position: absolute;
       inset: 0;
       background: rgba(var(--shadow-rgb), var(--scrim-a));
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
+      backdrop-filter: blur(24px) saturate(140%);
+      -webkit-backdrop-filter: blur(24px) saturate(140%);
     }
     .sheet {
       position: relative;
@@ -76,8 +128,8 @@ const MAX_ZOOM = 4;
       padding: 26px;
       border-radius: var(--radius-xl);
       background: linear-gradient(170deg, var(--film-1) 0%, var(--film-2) 100%), var(--ground-2);
-      border: 1px solid var(--line);
-      box-shadow: inset 0 1px 0 var(--film-edge), var(--shadow-l);
+      box-shadow: var(--edge-soft), inset 0 1px 0 var(--film-edge), var(--shadow-l);
+      
     }
     header {
       display: flex;
@@ -99,7 +151,7 @@ const MAX_ZOOM = 4;
       width: 100%;
       overflow: hidden;
       border-radius: var(--radius-m);
-      border: 1px solid var(--line);
+      box-shadow: var(--edge-soft);
       background: rgba(var(--fg-rgb), 0.04);
       touch-action: none;
       cursor: grab;
@@ -128,10 +180,124 @@ const MAX_ZOOM = 4;
       border-radius: inherit;
       box-shadow: inset 0 0 0 1px var(--film-edge);
     }
-    .zoom input {
-      width: 100%;
-      accent-color: var(--text);
-      background: transparent;
+    .melt {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      overflow: hidden;
+      pointer-events: none;
+      isolation: isolate;
+    }
+    .melt-veil {
+      position: absolute;
+      inset: 0;
+      backdrop-filter: blur(7px) saturate(150%);
+      -webkit-backdrop-filter: blur(7px) saturate(150%);
+      background: rgba(var(--shadow-rgb), 0.12);
+    }
+    .melt-blob {
+      position: absolute;
+      width: 72%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: radial-gradient(circle at 34% 30%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.14) 46%, transparent 68%);
+      filter: blur(10px);
+      will-change: transform;
+      mix-blend-mode: screen;
+    }
+    .melt-blob.one {
+      top: -18%;
+      left: -14%;
+      animation: melt-a 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    }
+    .melt-blob.two {
+      bottom: -22%;
+      right: -16%;
+      width: 64%;
+      animation: melt-b 4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    }
+    .melt-blob.three {
+      top: 26%;
+      left: 28%;
+      width: 46%;
+      animation: melt-c 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    }
+    .melt-sheen {
+      position: absolute;
+      inset: -40%;
+      background: linear-gradient(104deg, transparent 38%, rgba(255, 255, 255, 0.4) 50%, transparent 62%);
+      will-change: transform;
+      animation: melt-sweep 1.9s linear infinite;
+    }
+    @keyframes melt-a {
+      0% {
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+      50% {
+        transform: translate3d(26%, 34%, 0) scale(1.18);
+      }
+      100% {
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+    @keyframes melt-b {
+      0% {
+        transform: translate3d(0, 0, 0) scale(1.1);
+      }
+      50% {
+        transform: translate3d(-30%, -26%, 0) scale(0.92);
+      }
+      100% {
+        transform: translate3d(0, 0, 0) scale(1.1);
+      }
+    }
+    @keyframes melt-c {
+      0% {
+        transform: translate3d(-12%, 8%, 0) scale(0.9);
+      }
+      50% {
+        transform: translate3d(18%, -14%, 0) scale(1.24);
+      }
+      100% {
+        transform: translate3d(-12%, 8%, 0) scale(0.9);
+      }
+    }
+    @keyframes melt-sweep {
+      from {
+        transform: translate3d(-34%, 0, 0);
+      }
+      to {
+        transform: translate3d(34%, 0, 0);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .melt-blob,
+      .melt-sheen {
+        animation: none;
+      }
+    }
+    .zoom {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .zoom .glass {
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      color: var(--text-3);
+    }
+    .zoom .glass.small svg {
+      width: 15px;
+      height: 15px;
+    }
+    .zoom .glass.large svg {
+      width: 20px;
+      height: 20px;
+    }
+    .zoom app-liquid-range {
+      flex: 1;
+      min-width: 0;
     }
     .actions {
       display: flex;
@@ -146,10 +312,23 @@ const MAX_ZOOM = 4;
   `,
 })
 export class ImageCropper {
+  private readonly hostRef = inject<ElementRef<HTMLElement & { showPopover?: () => void }>>(ElementRef);
+
+  constructor() {
+    afterNextRender(() => {
+      try {
+        this.hostRef.nativeElement.showPopover?.();
+      } catch {
+        /* sem popover: segue como overlay fixo */
+      }
+    });
+  }
   readonly t = inject(I18nService).t;
   readonly file = input.required<File>();
   readonly aspect = input(1);
   readonly round = input(false);
+  readonly cutout = input(false);
+  readonly working = signal(false);
   readonly confirm = output<Blob>();
   readonly cancel = output<void>();
 
@@ -203,8 +382,8 @@ export class ImageCropper {
     this.applyZoom(this.zoom() * (event.deltaY < 0 ? 1.08 : 1 / 1.08));
   }
 
-  setZoom(event: Event): void {
-    this.applyZoom(Number((event.target as HTMLInputElement).value));
+  setZoomValue(value: number): void {
+    this.applyZoom(value);
   }
 
   private applyZoom(next: number): void {
@@ -227,10 +406,10 @@ export class ImageCropper {
     return { x: Math.min(bx, Math.max(-bx, x)), y: Math.min(by, Math.max(-by, y)) };
   }
 
-  apply(): void {
+  async apply(): Promise<void> {
     const box = this.viewportRef()?.nativeElement.getBoundingClientRect();
     const img = this.imageRef()?.nativeElement;
-    if (!box || !img) return;
+    if (!box || !img || this.working()) return;
 
     const pxPerSource = (box.width * this.scale()) / img.naturalWidth;
     const sw = box.width / pxPerSource;
@@ -246,8 +425,27 @@ export class ImageCropper {
     if (!ctx) return;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-    canvas.toBlob((blob) => {
-      if (blob) this.confirm.emit(blob);
-    }, 'image/png');
+
+    const cropped = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!cropped) return;
+
+    if (!this.cutout()) {
+      this.confirm.emit(cropped);
+      return;
+    }
+
+    this.working.set(true);
+    const started = Date.now();
+    let output = cropped;
+    try {
+      const result = await smartCutout(cropped);
+      if (result.removed > 0.02 && result.removed < 0.96) output = result.blob;
+    } catch {
+      output = cropped;
+    }
+    const spent = Date.now() - started;
+    if (spent < MIN_MELT_MS) await new Promise((resolve) => setTimeout(resolve, MIN_MELT_MS - spent));
+    this.working.set(false);
+    this.confirm.emit(output);
   }
 }

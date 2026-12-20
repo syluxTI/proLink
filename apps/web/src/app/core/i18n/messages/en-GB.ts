@@ -15,7 +15,7 @@ export const enGB: MessageCatalog = {
   'onboarding.headline.placeholder': 'e.g. Nutritionist · Reg. 1234',
   'plans.how.step1.text': 'Enter the name on the bank account that will pay. That name is how our robot recognises the transfer.',
   'plan.FREE_TRIAL.feature4': 'Customisable background and theme',
-  'plan.ANNUAL.tagline': 'Deeply customisable, with paid traffic included.',
+  'plan.ANNUAL.tagline': 'Deeply customisable, with referrals worth traffic.',
   'billing.status.CANCELED': 'Cancelled',
   'billing.order.CANCELED': 'Cancelled',
   'billing.checkout.payerPlaceholder': 'Alex Patricia Hughes',

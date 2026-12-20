@@ -32,8 +32,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       background: linear-gradient(160deg, rgba(var(--fg-rgb), 0.22) 0%, rgba(var(--fg-rgb), 0.07) 40%, var(--accent-contrast) 100%);
       box-shadow:
         inset 0 0 0 1px rgba(var(--fg-rgb), 0.16),
-        0 50px 130px rgba(0, 0, 0, 0.7),
-        0 14px 40px rgba(0, 0, 0, 0.4);
+        0 14px 34px rgba(0, 0, 0, 0.7),
+        0 6px 15px rgba(0, 0, 0, 0.4);
     }
     .viewport {
       position: relative;

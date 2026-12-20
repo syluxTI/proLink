@@ -174,14 +174,55 @@ Três planos, definidos em `apps/api/src/billing/plans.ts`:
 | -------- | ------------ | -------- | --------------- | ----------------------------------------------- |
 | Teste    | R$ 0,00      | 30 dias  | 8               | Link no ar durante todo o teste                 |
 | Mensal   | R$ 27,00     | mês      | 30              | Trailers com IA, capas de vídeo, métricas       |
-| Anual    | R$ 270,00    | ano      | ilimitado       | Domínio próprio, tráfego pago até o teto do ano |
+| Anual    | R$ 270,00    | ano      | ilimitado       | Domínio próprio, atendimento prioritário        |
 
-O teto de tráfego pago do plano anual vem de `ANNUAL_TRAFFIC_BUDGET_CENTS` (padrão R$ 300,00/ano) e aparece
-automaticamente na descrição do plano, no site e no e-mail.
+### Indicações e crédito de tráfego
+
+Não existe teto fixo de tráfego pago: o crédito é acumulado por indicação. Cada pessoa tem um link rastreável
+(`PUBLIC_URL/convite/<código>`, oito caracteres gerados na primeira leitura de `/api/referrals`). O fluxo:
+
+1. A visita ao link cria um `Referral` com status `VISITED`, identificado por um hash de código + IP + user agent.
+2. Se a pessoa criar a conta, o código viaja junto com o login (`referralCode`) e o registro vira `JOINED`.
+   Quem indicou recebe uma notificação.
+3. Quando esse convidado paga o plano **Mensal** (R$ 27,00), o registro vira `CONVERTED` e
+   `REFERRAL_REWARD_CENTS` (padrão R$ 20,00) é somado em `User.trafficCreditCents`.
+
+Além das indicações, o crédito pode ser comprado direto no painel: `POST /api/billing/credits/checkout` abre
+uma `Order` com `kind = TRAFFIC_CREDIT` e o valor do pacote escolhido (R$ 20, R$ 50, R$ 100 ou R$ 200, em
+`apps/api/src/billing/credits.ts`). Quando o Pix é reconhecido, `activate` desvia para `creditTraffic` e soma o
+valor em `User.trafficCreditCents` sem tocar na assinatura. O alcance estimado sai de `TRAFFIC_REACH_PER_BRL`
+(padrão 150 pessoas por real).
+
+Enquanto o convidado não assina, quem indicou pode lembrá-lo pelo sino do header: `POST /api/referrals/:id/nudge`
+cria uma notificação para o convidado (uma a cada 20 h) e devolve a mensagem pronta para colar no chat.
 
 A assinatura de teste é criada sozinha na primeira leitura de `/api/me`, contada a partir da data de criação da conta.
 Quando o período termina, o status vira `EXPIRED` e o backend passa a bloquear novas redes e a geração de trailers —
 a página pública continua no ar.
+
+## URLs por idioma
+
+O idioma vem do IP (headers de edge ou lookup em `/api/geo`), do navegador e de uma escolha manual guardada em
+`loopgate.locale` — e a URL acompanha. O mapa de slugs fica em `apps/web/src/app/core/i18n/routes.ts`:
+
+| Rota      | pt-BR               | en-US/en-GB            | es-ES              | fr-FR                       | de-DE             |
+| --------- | ------------------- | ---------------------- | ------------------ | --------------------------- | ----------------- |
+| Entrar    | `/entrar`           | `/login`               | `/acceder`         | `/connexion`                | `/anmelden`       |
+| Planos    | `/planos`           | `/plans`               | `/planes`          | `/offres`                   | `/tarife`         |
+| Painel    | `/painel`           | `/dashboard`           | `/panel`           | `/tableau-de-bord`          | `/dashboard`      |
+| Assinatura| `/painel/assinatura`| `/dashboard/subscription` | `/panel/suscripcion` | `/tableau-de-bord/abonnement` | `/dashboard/abo` |
+| Começar   | `/painel/comecar`   | `/dashboard/start`     | `/panel/empezar`   | `/tableau-de-bord/demarrer` | `/dashboard/start`|
+| Convite   | `/convite/:code`    | `/invite/:code`        | `/invitacion/:code`| `/invitation/:code`         | `/einladung/:code`|
+| Privacidade | `/privacidade`    | `/privacy`             | `/privacidad`      | `/confidentialite`          | `/datenschutz`    |
+| Termos    | `/termos`           | `/terms`               | `/terminos`        | `/conditions`               | `/agb`            |
+
+Japonês, chinês, árabe e hebraico usam os slugs em inglês. Todas as variantes são registradas no roteador, então
+qualquer uma abre a página; `LocalizedRoutes` reescreve a URL (`replaceUrl`) para a do idioma ativo, preservando
+query e fragmento. `/app`, `/app/assinatura` e `/app/comecar` continuam valendo como aliases antigos e são
+reescritos da mesma forma. Os `hreflang` do `SeoService` apontam para a URL de cada idioma.
+
+Todo slug de primeiro nível está em `RESERVED_USERNAMES` (`apps/api/src/common/utils/username.ts`) para não
+colidir com a rota `/:username` da página pública.
 
 ### Fluxo do pagamento
 

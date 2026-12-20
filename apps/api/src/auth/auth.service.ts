@@ -1,5 +1,6 @@
 import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ReferralsService } from '../referrals/referrals.service.js';
 import { TokenService, type ClientMeta, type IssuedRefreshToken } from './token.service.js';
 import type { VerifiedIdentity } from './providers/identity.types.js';
 import type { AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
@@ -28,9 +29,11 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tokens: TokenService,
+    private readonly referrals: ReferralsService,
   ) {}
 
-  async loginWithIdentity(identity: VerifiedIdentity, meta: ClientMeta): Promise<SessionResult> {
+  async loginWithIdentity(identity: VerifiedIdentity, meta: ClientMeta, referralCode?: string): Promise<SessionResult> {
+    let joined = false;
     const user = await this.prisma.$transaction(async (tx) => {
       const linked = await tx.identity.findUnique({
         where: { provider_providerUserId: { provider: identity.provider, providerUserId: identity.providerUserId } },
@@ -77,6 +80,7 @@ export class AuthService {
         });
       }
 
+      joined = true;
       return tx.user.create({
         data: {
           email: identity.email,
@@ -93,6 +97,11 @@ export class AuthService {
     });
 
     this.logger.log(`User ${user.id} signed in via ${identity.provider}`);
+    if (joined && referralCode) {
+      await this.referrals
+        .attachGuest(user.id, referralCode, { ip: meta.ip, userAgent: meta.userAgent })
+        .catch((error: Error) => this.logger.warn(`Referral ${referralCode} not attached to ${user.id}: ${error.message}`));
+    }
     return this.buildSession(
       {
         id: user.id,

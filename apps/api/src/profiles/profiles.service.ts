@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { normalizeUsername } from '../common/utils/username.js';
-import type { BackgroundDto, CreateProfileDto, UpdateProfileDto } from './dto/profile.dto.js';
+import type { BackgroundDto, CreateProfileDto, LayoutDto, UpdateProfileDto } from './dto/profile.dto.js';
 import { Prisma } from '../generated/prisma/client.js';
 
 export const profileSelect = {
@@ -15,6 +15,7 @@ export const profileSelect = {
   accentColor: true,
   tasteNotes: true,
   background: true,
+  layout: true,
   isPublished: true,
   views: true,
   createdAt: true,
@@ -81,6 +82,7 @@ export class ProfilesService {
           theme: dto.theme ?? 'DARK',
           tasteNotes: dto.tasteNotes ?? null,
           background: dto.background ? (normalizeBackground(dto.background) as Prisma.InputJsonValue) : undefined,
+          layout: dto.layout ? (normalizeLayout(dto.layout) as Prisma.InputJsonValue) : undefined,
           accentColor: dto.accentColor ?? '#0066FF',
           isPublished: dto.isPublished ?? true,
         },
@@ -103,6 +105,7 @@ export class ProfilesService {
     if (dto.isPublished !== undefined) data.isPublished = dto.isPublished;
     if (dto.tasteNotes !== undefined) data.tasteNotes = dto.tasteNotes;
     if (dto.background !== undefined) data.background = dto.background ? (normalizeBackground(dto.background) as Prisma.InputJsonValue) : Prisma.DbNull;
+    if (dto.layout !== undefined) data.layout = dto.layout ? (normalizeLayout(dto.layout) as Prisma.InputJsonValue) : Prisma.DbNull;
 
     try {
       return await this.prisma.profile.update({
@@ -132,6 +135,37 @@ export class ProfilesService {
     }
     throw error;
   }
+}
+
+function normalizeLayout(input: LayoutDto) {
+  return {
+    hero: {
+      imageUrl: input.hero.imageUrl ?? null,
+      scale: Math.round(input.hero.scale * 100) / 100,
+      offsetX: Math.round(input.hero.offsetX),
+      offsetY: Math.round(input.hero.offsetY),
+      shadow: Math.round(input.hero.shadow * 100) / 100,
+    },
+    title: {
+      text: input.title.text,
+      preset: input.title.preset,
+      color: input.title.color.toUpperCase(),
+      accent: input.title.accent.toUpperCase(),
+    },
+    icons: {
+      background: input.icons.background,
+      fill: input.icons.fill.toUpperCase(),
+      shape: input.icons.shape,
+      outline: input.icons.outline,
+      items: (input.icons.items ?? []).map((item) => ({ platform: item.platform, url: item.url ?? '' })),
+    },
+    slots: input.slots.map((slot) => ({
+      id: slot.id,
+      platform: slot.platform ?? null,
+      source: slot.source,
+      mediaUrl: slot.mediaUrl ?? null,
+    })),
+  };
 }
 
 function normalizeBackground(input: BackgroundDto) {

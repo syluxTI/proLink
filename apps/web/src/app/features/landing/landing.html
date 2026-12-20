@@ -20,9 +20,9 @@
       <p class="lead intro" data-lag="0.12">{{ t('landing.lead') }}</p>
       <div class="cta-row intro" data-lag="0.18">
         @if (auth.isAuthenticated()) {
-          <a routerLink="/app" class="btn btn-primary btn-lg" appMagnetic>{{ t('landing.cta.dashboard') }}</a>
+          <a [routerLink]="urls.dashboard()" class="btn btn-primary btn-lg" appMagnetic>{{ t('landing.cta.dashboard') }}</a>
         } @else {
-          <a routerLink="/entrar" class="btn btn-primary btn-lg" appMagnetic>{{ t('landing.cta.create') }}</a>
+          <a [routerLink]="urls.login()" class="btn btn-primary btn-lg" appMagnetic>{{ t('landing.cta.create') }}</a>
         }
         <a href="#como-funciona" class="btn btn-glass btn-lg" appMagnetic [magneticStrength]="0.2" (click)="scrollToStory($event)">{{ t('landing.cta.how') }}</a>
       </div>
@@ -133,8 +133,8 @@
         <h2>{{ t('landing.final.title') }}</h2>
         <p>{{ t('landing.final.text', { days: trialDays }) }}</p>
         <div class="final-cta">
-          <a routerLink="/entrar" class="btn btn-primary btn-lg" appMagnetic>{{ t('landing.final.cta') }}</a>
-          <a routerLink="/planos" class="btn btn-glass btn-lg" appMagnetic [magneticStrength]="0.2">{{ t('landing.final.plans') }}</a>
+          <a [routerLink]="urls.login()" class="btn btn-primary btn-lg" appMagnetic>{{ t('landing.final.cta') }}</a>
+          <a [routerLink]="urls.plans()" class="btn btn-glass btn-lg" appMagnetic [magneticStrength]="0.2">{{ t('landing.final.plans') }}</a>
         </div>
       </div>
     </div>
@@ -144,9 +144,9 @@
 <footer class="footer container">
   <app-logo class="footer-logo" [height]="24" />
   <nav class="footer-links" [attr.aria-label]="t('nav.institutional')">
-    <a routerLink="/planos">{{ t('nav.plans') }}</a>
-    <a routerLink="/privacidade">{{ t('nav.privacy') }}</a>
-    <a routerLink="/termos">{{ t('nav.terms') }}</a>
+    <a [routerLink]="urls.plans()">{{ t('nav.plans') }}</a>
+    <a [routerLink]="urls.privacy()">{{ t('nav.privacy') }}</a>
+    <a [routerLink]="urls.terms()">{{ t('nav.terms') }}</a>
   </nav>
   <span class="micro">{{ t('nav.copyright', { year: year }) }}</span>
 </footer>

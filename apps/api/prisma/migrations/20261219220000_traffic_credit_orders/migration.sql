@@ -1,0 +1,7 @@
+-- CreateEnum
+CREATE TYPE "OrderKind" AS ENUM ('PLAN', 'TRAFFIC_CREDIT');
+
+-- AlterTable
+ALTER TABLE "Order" ADD COLUMN     "kind" "OrderKind" NOT NULL DEFAULT 'PLAN',
+ADD COLUMN     "creditCents" INTEGER NOT NULL DEFAULT 0,
+ALTER COLUMN "plan" DROP NOT NULL;

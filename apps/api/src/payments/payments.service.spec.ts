@@ -183,8 +183,9 @@ describe('PaymentsService.sync', () => {
     await build().sync({ lookbackMs: 10 * 60_000 });
 
     const since = gmail.listSince.mock.calls[0][1] as Date;
-    expect(before - since.getTime()).toBeGreaterThanOrEqual(10 * 60_000);
-    expect(before - since.getTime()).toBeLessThan(11 * 60_000);
+    const window = before - since.getTime();
+    expect(window).toBeGreaterThan(10 * 60_000 - 1_000);
+    expect(window).toBeLessThan(11 * 60_000);
   });
 
   it('reuses a sweep that is already running instead of hitting Gmail twice', async () => {

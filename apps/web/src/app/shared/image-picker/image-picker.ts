@@ -82,6 +82,7 @@ export function isVideoUrl(url: string | null | undefined): boolean {
         [file]="file"
         [aspect]="cropAspect()"
         [round]="shape() === 'round'"
+        [cutout]="cutout()"
         (confirm)="useCrop($event)"
         (cancel)="pending.set(null)"
       />
@@ -105,7 +106,7 @@ export function isVideoUrl(url: string | null | undefined): boolean {
       gap: 4px;
       min-height: 120px;
       border-radius: var(--radius-m);
-      border: 1.5px dashed var(--border-strong);
+      box-shadow: var(--edge-soft);
       background: var(--surface-2);
       color: var(--text-2);
       cursor: pointer;
@@ -116,7 +117,7 @@ export function isVideoUrl(url: string | null | undefined): boolean {
 
       &:hover,
       :host(.dragging) & {
-        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent), var(--edge-soft);
         background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
       }
 
@@ -235,14 +236,14 @@ export function isVideoUrl(url: string | null | undefined): boolean {
     .url {
       width: 100%;
       background: var(--surface-2);
-      border: 1px solid transparent;
+      box-shadow: var(--edge-soft);
       border-radius: var(--radius-s);
       padding: 12px 14px;
       font-size: 16px;
 
       &:focus {
         outline: none;
-        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent), var(--edge-soft);
       }
     }
     .error {
@@ -266,6 +267,7 @@ export class ImagePicker {
   readonly aspect = input<number | null>(null);
   readonly capture = input(false);
   readonly allowVideo = input(false);
+  readonly cutout = input(false);
   readonly muted = input(true);
   readonly valueChange = output<string | null>();
   readonly mediaChange = output<MediaValue>();
@@ -284,7 +286,10 @@ export class ImagePicker {
   readonly dragging = signal(false);
   readonly broken = signal(false);
   readonly isVideo = computed(() => isVideoUrl(this.value()));
-  readonly accept = computed(() => (this.allowVideo() ? 'image/*,video/mp4,video/webm,video/quicktime' : 'image/*'));
+  readonly accept = computed(() => {
+    const images = 'image/jpeg,image/png,image/webp,image/avif,image/tiff,image/gif,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.avif,.tif,.tiff,.gif,.heic,.heif';
+    return this.allowVideo() ? `${images},video/mp4,video/webm,video/quicktime` : images;
+  });
   readonly pending = signal<File | null>(null);
   readonly cropAspect = computed(() => this.aspect() ?? (this.shape() === 'round' ? 1 : 4 / 3));
 

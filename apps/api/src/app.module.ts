@@ -12,8 +12,12 @@ import { PublicModule } from './public/public.module.js';
 import { UploadsModule } from './uploads/uploads.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { BillingModule } from './billing/billing.module.js';
+import { CampaignsModule } from './campaigns/campaigns.module.js';
+import { CreditsModule } from './credits/credits.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { GeoModule } from './geo/geo.module.js';
+import { ReferralsModule } from './referrals/referrals.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { HealthController } from './health/health.controller.js';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
@@ -37,8 +41,12 @@ import { TokenService } from './auth/token.service.js';
     UploadsModule,
     MailModule,
     BillingModule,
+    CreditsModule,
+    CampaignsModule,
     PaymentsModule,
     GeoModule,
+    ReferralsModule,
+    NotificationsModule,
   ],
   controllers: [HealthController],
   providers: [

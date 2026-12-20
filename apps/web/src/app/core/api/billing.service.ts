@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_URL } from './api.config';
 import type { BillingOverview, CheckoutResponse, Order, PlanCatalog, Subscription } from './billing.types';
@@ -8,17 +8,26 @@ import type { BillingOverview, CheckoutResponse, Order, PlanCatalog, Subscriptio
 export class BillingService {
   private readonly http = inject(HttpClient);
   private readonly base = `${inject(API_URL)}/billing`;
+  private readonly cache = signal<{ at: number; data: BillingOverview } | null>(null);
 
   catalog(): Promise<PlanCatalog> {
     return firstValueFrom(this.http.get<PlanCatalog>(`${this.base}/plans`));
   }
 
-  overview(): Promise<BillingOverview> {
-    return firstValueFrom(this.http.get<BillingOverview>(`${this.base}/subscription`));
+  async overview(maxAgeMs = 0): Promise<BillingOverview> {
+    const cached = this.cache();
+    if (cached && maxAgeMs > 0 && Date.now() - cached.at <= maxAgeMs) return cached.data;
+    const data = await firstValueFrom(this.http.get<BillingOverview>(`${this.base}/subscription`));
+    this.cache.set({ at: Date.now(), data });
+    return data;
   }
 
   checkout(plan: 'MONTHLY' | 'ANNUAL', payerName: string): Promise<CheckoutResponse> {
     return firstValueFrom(this.http.post<CheckoutResponse>(`${this.base}/checkout`, { plan, payerName }));
+  }
+
+  checkoutCredit(packId: string, payerName: string): Promise<CheckoutResponse> {
+    return firstValueFrom(this.http.post<CheckoutResponse>(`${this.base}/credits/checkout`, { packId, payerName }));
   }
 
   orderStatus(id: string): Promise<{ order: Order; subscription: Subscription }> {

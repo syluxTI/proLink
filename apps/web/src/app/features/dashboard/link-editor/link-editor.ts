@@ -21,6 +21,7 @@ export interface LinkEditorResult {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, PlatformIcon, ImagePicker],
   host: {
+    popover: 'manual',
     '(keydown.escape)': 'cancel.emit()',
   },
   template: `
@@ -105,6 +106,16 @@ export interface LinkEditorResult {
   styleUrl: './link-editor.scss',
 })
 export class LinkEditor {
+  private readonly overlayHost = inject<ElementRef<HTMLElement & { showPopover?: () => void }>>(ElementRef);
+
+  private readonly overlayBoot = afterNextRender(() => {
+    try {
+      this.overlayHost.nativeElement.showPopover?.();
+    } catch {
+      /* sem popover: segue como overlay fixo */
+    }
+  });
+
   readonly link = input<Link | null>(null);
   readonly busy = input(false);
   readonly error = input<string | null>(null);

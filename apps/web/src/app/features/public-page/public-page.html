@@ -3,12 +3,33 @@
 
   <main class="page">
     <header class="hero">
-      @if (data.avatarUrl; as avatar) {
+      @if (heroImage(); as cutout) {
+        <div
+          class="hero-png"
+          [style.--hero-scale]="pageLayout()!.hero.scale"
+          [style.--hero-x.%]="pageLayout()!.hero.offsetX"
+          [style.--hero-y.%]="pageLayout()!.hero.offsetY"
+          [style.--hero-shadow]="pageLayout()!.hero.shadow"
+        >
+          <img [src]="cutout" [alt]="data.displayName" referrerpolicy="no-referrer" />
+        </div>
+      } @else if (data.avatarUrl; as avatar) {
         <img class="avatar" [src]="avatar" [alt]="data.displayName" referrerpolicy="no-referrer" />
       } @else {
         <div class="avatar placeholder">{{ initials() }}</div>
       }
-      <h1 class="name">{{ data.displayName }}</h1>
+      @if (brandText(); as brand) {
+        <app-brand-title
+          class="brand"
+          [text]="brand"
+          [presetId]="pageLayout()!.title.preset"
+          [color]="pageLayout()!.title.color"
+          [accent]="pageLayout()!.title.accent"
+          [base]="40"
+        />
+      } @else {
+        <h1 class="name">{{ data.displayName }}</h1>
+      }
       @if (data.headline) {
         <p class="headline">{{ data.headline }}</p>
       }
@@ -26,6 +47,24 @@
         </button>
       </div>
     </header>
+
+    @if (slots().length > 0) {
+      <section class="slots" [attr.aria-label]="t('layout.slots.title')">
+        @for (slot of slots(); track slot.id) {
+          <div class="slot">
+            @if (slot.mediaUrl; as media) {
+              @if (slot.source === 'VIDEO') {
+                <video [src]="media" autoplay muted loop playsinline></video>
+              } @else {
+                <img [src]="media" alt="" referrerpolicy="no-referrer" />
+              }
+            } @else if (slotLink(slot); as link) {
+              <app-mini-screen [link]="link" [playing]="opened() === null" />
+            }
+          </div>
+        }
+      </section>
+    }
 
     @if (data.links.length > 0) {
       <section class="gallery" role="list" [attr.aria-label]="t('public.networksAria')" [style.--tracks]="tracks()">
@@ -46,6 +85,45 @@
       </section>
     } @else {
       <p class="empty">{{ t('public.empty') }}</p>
+    }
+
+    @if (iconStyle(); as icons) {
+      @if (iconItems().length > 0) {
+        <nav class="social-row" [attr.aria-label]="t('layout.icons.aria')">
+          @for (item of iconItems(); track $index) {
+            <a
+              class="social"
+              [href]="item.url || '#'"
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              [style.background]="icons.background"
+              [style.border-radius]="iconRadius()"
+              [class.outlined]="icons.outline"
+              [style.--social-fill]="icons.fill"
+              [attr.aria-label]="platformText.name(item.platform)"
+            >
+              <app-platform-icon [platform]="item.platform" [size]="30" [bg]="'transparent'" [fill]="icons.fill" />
+            </a>
+          }
+        </nav>
+      } @else if (data.links.length > 0) {
+        <nav class="social-row" [attr.aria-label]="t('layout.icons.aria')">
+          @for (link of data.links; track link.id) {
+            <button
+              type="button"
+              class="social"
+              [style.background]="icons.background"
+              [style.border-radius]="iconRadius()"
+              [class.outlined]="icons.outline"
+              [style.--social-fill]="icons.fill"
+              (click)="open(link)"
+              [attr.aria-label]="labelFor(link)"
+            >
+              <app-platform-icon [platform]="link.platform" [size]="30" [bg]="'transparent'" [fill]="icons.fill" />
+            </button>
+          }
+        </nav>
+      }
     }
 
     <footer class="foot">

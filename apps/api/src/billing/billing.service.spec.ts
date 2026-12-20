@@ -4,6 +4,8 @@ import type { AppEnv } from '../config/env.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { MailService } from '../mail/mail.service.js';
 import type { PaymentsPulse } from '../payments/payments.pulse.js';
+import type { ReferralsService } from '../referrals/referrals.service.js';
+import type { CreditsService } from '../credits/credits.service.js';
 import type { Order, Payment, Subscription } from '../generated/prisma/client.js';
 
 const DAY_MS = 86_400_000;
@@ -33,7 +35,8 @@ function env(): AppEnv {
       city: 'SAO PAULO',
       postalCode: '05409000',
     },
-    annualTrafficBudgetCents: 30000,
+    referral: { rewardCents: 2000, rewardPlan: 'MONTHLY' },
+    trafficReachPerBrl: 150,
     trialDays: 30,
     payments: {
       enabled: false,
@@ -72,27 +75,42 @@ describe('BillingService', () => {
   let prisma: {
     subscription: { findUnique: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; upsert: ReturnType<typeof vi.fn> };
     order: { findUnique: ReturnType<typeof vi.fn>; findFirst: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
-    user: { findUnique: ReturnType<typeof vi.fn> };
+    user: { findUnique: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
     $transaction: ReturnType<typeof vi.fn>;
   };
   let mail: { send: ReturnType<typeof vi.fn> };
   let pulse: { ping: ReturnType<typeof vi.fn> };
+  let referrals: { settlePaidOrder: ReturnType<typeof vi.fn> };
+  let ledger: { earn: ReturnType<typeof vi.fn> };
   let service: BillingService;
 
   beforeEach(() => {
     prisma = {
       subscription: { findUnique: vi.fn(), update: vi.fn(), create: vi.fn(), upsert: vi.fn() },
       order: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
-      user: { findUnique: vi.fn() },
-      $transaction: vi.fn(async (ops: unknown[]) => ops),
+      user: { findUnique: vi.fn(), update: vi.fn() },
+      $transaction: vi.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
     };
     mail = { send: vi.fn(async () => true) };
     pulse = { ping: vi.fn(async () => undefined) };
+    referrals = { settlePaidOrder: vi.fn(async () => undefined) };
+    ledger = {
+      earn: vi.fn(async () => ({
+        availableCents: 7000,
+        heldCents: 0,
+        totalCents: 7000,
+        availableLabel: 'R$ 70,00',
+        heldLabel: 'R$ 0,00',
+        totalLabel: 'R$ 70,00',
+      })),
+    };
     service = new BillingService(
       env(),
       prisma as unknown as PrismaService,
       mail as unknown as MailService,
       pulse as unknown as PaymentsPulse,
+      referrals as unknown as ReferralsService,
+      ledger as unknown as CreditsService,
     );
   });
 
@@ -105,8 +123,8 @@ describe('BillingService', () => {
     ]);
   });
 
-  it('states the annual traffic budget in the feature list', () => {
-    expect(service.plan('ANNUAL').features.join(' ')).toContain('R$ 300,00');
+  it('states the referral reward in the annual feature list', () => {
+    expect(service.plan('ANNUAL').features.join(' ')).toContain('R$ 20,00');
   });
 
   it('opens a trial that starts at account creation', async () => {
@@ -179,7 +197,9 @@ describe('BillingService', () => {
       id: 'order-1',
       reference: 'LG-ABCDEF',
       userId: 'user-1',
+      kind: 'PLAN',
       plan: 'MONTHLY',
+      creditCents: 0,
       amountCents: 2700,
       payerName: 'Maria Souza',
       payerKey: 'maria souza',
@@ -194,6 +214,59 @@ describe('BillingService', () => {
 
     expect(prisma.order.create).not.toHaveBeenCalled();
     expect(result.order.reference).toBe('LG-ABCDEF');
+  });
+
+  it('opens a traffic credit order for the chosen pack', async () => {
+    prisma.subscription.findUnique.mockResolvedValue(subscription());
+    prisma.order.findFirst.mockResolvedValue(null);
+    prisma.order.findUnique.mockResolvedValue(null);
+    prisma.order.create.mockImplementation(async ({ data }: { data: Order }) => ({
+      ...data,
+      id: 'order-2',
+      paidAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    }));
+
+    const result = await service.checkoutCredit('user-1', { packId: 'credit-5000', payerName: 'Maria Souza' });
+
+    const data = prisma.order.create.mock.calls[0][0].data;
+    expect(data).toMatchObject({ kind: 'TRAFFIC_CREDIT', plan: null, amountCents: 5000, creditCents: 5000 });
+    expect(result.instructions.brcode).toContain('540550.00');
+  });
+
+  it('refuses an unknown credit pack', async () => {
+    await expect(service.checkoutCredit('user-1', { packId: 'credit-999999', payerName: 'Maria Souza' })).rejects.toThrow(/Unknown credit pack/);
+  });
+
+  it('prices the credit packs by the configured reach', () => {
+    expect(service.credits.packs.map((pack) => [pack.amountCents, pack.reachPeople])).toEqual([
+      [2000, 3000],
+      [5000, 7500],
+      [10000, 15000],
+      [20000, 30000],
+    ]);
+  });
+
+  it('adds to the traffic balance and leaves the subscription alone when a credit order is paid', async () => {
+    const paidAt = new Date('2026-12-19T10:00:00.000Z');
+    const order = {
+      id: 'order-2',
+      reference: 'LG-CREDIT',
+      userId: 'user-1',
+      kind: 'TRAFFIC_CREDIT',
+      plan: null,
+      creditCents: 5000,
+      amountCents: 5000,
+      status: 'AWAITING_PAYMENT',
+    } as unknown as Order;
+    prisma.order.update.mockResolvedValue({ ...order, status: 'PAID', paidAt });
+
+    await service.activate(order, { receivedAt: paidAt } as Payment);
+
+    expect(ledger.earn).toHaveBeenCalledWith('user-1', 'PURCHASE', 5000, { orderId: 'order-2', note: 'LG-CREDIT' });
+    expect(prisma.subscription.upsert).not.toHaveBeenCalled();
+    expect(mail.send).not.toHaveBeenCalled();
   });
 
   it('activates the plan from the payment date and e-mails the receipt', async () => {

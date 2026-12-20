@@ -7,6 +7,7 @@ import { Toasts } from './shared/toast/toast';
 import { ThemeSwitch } from './shared/theme-switch/theme-switch';
 import { LocaleSwitch } from './shared/locale-switch/locale-switch';
 import { SeoService } from './core/i18n/seo.service';
+import { LocalizedRoutes } from './core/i18n/localized-routes';
 
 @Component({
   selector: 'app-root',
@@ -26,6 +27,7 @@ export class App {
   private readonly route = inject(ActivatedRoute);
   private readonly document = inject(DOCUMENT);
   private readonly seo = inject(SeoService);
+  private readonly urls = inject(LocalizedRoutes);
 
   private readonly navigation = toSignal(
     this.router.events.pipe(

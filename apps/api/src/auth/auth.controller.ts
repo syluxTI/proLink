@@ -64,6 +64,7 @@ export class AuthController {
         name: dto.name,
       },
       this.meta(req),
+      dto.referralCode,
     );
     return this.respond(res, session);
   }
@@ -76,7 +77,7 @@ export class AuthController {
   async google_(@Body() dto: SocialLoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     this.assertSameOriginRequest(req);
     const identity = await this.google.verify(dto.idToken, dto.nonce);
-    const session = await this.auth.loginWithIdentity(identity, this.meta(req));
+    const session = await this.auth.loginWithIdentity(identity, this.meta(req), dto.referralCode);
     return this.respond(res, session);
   }
 

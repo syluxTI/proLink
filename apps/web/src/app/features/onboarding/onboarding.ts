@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ApiErrorService } from '../../core/api/api-errors';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { LocalizedRoutes } from '../../core/i18n/localized-routes';
 import { RichText } from '../../shared/rich-text/rich-text';
 import { ProfileService } from '../../core/api/profile.service';
 import { AuthService } from '../../core/auth/auth.service';
@@ -37,6 +38,7 @@ export class Onboarding {
   private readonly toast = inject(ToastService);
   private readonly errors = inject(ApiErrorService);
   readonly i18n = inject(I18nService);
+  private readonly urls = inject(LocalizedRoutes);
   readonly t = this.i18n.t;
 
   readonly username = signal(suggestUsername(this.auth.user()?.email ?? ''));
@@ -69,7 +71,7 @@ export class Onboarding {
 
   constructor() {
     if (this.auth.user()?.hasProfile) {
-      void this.router.navigateByUrl('/app');
+      void this.router.navigateByUrl(this.urls.dashboard());
     }
     effect(() => {
       const value = this.normalized();
@@ -116,7 +118,7 @@ export class Onboarding {
       });
       this.auth.patchUser({ hasProfile: true, username: profile.username });
       this.toast.success(this.t('onboarding.created'));
-      await this.router.navigateByUrl('/app');
+      await this.router.navigateByUrl(this.urls.dashboard());
     } catch (error) {
       this.error.set(this.errors.message(error, 'onboarding.error'));
     } finally {

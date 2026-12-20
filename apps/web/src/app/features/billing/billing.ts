@@ -6,6 +6,7 @@ import type { BillingOverview, CheckoutResponse, Order, PixInstructions, Plan, P
 import { ApiErrorService } from '../../core/api/api-errors';
 import { PlanTextService } from '../../core/api/plan-text';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { LocalizedRoutes } from '../../core/i18n/localized-routes';
 import { RichText } from '../../shared/rich-text/rich-text';
 import { AuthService } from '../../core/auth/auth.service';
 import { ProfileViewIntent } from '../../core/ui/profile-view.intent';
@@ -35,6 +36,7 @@ export class Billing {
   private readonly profileView = inject(ProfileViewIntent);
   private readonly errors = inject(ApiErrorService);
   readonly planText = inject(PlanTextService);
+  readonly urls = inject(LocalizedRoutes);
   readonly i18n = inject(I18nService);
   readonly t = this.i18n.t;
 
@@ -51,6 +53,7 @@ export class Billing {
   readonly now = signal(Date.now());
   readonly copied = signal(false);
   readonly copiedCode = signal(false);
+  readonly blockedPlan = signal<PlanCode | null>(null);
 
   private poll: ReturnType<typeof setInterval> | null = null;
   private clock: ReturnType<typeof setInterval> | null = null;
@@ -64,6 +67,16 @@ export class Billing {
   readonly selectedPlan = computed<Plan | null>(() => {
     const code = this.selected();
     return code ? (this.overview()?.plans.find((p) => p.code === code) ?? null) : null;
+  });
+
+  readonly blocked = computed(() => {
+    const plan = this.blockedPlan();
+    if (!plan) return null;
+    const trial = plan === 'FREE_TRIAL';
+    return {
+      title: this.t(trial ? 'billing.locked.trialTitle' : 'billing.locked.expiredTitle'),
+      text: this.t(trial ? 'billing.locked.trialText' : 'billing.locked.expiredText'),
+    };
   });
 
   readonly statusLabel = computed(() => {
@@ -95,8 +108,10 @@ export class Billing {
 
   private async load(): Promise<void> {
     try {
-      const overview = await this.billing.overview();
+      const overview = await this.billing.overview(5000);
       this.overview.set(overview);
+      const locked = this.route.snapshot.queryParamMap.get('bloqueado');
+      if (locked === 'FREE_TRIAL' || locked === 'MONTHLY' || locked === 'ANNUAL') this.blockedPlan.set(locked);
       const wanted = this.route.snapshot.queryParamMap.get('plano');
       if (overview.pending) {
         this.resumePending(overview.pending);
@@ -217,7 +232,7 @@ export class Billing {
       this.instructions.set(null);
       this.stage.set('overview');
       this.profileView.request();
-      await this.router.navigateByUrl('/app');
+      await this.router.navigateByUrl(this.urls.dashboard());
       await this.refresh();
     } else if (result.order.status !== 'AWAITING_PAYMENT') {
       this.stopTimers();

@@ -8,7 +8,6 @@ export interface PlanEntitlements {
   customBackground: boolean;
   customDomain: boolean;
   prioritySupport: boolean;
-  paidTrafficBudgetCents: number;
 }
 
 export interface Plan {
@@ -20,6 +19,7 @@ export interface Plan {
   periodLabel: string;
   durationDays: number;
   highlight: boolean;
+  referralRewardCents: number;
   features: string[];
   entitlements: PlanEntitlements;
 }
@@ -34,6 +34,7 @@ export interface PaymentMethod {
 
 export interface PlanCatalog {
   plans: Plan[];
+  credits: CreditCatalog;
   payment: PaymentMethod;
 }
 
@@ -48,11 +49,29 @@ export interface Subscription {
   entitlements: PlanEntitlements;
 }
 
+export type OrderKind = 'PLAN' | 'TRAFFIC_CREDIT';
+
+export interface CreditPack {
+  id: string;
+  amountCents: number;
+  amountLabel: string;
+  reachPeople: number;
+  highlight: boolean;
+}
+
+export interface CreditCatalog {
+  packs: CreditPack[];
+  reachPerBrl: number;
+  channels: string[];
+}
+
 export interface Order {
   id: string;
   reference: string;
-  plan: PlanCode;
+  kind: OrderKind;
+  plan: PlanCode | null;
   planName: string;
+  creditCents: number;
   amountCents: number;
   amountLabel: string;
   payerName: string;
@@ -75,6 +94,7 @@ export interface PixInstructions {
   expiresAt: string;
   windowMinutes: number;
   planName: string;
+  kind: OrderKind;
 }
 
 export interface CheckoutResponse {

@@ -41,11 +41,10 @@
           </header>
 
           <div class="price">
-            <span class="amount">{{ price(plan) }}</span>
-            <span class="period">{{ planText.period(plan) }}</span>
-            @if (monthlyEquivalent(plan); as equivalent) {
-              <span class="micro equivalent">{{ equivalent }}</span>
-            }
+            <span class="amount">
+              {{ planText.headlineAmount(plan) }}@if (planText.headlineSuffix(plan); as suffix) {<span class="times">{{ suffix }}</span>}
+            </span>
+            <span class="period">{{ planText.totalCaption(plan) ?? planText.period(plan) }}</span>
           </div>
 
           <ul class="features">
@@ -87,8 +86,8 @@
     <footer class="container foot">
       <span class="micro">{{ t('nav.copyright', { year: year }) }}</span>
       <nav class="foot-links" [attr.aria-label]="t('nav.institutional')">
-        <a routerLink="/privacidade">{{ t('nav.privacy') }}</a>
-        <a routerLink="/termos">{{ t('nav.terms') }}</a>
+        <a [routerLink]="urls.privacy()">{{ t('nav.privacy') }}</a>
+        <a [routerLink]="urls.terms()">{{ t('nav.terms') }}</a>
         <a routerLink="/">{{ t('common.home') }}</a>
       </nav>
     </footer>

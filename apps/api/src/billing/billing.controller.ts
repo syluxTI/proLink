@@ -4,7 +4,7 @@ import { Throttle } from '@nestjs/throttler';
 import { Public } from '../common/decorators/public.decorator.js';
 import { CurrentUser, type AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
 import { BillingService } from './billing.service.js';
-import { CheckoutDto } from './dto/billing.dto.js';
+import { CheckoutDto, CreditCheckoutDto } from './dto/billing.dto.js';
 
 @ApiTags('billing')
 @Controller('billing')
@@ -32,6 +32,15 @@ export class BillingController {
   @ApiOperation({ summary: 'Open an order and return the Pix instructions' })
   checkout(@CurrentUser() user: AuthenticatedUser, @Body() dto: CheckoutDto) {
     return this.billing.checkout(user.id, dto);
+  }
+
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 12, ttl: 60_000 } })
+  @Post('credits/checkout')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Open an order for a traffic credit pack and return the Pix instructions' })
+  checkoutCredit(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreditCheckoutDto) {
+    return this.billing.checkoutCredit(user.id, dto);
   }
 
   @ApiBearerAuth()

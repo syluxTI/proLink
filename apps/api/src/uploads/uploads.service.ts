@@ -19,7 +19,7 @@ export interface StoredMedia {
 }
 
 export const MAX_VIDEO_SECONDS = 10;
-export const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
+export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 
 const LIMITS: Record<UploadKind, { width: number; height?: number; quality: number }> = {
   avatar: { width: 512, height: 512, quality: 86 },
@@ -27,7 +27,7 @@ const LIMITS: Record<UploadKind, { width: number; height?: number; quality: numb
   cover: { width: 1200, quality: 82 },
 };
 
-const ALLOWED_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif', 'avif', 'heif']);
+const ALLOWED_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif', 'avif', 'heif', 'tiff']);
 
 @Injectable()
 export class UploadsService implements OnModuleInit {

@@ -2,8 +2,10 @@ import { CdkDrag, CdkDropList, type CdkDragDrop, moveItemInArray } from '@angula
 import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input, output, signal, untracked } from '@angular/core';
 import { animate, spring, stagger, utils } from 'animejs';
 import type { PublicLink, Theme } from '../../core/api/api.types';
+import type { MediaSlot, PageLayout } from '../../core/layout/page-layout';
 import type { PageBackground } from '../../core/api/trailer.types';
 import { BioBackground } from '../bio-background/bio-background';
+import { BrandTitle } from '../brand-title/brand-title';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { MotionService } from '../../core/motion/motion';
 import { PlatformTextService } from '../../core/platforms/platform-text';
@@ -20,13 +22,14 @@ export interface BioData {
   theme: Theme;
   accentColor: string;
   background?: PageBackground | null;
+  layout?: PageLayout | null;
   links: PublicLink[];
 }
 
 @Component({
   selector: 'app-bio-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PlatformIcon, MiniScreen, CdkDropList, CdkDrag, BioBackground],
+  imports: [PlatformIcon, MiniScreen, CdkDropList, CdkDrag, BioBackground, BrandTitle],
   host: {
     '[class.light]': 'isLight()',
     '[class.editing]': 'editable()',
@@ -48,14 +51,39 @@ export interface BioData {
     </div>
 
     <div class="home" [class.pushed]="opened() !== null" [attr.aria-hidden]="opened() !== null">
-      <header class="profile">
-        @if (data().avatarUrl; as avatar) {
-          <img class="avatar" [src]="avatar" [alt]="data().displayName" referrerpolicy="no-referrer" loading="lazy" />
-        } @else {
-          <div class="avatar placeholder">{{ initials() }}</div>
+      @if (heroImage(); as hero) {
+        <div
+          class="hero-png"
+          [style.--hero-scale]="layout()!.hero.scale"
+          [style.--hero-x.%]="layout()!.hero.offsetX"
+          [style.--hero-y.%]="layout()!.hero.offsetY"
+          [style.--hero-shadow]="layout()!.hero.shadow"
+        >
+          <img [src]="hero" [alt]="data().displayName" referrerpolicy="no-referrer" />
+        </div>
+      }
+
+      <header class="profile" [class.under-hero]="heroImage() !== null">
+        @if (heroImage() === null) {
+          @if (data().avatarUrl; as avatar) {
+            <img class="avatar" [src]="avatar" [alt]="data().displayName" referrerpolicy="no-referrer" loading="lazy" />
+          } @else {
+            <div class="avatar placeholder">{{ initials() }}</div>
+          }
         }
         <div class="who">
-          <h1 class="name">{{ data().displayName || i18n.t('bio.yourName') }}</h1>
+          @if (brandText(); as brand) {
+            <app-brand-title
+              class="brand"
+              [text]="brand"
+              [presetId]="layout()!.title.preset"
+              [color]="layout()!.title.color"
+              [accent]="layout()!.title.accent"
+              [base]="heroImage() ? 34 : 28"
+            />
+          } @else {
+            <h1 class="name">{{ data().displayName || i18n.t('bio.yourName') }}</h1>
+          }
           @if (data().headline) {
             <p class="headline">{{ data().headline }}</p>
           }
@@ -63,6 +91,40 @@ export interface BioData {
       </header>
       @if (data().bio) {
         <p class="bio">{{ data().bio }}</p>
+      }
+
+      @if (slots().length > 0) {
+        <div class="slots">
+          @for (slot of slots(); track slot.id) {
+            <button
+              type="button"
+              class="slot"
+              [class.filled]="slotLink(slot) !== null || slot.mediaUrl !== null"
+              (click)="slotPick.emit(slot)"
+              [attr.aria-label]="i18n.t('layout.slot.aria')"
+            >
+              @if (slot.mediaUrl; as media) {
+                @if (slot.source === 'VIDEO') {
+                  <video [src]="media" autoplay muted loop playsinline></video>
+                } @else {
+                  <img [src]="media" alt="" referrerpolicy="no-referrer" />
+                }
+              } @else if (slotLink(slot); as link) {
+                <app-mini-screen [link]="link" [playing]="!editable() && opened() === null" />
+              } @else {
+                <span class="slot-empty">
+                  <span class="spark" aria-hidden="true">✦</span>
+                  <span class="slot-text">{{ i18n.t('layout.slot.empty') }}</span>
+                </span>
+              }
+              @if (slot.platform; as platform) {
+                <span class="slot-tag">
+                  <app-platform-icon [platform]="platform" [size]="22" [bg]="icons().background" [fill]="icons().fill" [radius]="iconRadius()" />
+                </span>
+              }
+            </button>
+          }
+        </div>
       }
 
       @if (data().links.length > 0 || editable()) {
@@ -117,6 +179,43 @@ export interface BioData {
           </div>
           <p>{{ i18n.t('bio.emptyLinks') }}</p>
         </div>
+      }
+
+      @if (iconItems().length > 0) {
+        <nav class="social-row" [attr.aria-label]="i18n.t('layout.icons.aria')">
+          @for (item of iconItems(); track $index) {
+            <a
+              class="social"
+              [href]="item.url || '#'"
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              [style.background]="icons().background"
+              [style.border-radius]="iconRadius()"
+              [class.outlined]="icons().outline"
+              [style.--social-fill]="icons().fill"
+              [attr.aria-label]="platformText.name(item.platform)"
+            >
+              <app-platform-icon [platform]="item.platform" [size]="30" [bg]="'transparent'" [fill]="icons().fill" />
+            </a>
+          }
+        </nav>
+      } @else if (socialLinks().length > 0) {
+        <nav class="social-row" [attr.aria-label]="i18n.t('layout.icons.aria')">
+          @for (link of socialLinks(); track link.id) {
+            <button
+              type="button"
+              class="social"
+              [style.background]="icons().background"
+              [style.border-radius]="iconRadius()"
+              [class.outlined]="icons().outline"
+              [style.--social-fill]="icons().fill"
+              (click)="open(link, $event)"
+              [attr.aria-label]="labelFor(link)"
+            >
+              <app-platform-icon [platform]="link.platform" [size]="30" [bg]="'transparent'" [fill]="icons().fill" />
+            </button>
+          }
+        </nav>
       }
 
       <footer class="dock">
@@ -178,6 +277,7 @@ export class BioScreen {
   readonly trailerRequest = output<PublicLink>();
   readonly edit = output<PublicLink>();
   readonly add = output<void>();
+  readonly slotPick = output<MediaSlot>();
 
   readonly opened = signal<PublicLink | null>(null);
   readonly origin = signal('50% 60%');
@@ -185,6 +285,25 @@ export class BioScreen {
   private readonly clock = signal(new Date());
 
   readonly isLight = computed(() => this.data().theme === 'LIGHT');
+  readonly layout = computed(() => this.data().layout ?? null);
+  readonly heroImage = computed(() => this.layout()?.hero.imageUrl ?? null);
+  readonly brandText = computed(() => this.layout()?.title.text?.trim() || null);
+  readonly slots = computed<MediaSlot[]>(() => this.layout()?.slots ?? []);
+  readonly icons = computed(
+    () => this.layout()?.icons ?? { background: 'rgba(255,255,255,0.1)', fill: '#FFFFFF', shape: 'SQUIRCLE' as const, outline: true, items: [] },
+  );
+  readonly iconItems = computed(() => this.icons().items ?? []);
+  readonly iconRadius = computed(() => {
+    const shape = this.icons().shape;
+    if (shape === 'ROUND') return '999px';
+    return shape === 'SQUARE' ? '8px' : '30%';
+  });
+  readonly socialLinks = computed(() => (this.layout() ? this.data().links : []));
+  slotLink(slot: MediaSlot): PublicLink | null {
+    if (slot.source !== 'AI' || !slot.platform) return null;
+    return this.data().links.find((link) => link.platform === slot.platform && link.trailer) ?? null;
+  }
+
   readonly initials = computed(() =>
     (this.data().displayName || '?')
       .split(/\s+/)

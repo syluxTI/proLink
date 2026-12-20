@@ -18,6 +18,7 @@ import { ToastService } from '../../shared/toast/toast';
 import { TopNav } from '../../shared/top-nav/top-nav';
 import { demoBios } from './demo-data';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { LocalizedRoutes } from '../../core/i18n/localized-routes';
 import { PlatformTextService } from '../../core/platforms/platform-text';
 import { ThemeService } from '../../core/theme/theme';
 
@@ -39,6 +40,7 @@ export class Landing {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly i18n = inject(I18nService);
+  readonly urls = inject(LocalizedRoutes);
   readonly platformText = inject(PlatformTextService);
   readonly t = this.i18n.t;
   readonly trialDays = 30;

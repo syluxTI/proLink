@@ -15,7 +15,7 @@ export interface UploadResult {
 }
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
-export const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
+export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 export const MAX_VIDEO_SECONDS = 10;
 
 @Injectable({ providedIn: 'root' })

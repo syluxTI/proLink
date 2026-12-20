@@ -105,10 +105,48 @@
   font-size: 13px;
   line-height: 1.65;
   color: var(--text-2);
-  border: 1px solid var(--line);
+  box-shadow: var(--edge-soft);
   border-radius: var(--radius-m);
   padding: 14px 16px;
   background: var(--glass-6);
+}
+
+.locked {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-shadow: 0 0 0 1px rgba(255, 159, 10, 0.38), var(--edge-soft);
+  background: linear-gradient(120deg, rgba(255, 159, 10, 0.14), rgba(var(--fg-rgb), 0.04));
+
+  h2 {
+    font-size: clamp(20px, 2.4vw, 26px);
+    font-weight: 300;
+    letter-spacing: -0.03em;
+    margin-bottom: 5px;
+  }
+
+  p {
+    font-size: 13.5px;
+    line-height: 1.6;
+    max-width: 62ch;
+  }
+}
+
+.lock-mark {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: #ff9f0a;
+  background: rgba(255, 159, 10, 0.16);
+  box-shadow: var(--edge-soft);
+
+  svg {
+    width: 21px;
+    height: 21px;
+  }
 }
 
 .options {
@@ -125,11 +163,11 @@
 
   &:hover {
     transform: translateY(-4px);
-    border-color: var(--border-strong);
+    box-shadow: 0 0 0 1px var(--border-strong), var(--edge-soft);
   }
 
   &.featured {
-    border-color: rgba(var(--fg-rgb), 0.26);
+    box-shadow: 0 0 0 1px rgba(var(--fg-rgb), 0.26), var(--edge-soft);
   }
 
   header {
@@ -159,6 +197,13 @@
     font-weight: 400;
     letter-spacing: normal;
     color: var(--text-2);
+  }
+
+  .price-note {
+    margin-top: -10px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-3);
   }
 
   ul {
@@ -260,7 +305,7 @@
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  border: 1px solid var(--line);
+  box-shadow: var(--edge-soft);
   border-radius: var(--radius-m);
   padding: 18px;
   background: var(--glass-6);
@@ -399,7 +444,7 @@
   padding: 16px;
   border-radius: var(--radius-l);
   background: var(--text);
-  box-shadow: 0 28px 90px rgba(var(--shadow-rgb), var(--shadow-a-062, 0.62));
+  box-shadow: 0 10px 26px rgba(var(--shadow-rgb), var(--shadow-a-062, 0.62));
 
   figcaption {
     color: rgba(var(--bg-rgb), 0.45);
