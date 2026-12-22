@@ -1,5 +1,5 @@
 import type { Route, Routes } from '@angular/router';
-import { activePlanGuard, adminGuard, authGuard, guestGuard, onboardingGuard } from './core/auth/auth.guard';
+import { adminGuard, authGuard, guestGuard, onboardingGuard } from './core/auth/auth.guard';
 import { routePathsFor, type RouteKey } from './core/i18n/routes';
 
 type Page = Omit<Route, 'path' | 'pathMatch'> & { key: RouteKey };
@@ -45,7 +45,7 @@ const PAGES: Page[] = [
   },
   {
     key: 'dashboard',
-    canActivate: [onboardingGuard, activePlanGuard],
+    canActivate: [onboardingGuard],
     loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard),
     data: { titleKey: 'seo.dashboard.title', descriptionKey: 'seo.dashboard.description', robots: 'noindex' },
   },
