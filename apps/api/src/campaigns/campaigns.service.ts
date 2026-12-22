@@ -4,8 +4,12 @@ import { CreditsService } from '../credits/credits.service.js';
 import { APP_ENV } from '../config/config.module.js';
 import type { AppEnv } from '../config/env.js';
 import { formatBrl } from '../billing/plans.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { RendersService } from '../renders/renders.service.js';
 import { AdChannel, CampaignStatus } from '../generated/prisma/enums.js';
-import type { SaveCampaignDto } from './dto/campaign.dto.js';
+import type { Prisma } from '../generated/prisma/client.js';
+import { AD_AUTHORIZATION_VERSION, authorizationAccepted } from './authorization.js';
+import { AD_LANGUAGE_KEYS, AGE_MAX, AGE_MIN, type AuthorizeCampaignDto, type SaveCampaignDto } from './dto/campaign.dto.js';
 
 const CHANNELS: AdChannel[] = ['GOOGLE_ADS', 'YOUTUBE', 'INSTAGRAM', 'FACEBOOK'];
 
@@ -18,10 +22,21 @@ const campaignSelect = {
   budgetCents: true,
   heldCents: true,
   spentCents: true,
+  city: true,
+  region: true,
+  radiusKm: true,
+  language: true,
+  ageMin: true,
+  ageMax: true,
+  adCopy: true,
+  aiCopyAllowed: true,
+  authorizedAt: true,
+  authorizationVersion: true,
   startsAt: true,
   endsAt: true,
   reviewNote: true,
   submittedAt: true,
+  reviewedAt: true,
   createdAt: true,
   updatedAt: true,
   channels: {
@@ -39,6 +54,38 @@ const campaignSelect = {
   },
 } as const;
 
+const reviewSelect = {
+  ...campaignSelect,
+  user: {
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      avatarUrl: true,
+      trafficCreditCents: true,
+      trafficHeldCents: true,
+      profile: { select: { username: true, displayName: true } },
+    },
+  },
+} as const;
+
+const REVIEW_LIMIT = 100;
+
+type ReviewCampaign = Prisma.CampaignGetPayload<{ select: typeof reviewSelect }>;
+
+interface BriefingFields {
+  city: string | null;
+  region: string | null;
+  radiusKm: number | null;
+  language: string | null;
+  ageMin: number | null;
+  ageMax: number | null;
+  adCopy: string | null;
+  aiCopyAllowed: boolean;
+  startsAt: Date | null;
+  endsAt: Date | null;
+}
+
 @Injectable()
 export class CampaignsService {
   private readonly logger = new Logger(CampaignsService.name);
@@ -46,6 +93,8 @@ export class CampaignsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly credits: CreditsService,
+    private readonly notifications: NotificationsService,
+    private readonly renders: RendersService,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -73,10 +122,34 @@ export class CampaignsService {
 
   async save(userId: string, dto: SaveCampaignDto) {
     const campaign = await this.editable(userId);
+    const startsAt = this.parseDate(dto.startsAt, 'startsAt');
+    const endsAt = this.parseDate(dto.endsAt, 'endsAt');
+    if (startsAt && endsAt && endsAt.getTime() <= startsAt.getTime()) {
+      throw new BadRequestException('A data final precisa ser depois da data inicial.');
+    }
+    const ageMin = dto.ageMin ?? null;
+    const ageMax = dto.ageMax ?? null;
+    if (ageMin !== null && ageMax !== null && ageMin > ageMax) {
+      throw new BadRequestException('A idade mínima não pode ser maior que a máxima.');
+    }
     await this.prisma.$transaction(async (tx) => {
       await tx.campaign.update({
         where: { id: campaign.id },
-        data: { videoLinkId: dto.videoLinkId ?? null, budgetCents: dto.budgetCents, reviewNote: null },
+        data: {
+          videoLinkId: dto.videoLinkId ?? null,
+          budgetCents: dto.budgetCents,
+          city: dto.city ?? null,
+          region: dto.region ?? null,
+          radiusKm: dto.radiusKm ?? null,
+          language: dto.language ?? null,
+          ageMin,
+          ageMax,
+          adCopy: dto.adCopy ?? null,
+          aiCopyAllowed: dto.aiCopyAllowed,
+          startsAt,
+          endsAt,
+          reviewNote: null,
+        },
       });
       for (const channel of dto.channels) {
         await tx.campaignChannel.upsert({
@@ -109,12 +182,28 @@ export class CampaignsService {
     return this.byId(campaign.id);
   }
 
+  async authorize(userId: string, dto: AuthorizeCampaignDto) {
+    const campaign = await this.editable(userId);
+    await this.prisma.campaign.update({
+      where: { id: campaign.id },
+      data: {
+        authorizedAt: dto.accepted ? new Date() : null,
+        authorizationVersion: dto.accepted ? dto.version : null,
+      },
+    });
+    return this.byId(campaign.id);
+  }
+
   async submit(userId: string) {
     const campaign = await this.editable(userId);
     const active = campaign.channels.filter((channel) => channel.active);
     if (active.length === 0) throw new BadRequestException('Escolha ao menos um canal de veiculação.');
     if (campaign.budgetCents < this.minimumCents) {
       throw new BadRequestException(`O orçamento mínimo de uma campanha é ${formatBrl(this.minimumCents)}.`);
+    }
+    this.assertBriefing(campaign);
+    if (!authorizationAccepted(campaign)) {
+      throw new BadRequestException('Aceite a autorização de veiculação em nome da sua marca antes de enviar para análise.');
     }
     const balance = await this.credits.balance(userId);
     if (balance.availableCents < campaign.budgetCents) {
@@ -152,6 +241,91 @@ export class CampaignsService {
     return campaigns.map((campaign) => this.view(campaign));
   }
 
+  async pendingReview() {
+    const campaigns = await this.prisma.campaign.findMany({
+      where: { status: 'REVIEW' },
+      orderBy: { submittedAt: 'asc' },
+      take: REVIEW_LIMIT,
+      select: reviewSelect,
+    });
+    return campaigns.map((campaign) => this.reviewView(campaign));
+  }
+
+  async approve(adminId: string, id: string) {
+    await this.transition(id, 'SCHEDULED', { reviewedById: adminId, reviewNote: null });
+    const campaign = await this.prisma.campaign.findUniqueOrThrow({
+      where: { id },
+      select: { userId: true, budgetCents: true },
+    });
+    await this.notifications.push({
+      userId: campaign.userId,
+      type: 'CAMPAIGN_APPROVED',
+      titleKey: 'notify.campaignApproved.title',
+      bodyKey: 'notify.campaignApproved.body',
+      params: { budget: formatBrl(campaign.budgetCents) },
+      campaignId: id,
+    });
+    await this.renders.enqueueForCampaign(id);
+    this.logger.log(`Campaign ${id} approved by admin ${adminId}`);
+    return this.reviewById(id);
+  }
+
+  async reject(adminId: string, id: string, reason: string) {
+    await this.transition(id, 'REJECTED', { reviewedById: adminId, reviewNote: reason });
+    const campaign = await this.prisma.campaign.findUniqueOrThrow({
+      where: { id },
+      select: { userId: true, heldCents: true },
+    });
+    if (campaign.heldCents > 0) {
+      await this.credits.release(campaign.userId, campaign.heldCents, { campaignId: id, note: 'campaign rejected' });
+    }
+    await this.notifications.push({
+      userId: campaign.userId,
+      type: 'CAMPAIGN_REJECTED',
+      titleKey: 'notify.campaignRejected.title',
+      bodyKey: 'notify.campaignRejected.body',
+      params: { reason, refund: formatBrl(campaign.heldCents) },
+      campaignId: id,
+    });
+    this.logger.log(`Campaign ${id} rejected by admin ${adminId}, ${formatBrl(campaign.heldCents)} released`);
+    return this.reviewById(id);
+  }
+
+  private async transition(id: string, status: 'SCHEDULED' | 'REJECTED', data: { reviewedById: string; reviewNote: string | null }) {
+    const moved = await this.prisma.campaign.updateMany({
+      where: { id, status: 'REVIEW' },
+      data: { status, reviewedAt: new Date(), ...data },
+    });
+    if (moved.count === 1) return;
+    const exists = await this.prisma.campaign.findUnique({ where: { id }, select: { status: true } });
+    if (!exists) throw new NotFoundException('Campanha não encontrada.');
+    throw new BadRequestException('Essa campanha já saiu da análise.');
+  }
+
+  private async reviewById(id: string) {
+    const campaign = await this.prisma.campaign.findUniqueOrThrow({ where: { id }, select: reviewSelect });
+    return this.reviewView(campaign);
+  }
+
+  private reviewView(campaign: ReviewCampaign) {
+    const { user, ...rest } = campaign;
+    const { profile, trafficCreditCents, trafficHeldCents, ...account } = user;
+    return {
+      ...this.view(rest),
+      budgetLabel: formatBrl(rest.budgetCents),
+      heldLabel: formatBrl(rest.heldCents),
+      user: {
+        ...account,
+        username: profile?.username ?? null,
+        displayName: profile?.displayName ?? null,
+        availableCents: trafficCreditCents,
+        availableLabel: formatBrl(trafficCreditCents),
+        heldCents: trafficHeldCents,
+        heldLabel: formatBrl(trafficHeldCents),
+      },
+    };
+  }
+
   private async editable(userId: string) {
     const campaign = await this.prisma.campaign.findFirst({
       where: { userId, status: { in: EDITABLE } },
@@ -170,7 +344,40 @@ export class CampaignsService {
     return this.view(campaign);
   }
 
-  private view(campaign: { channels: { channel: AdChannel }[] } & Record<string, unknown>) {
+  private parseDate(value: string | null | undefined, field: string): Date | null {
+    if (!value) return null;
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) throw new BadRequestException(`Data inválida em ${field}.`);
+    return parsed;
+  }
+
+  private assertBriefing(campaign: BriefingFields): void {
+    const city = campaign.city?.trim() ?? '';
+    const region = campaign.region?.trim() ?? '';
+    if (region.length === 0 && (city.length === 0 || campaign.radiusKm === null)) {
+      throw new BadRequestException('Informe a cidade com o raio de alcance ou a região onde o anúncio vai rodar.');
+    }
+    if (!campaign.language || !AD_LANGUAGE_KEYS.includes(campaign.language as (typeof AD_LANGUAGE_KEYS)[number])) {
+      throw new BadRequestException('Escolha o idioma do anúncio.');
+    }
+    if (campaign.ageMin === null || campaign.ageMax === null) {
+      throw new BadRequestException('Defina a faixa etária do público.');
+    }
+    if (campaign.ageMin < AGE_MIN || campaign.ageMax > AGE_MAX || campaign.ageMin > campaign.ageMax) {
+      throw new BadRequestException(`A faixa etária precisa ficar entre ${AGE_MIN} e ${AGE_MAX} anos.`);
+    }
+    if (!campaign.startsAt || !campaign.endsAt) {
+      throw new BadRequestException('Escolha o período de veiculação da campanha.');
+    }
+    if (campaign.endsAt.getTime() <= campaign.startsAt.getTime()) {
+      throw new BadRequestException('A data final precisa ser depois da data inicial.');
+    }
+    if ((campaign.adCopy?.trim() ?? '').length === 0 && !campaign.aiCopyAllowed) {
+      throw new BadRequestException('Escreva o texto do anúncio ou autorize a LoopGate IA a escrever por você.');
+    }
+  }
+
+  private view<T extends { channels: { channel: AdChannel }[]; authorizedAt: Date | null; authorizationVersion: string | null }>(campaign: T) {
     const present = new Set(campaign.channels.map((channel) => channel.channel));
     const channels = [
       ...campaign.channels,
@@ -186,6 +393,13 @@ export class CampaignsService {
         metaPixelId: null,
       })),
     ].sort((a, b) => CHANNELS.indexOf(a.channel) - CHANNELS.indexOf(b.channel));
-    return { ...campaign, channels, minimumCents: this.minimumCents, minimumLabel: formatBrl(this.minimumCents) };
+    return {
+      ...campaign,
+      channels,
+      minimumCents: this.minimumCents,
+      minimumLabel: formatBrl(this.minimumCents),
+      authorizationRequired: AD_AUTHORIZATION_VERSION,
+      authorized: authorizationAccepted(campaign),
+    };
   }
 }

@@ -1,6 +1,6 @@
 import { LOCALE_CODES, type LocaleCode } from './locales';
 
-export type RouteKey = 'login' | 'plans' | 'privacy' | 'terms' | 'dashboard' | 'billing' | 'onboarding' | 'invite' | 'notFound';
+export type RouteKey = 'login' | 'plans' | 'privacy' | 'terms' | 'dashboard' | 'billing' | 'onboarding' | 'admin' | 'invite' | 'notFound';
 
 export interface RouteDefinition {
   key: RouteKey;
@@ -76,6 +76,16 @@ export const ROUTE_DEFINITIONS: Record<RouteKey, Omit<RouteDefinition, 'key'>> =
       'de-DE': 'dashboard/start',
     },
     { aliases: ['app/comecar'] },
+  ),
+  admin: paths(
+    {
+      'pt-BR': 'painel/aprovacoes',
+      'en-US': 'dashboard/approvals',
+      'es-ES': 'panel/aprobaciones',
+      'fr-FR': 'tableau-de-bord/approbations',
+      'de-DE': 'dashboard/freigaben',
+    },
+    { aliases: ['app/aprovacoes'] },
   ),
   invite: paths(
     {

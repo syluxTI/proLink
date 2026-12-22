@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   BadRequestException,
   ForbiddenException,
@@ -119,20 +120,38 @@ export class BillingService {
     const existing = await this.prisma.subscription.findUnique({ where: { userId } });
     if (existing) return this.settle(existing);
 
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { createdAt: true } });
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { createdAt: true, email: true } });
     if (!user) throw new NotFoundException('User not found');
-    const startedAt = user.createdAt;
+    const startedAt = await this.trialAnchor(user.email, user.createdAt);
+    const trialEnd = new Date(startedAt.getTime() + this.env.trialDays * DAY_MS);
     const created = await this.prisma.subscription.create({
       data: {
         userId,
         plan: 'FREE_TRIAL',
-        status: 'TRIALING',
+        status: trialEnd.getTime() > Date.now() ? 'TRIALING' : 'EXPIRED',
         startedAt,
         trialUsedAt: startedAt,
-        currentPeriodEnd: new Date(startedAt.getTime() + this.env.trialDays * DAY_MS),
+        currentPeriodEnd: trialEnd,
       },
     });
     return this.settle(created);
+  }
+
+  private async trialAnchor(email: string | null | undefined, fallback: Date): Promise<Date> {
+    const normalized = (email ?? '').trim().toLowerCase();
+    if (!normalized) return fallback;
+    const emailHash = createHash('sha256').update(normalized, 'utf8').digest('hex');
+    const existing = await this.prisma.trialGrant.findUnique({ where: { emailHash } });
+    if (existing) {
+      await this.prisma.trialGrant.update({
+        where: { emailHash },
+        data: { grants: { increment: 1 } },
+      });
+      this.logger.warn(`Trial reaproveitado para um e-mail que ja recebeu periodo gratuito em ${existing.firstGrantedAt.toISOString()}`);
+      return existing.firstGrantedAt;
+    }
+    const created = await this.prisma.trialGrant.create({ data: { emailHash, firstGrantedAt: fallback } });
+    return created.firstGrantedAt;
   }
 
   async checkout(userId: string, dto: CheckoutDto) {

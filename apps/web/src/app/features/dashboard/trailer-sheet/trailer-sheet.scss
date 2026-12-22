@@ -79,6 +79,18 @@
   }
 }
 
+app-premium-gate {
+  --gate-radius: var(--radius-m);
+  --gate-inset: 12px;
+  --gate-offset: 0px;
+}
+
+.gated {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
 .stage {
   display: flex;
   justify-content: center;

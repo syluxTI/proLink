@@ -3,6 +3,12 @@
   width: 100%;
 }
 
+app-premium-gate {
+  --gate-radius: var(--radius-m);
+  --gate-inset: 10px;
+  --gate-offset: 0px;
+}
+
 .picker {
   display: flex;
   flex-direction: column;

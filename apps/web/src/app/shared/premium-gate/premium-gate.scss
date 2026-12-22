@@ -1,0 +1,125 @@
+:host {
+  --gate-radius: 22px;
+  --gate-blur: 7px;
+  --gate-inset: 14px;
+  position: relative;
+  display: block;
+  isolation: isolate;
+}
+
+.vault {
+  display: block;
+}
+
+:host(.locked) .vault {
+  user-select: none;
+}
+
+.veil {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: var(--gate-inset);
+  border-radius: var(--gate-radius);
+  background: linear-gradient(170deg, var(--film-1) 0%, var(--film-2) 100%), rgba(var(--shadow-rgb), 0.2);
+  backdrop-filter: blur(var(--gate-blur)) saturate(118%);
+  -webkit-backdrop-filter: blur(var(--gate-blur)) saturate(118%);
+  box-shadow: inset 0 1px 0 var(--film-edge);
+  animation: gate-veil 0.5s var(--ease) both;
+}
+
+.note {
+  --lg-blur: 16px;
+  position: sticky;
+  top: calc(var(--gate-inset) + var(--gate-offset, 84px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  width: min(360px, 100%);
+  padding: 18px 20px 20px;
+  border-radius: var(--radius-m);
+  text-align: start;
+  animation: gate-note 0.62s var(--ease) both;
+  animation-delay: 0.06s;
+}
+
+.eyebrow {
+  font-family: var(--font-mark);
+  font-size: 9px;
+  font-weight: 500;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.24em;
+}
+
+.message {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text);
+  text-wrap: pretty;
+}
+
+.btn {
+  margin-top: 2px;
+  text-decoration: none;
+}
+
+@media (max-width: 420px) {
+  :host {
+    --gate-inset: 10px;
+  }
+
+  .note {
+    width: 100%;
+    padding: 15px 16px 17px;
+  }
+
+  .message {
+    font-size: 13px;
+  }
+
+  .btn {
+    width: 100%;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .veil {
+    background: rgba(var(--shadow-rgb), 0.62);
+  }
+
+  :host-context([data-theme='light']) .veil {
+    background: rgba(255, 255, 255, 0.78);
+  }
+}
+
+@keyframes gate-veil {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes gate-note {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .veil,
+  .note {
+    animation: none;
+  }
+}

@@ -45,6 +45,9 @@ import { NotificationBell } from '../notification-bell/notification-bell';
                   <span class="credit-value">{{ creditLabel() }}</span>
                 </button>
               }
+              @if (isAdmin() && !onAdmin()) {
+                <a [routerLink]="urls.admin()" class="btn btn-ghost btn-sm">{{ i18n.t('nav.admin') }}</a>
+              }
               @if (!onDashboard()) {
                 <a [routerLink]="urls.dashboard()" class="btn btn-primary btn-sm">{{ i18n.t('nav.dashboard') }}</a>
               }
@@ -201,6 +204,8 @@ export class TopNav {
   );
   readonly onDashboard = computed(() => this.url().startsWith('/app'));
   readonly onPlans = computed(() => this.url().startsWith('/planos'));
+  readonly onAdmin = computed(() => this.url().startsWith(this.urls.admin()));
+  readonly isAdmin = computed(() => this.auth.user()?.role === 'ADMIN');
 
   readonly creditCents = this.referrals.creditCents;
   readonly hasCredit = computed(() => this.creditCents() > 0);

@@ -148,7 +148,13 @@
         </section>
         }
 
-        @if (deck() !== 'redes') {
+        @if (deck() === 'galeria') {
+        <section class="card block">
+          <app-media-gallery />
+        </section>
+        }
+
+        @if (deck() === 'perfil' || deck() === 'visual') {
         <form class="card block" (ngSubmit)="saveProfile()">
           <div class="block-head">
             <h2>{{ deck() === 'visual' ? t('dashboard.tabs.visual') : t('dashboard.profile.title') }}</h2>
@@ -186,6 +192,20 @@
             <span class="hint">{{ t('dashboard.profile.tasteHint') }}</span>
           </div>
 
+          <div class="field bg-field">
+            <label>{{ t('dashboard.profile.backgroundColors') }}</label>
+            <div class="bg-colors">
+              @for (i of [0, 1, 2]; track i) {
+                <label class="color-chip" [class.muted-chip]="background().style === 'SOLID' && i > 0">
+                  <span class="dot" [style.background]="backgroundColor(i)"></span>
+                  <span>{{ t('dashboard.profile.backgroundColor', { index: i + 1 }) }}</span>
+                  <input type="color" [value]="backgroundColor(i)" (input)="setBackgroundColor(i, $any($event.target).value)" />
+                </label>
+              }
+            </div>
+            <span class="hint">{{ t('dashboard.profile.backgroundColorsHint') }}</span>
+          </div>
+
           <div class="field">
             <label>{{ t('dashboard.profile.avatar') }}</label>
             <app-image-picker kind="avatar" shape="round" [placeholder]="t('dashboard.profile.avatarPlaceholder')" [value]="avatarUrl() || null" (valueChange)="avatarUrl.set($event ?? '')" />
@@ -195,6 +215,7 @@
           }
 
           @if (deck() === 'visual') {
+          <app-premium-gate capability="VISUAL_EDITING">
           <app-model-picker
             [accent]="accentColor()"
             [displayName]="displayName()"
@@ -251,15 +272,6 @@
                 <button type="button" class="preset" [title]="t(preset.nameKey)" [attr.aria-label]="t(preset.nameKey)" (click)="applyPreset(preset.colors)" [style.background]="'linear-gradient(135deg,' + preset.colors.join(',') + ')'"></button>
               }
             </div>
-            <div class="bg-colors">
-              @for (i of [0, 1, 2]; track i) {
-                <label class="color-chip" [class.muted-chip]="background().style === 'SOLID' && i > 0">
-                  <span class="dot" [style.background]="backgroundColor(i)"></span>
-                  <span>{{ t('dashboard.profile.backgroundColor', { index: i + 1 }) }}</span>
-                  <input type="color" [value]="backgroundColor(i)" (input)="setBackgroundColor(i, $any($event.target).value)" />
-                </label>
-              }
-            </div>
             @if (background().style === 'IMAGE') {
               <app-image-picker kind="background" [placeholder]="t('dashboard.profile.backgroundImage')" [value]="background().imageUrl" (valueChange)="setBackgroundImage($event ?? '')" />
             }
@@ -288,6 +300,7 @@
             (backgroundChange)="background.set($event)"
             (generate)="onSlotGenerate($event)"
           />
+          </app-premium-gate>
           }
 
           @if (deck() === 'perfil') {

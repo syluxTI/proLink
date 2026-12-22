@@ -1,3 +1,5 @@
+import { UseGuards } from '@nestjs/common';
+import { PremiumGuard, RequiresPremium } from '../common/guards/premium.guard.js';
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, type AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
@@ -24,12 +26,16 @@ export class LinksController {
     return { claude: this.links.claudeEnabled };
   }
 
+  @UseGuards(PremiumGuard)
+  @RequiresPremium('VISUAL_EDITING')
   @Put('layout')
   layout(@CurrentUser() user: AuthenticatedUser, @Body() dto: LayoutDto) {
     return this.links.updateLayout(user.id, dto);
   }
 
   @Throttle({ default: { limit: 12, ttl: 3_600_000 } })
+  @UseGuards(PremiumGuard)
+  @RequiresPremium('AI_GENERATION')
   @Post(':id/trailer')
   generateTrailer(@CurrentUser() user: AuthenticatedUser, @Param('id', new ParseUUIDPipe({ version: '4' })) id: string, @Body() dto: TrailerRequestDto) {
     return this.links.generateTrailer(user.id, id, dto);

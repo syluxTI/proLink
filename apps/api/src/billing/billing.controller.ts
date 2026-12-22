@@ -4,12 +4,16 @@ import { Throttle } from '@nestjs/throttler';
 import { Public } from '../common/decorators/public.decorator.js';
 import { CurrentUser, type AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
 import { BillingService } from './billing.service.js';
+import { EntitlementsService } from './entitlements.service.js';
 import { CheckoutDto, CreditCheckoutDto } from './dto/billing.dto.js';
 
 @ApiTags('billing')
 @Controller('billing')
 export class BillingController {
-  constructor(private readonly billing: BillingService) {}
+  constructor(
+    private readonly billing: BillingService,
+    private readonly entitlements: EntitlementsService,
+  ) {}
 
   @Public()
   @Get('plans')
@@ -23,6 +27,14 @@ export class BillingController {
   @ApiOperation({ summary: 'Current subscription, open order and recent history' })
   overview(@CurrentUser() user: AuthenticatedUser) {
     return this.billing.overview(user.id);
+  }
+
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 240, ttl: 60_000 } })
+  @Get('entitlements')
+  @ApiOperation({ summary: 'Single source of truth for what the signed-in user may use' })
+  access(@CurrentUser() user: AuthenticatedUser) {
+    return this.entitlements.state(user.id);
   }
 
   @ApiBearerAuth()

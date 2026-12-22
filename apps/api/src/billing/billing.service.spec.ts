@@ -37,7 +37,7 @@ function env(): AppEnv {
     },
     referral: { rewardCents: 2000, rewardPlan: 'MONTHLY' },
     trafficReachPerBrl: 150,
-    trialDays: 30,
+    trialDays: 7,
     payments: {
       enabled: false,
       sender: 'todomundo@nubank.com.br',
@@ -76,6 +76,7 @@ describe('BillingService', () => {
     subscription: { findUnique: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; upsert: ReturnType<typeof vi.fn> };
     order: { findUnique: ReturnType<typeof vi.fn>; findFirst: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
     user: { findUnique: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
+    trialGrant: { findUnique: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
     $transaction: ReturnType<typeof vi.fn>;
   };
   let mail: { send: ReturnType<typeof vi.fn> };
@@ -89,6 +90,11 @@ describe('BillingService', () => {
       subscription: { findUnique: vi.fn(), update: vi.fn(), create: vi.fn(), upsert: vi.fn() },
       order: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
       user: { findUnique: vi.fn(), update: vi.fn() },
+      trialGrant: {
+        findUnique: vi.fn(async () => null),
+        create: vi.fn(async ({ data }: { data: { firstGrantedAt: Date } }) => data),
+        update: vi.fn(async () => undefined),
+      },
       $transaction: vi.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
     };
     mail = { send: vi.fn(async () => true) };
@@ -128,16 +134,31 @@ describe('BillingService', () => {
   });
 
   it('opens a trial that starts at account creation', async () => {
-    const createdAt = new Date('2026-11-01T12:00:00.000Z');
+    const createdAt = new Date(Date.now() - DAY_MS);
     prisma.subscription.findUnique.mockResolvedValue(null);
-    prisma.user.findUnique.mockResolvedValue({ createdAt });
+    prisma.user.findUnique.mockResolvedValue({ createdAt, email: 'ana@example.com' });
     prisma.subscription.create.mockImplementation(async ({ data }: { data: Subscription }) => subscription(data));
 
     await service.ensure('user-1');
 
     const created = prisma.subscription.create.mock.calls[0][0].data;
     expect(created.status).toBe('TRIALING');
-    expect(created.currentPeriodEnd.getTime()).toBe(createdAt.getTime() + 30 * DAY_MS);
+    expect(created.startedAt).toBe(createdAt);
+    expect(created.trialUsedAt).toBe(createdAt);
+    expect(created.currentPeriodEnd.getTime()).toBe(createdAt.getTime() + 7 * DAY_MS);
+  });
+
+  it('materialises an already elapsed trial as expired instead of restarting it', async () => {
+    const createdAt = new Date(Date.now() - 30 * DAY_MS);
+    prisma.subscription.findUnique.mockResolvedValue(null);
+    prisma.user.findUnique.mockResolvedValue({ createdAt, email: 'ana@example.com' });
+    prisma.subscription.create.mockImplementation(async ({ data }: { data: Subscription }) => subscription(data));
+
+    await service.ensure('user-1');
+
+    const created = prisma.subscription.create.mock.calls[0][0].data;
+    expect(created.status).toBe('EXPIRED');
+    expect(created.currentPeriodEnd.getTime()).toBe(createdAt.getTime() + 7 * DAY_MS);
   });
 
   it('flips an elapsed period to expired on read', async () => {

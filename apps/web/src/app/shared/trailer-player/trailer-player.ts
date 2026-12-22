@@ -22,7 +22,7 @@ import { PlatformIcon } from '../platform-icon/platform-icon';
     <div class="scene" [attr.data-kind]="scene().kind">
       @switch (scene().kind) {
         @case ('title') {
-          <h3 class="t-title"><span class="chars">@for (ch of chars(); track $index) {<span class="ch">{{ ch }}</span>}</span></h3>
+          <h3 class="t-title"><span class="chars">@for (group of charGroups(); track $index) {<span class="w">@for (ch of group; track $index) {<span class="ch">{{ ch }}</span>}</span>}</span></h3>
           @if (scene().sub) {
             <p class="t-sub">{{ scene().sub }}</p>
           }
@@ -82,6 +82,19 @@ export class TrailerPlayer {
   readonly index = signal(0);
   readonly scene = computed<TrailerScene>(() => this.script().scenes[this.index()] ?? this.script().scenes[0]!);
   readonly chars = computed(() => Array.from(this.scene().text));
+  readonly charGroups = computed(() => {
+    const groups: string[][] = [];
+    let blank: boolean | null = null;
+    for (const ch of this.chars()) {
+      const isBlank = /\s/.test(ch);
+      if (blank !== isBlank) {
+        groups.push([]);
+        blank = isBlank;
+      }
+      groups[groups.length - 1]!.push(ch);
+    }
+    return groups;
+  });
   readonly palette = computed(() => {
     const p = this.script().palette;
     const meta = platformMeta(this.platform());

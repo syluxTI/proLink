@@ -6,7 +6,15 @@ import type { AppEnv } from '../config/env.js';
 import type { Platform } from '../generated/prisma/enums.js';
 import { PLATFORMS } from '../links/platforms.js';
 import type { LinkPreview } from './preview.service.js';
-import { TrailerScriptSchema, sanitizeTrailer, type TrailerScript } from './trailer.schema.js';
+import {
+  DEFAULT_TRAILER_DURATION_TARGET,
+  HYPE_MIN_SCENE_MS,
+  STANDARD_MIN_SCENE_MS,
+  TrailerScriptSchema,
+  sanitizeTrailer,
+  type TrailerDurationTarget,
+  type TrailerScript,
+} from './trailer.schema.js';
 
 export interface TrailerContext {
   displayName: string;
@@ -22,7 +30,13 @@ export interface TrailerContext {
   pageText: string | null;
   notes: string | null;
   mode: 'standard' | 'hype';
+  durationTarget?: TrailerDurationTarget;
 }
+
+export const MIN_SCENE_MS_BY_MODE: Record<TrailerContext['mode'], number> = {
+  standard: STANDARD_MIN_SCENE_MS,
+  hype: HYPE_MIN_SCENE_MS,
+};
 
 export interface TrailerResult {
   script: TrailerScript;
@@ -66,20 +80,25 @@ export class TrailerService {
 
   async generate(context: TrailerContext): Promise<TrailerResult> {
     const fallbackPalette = this.defaultPalette(context);
+    const limits = this.limits(context);
     if (this.client) {
       try {
         const script = await this.generateWithClaude(this.client, context);
-        return { script: sanitizeTrailer(script, fallbackPalette, this.limits(context.mode)), source: 'claude', model: this.env.claudeModel };
+        return { script: sanitizeTrailer(script, fallbackPalette, limits), source: 'claude', model: this.env.claudeModel };
       } catch (error) {
         this.logger.warn(`Claude trailer generation failed, using local script: ${(error as Error).message}`);
       }
     }
     const local = context.mode === 'hype' ? this.generateHypeLocally(context, fallbackPalette) : this.generateLocally(context, fallbackPalette);
-    return { script: sanitizeTrailer(local, fallbackPalette, this.limits(context.mode)), source: 'local', model: null };
+    return { script: sanitizeTrailer(local, fallbackPalette, limits), source: 'local', model: null };
   }
 
-  private limits(mode: 'standard' | 'hype') {
-    return mode === 'hype' ? { maxScenes: 12, minDuration: 600 } : {};
+  private limits(context: Pick<TrailerContext, 'mode' | 'durationTarget'>) {
+    const shared = {
+      target: context.durationTarget ?? DEFAULT_TRAILER_DURATION_TARGET,
+      minSceneMs: MIN_SCENE_MS_BY_MODE[context.mode],
+    };
+    return context.mode === 'hype' ? { maxScenes: 12, minDuration: 600, ...shared } : shared;
   }
 
   private generateHypeLocally(context: TrailerContext, palette: string[]): TrailerScript {

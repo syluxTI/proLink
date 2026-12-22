@@ -110,6 +110,19 @@ const RING_MS = 1600;
               </ul>
             }
 
+            @if (news().length > 0) {
+              <p class="eyebrow">{{ t('notifications.updates') }}</p>
+              <ul class="news">
+                @for (item of news(); track item.id) {
+                  <li>
+                    <strong>{{ t(item.titleKey) }}</strong>
+                    <span class="note soft">{{ t(item.bodyKey, item.params) }}</span>
+                    <span class="note soft">{{ when(item.createdAt) }}</span>
+                  </li>
+                }
+              </ul>
+            }
+
             <footer class="panel-foot">
               <button type="button" class="btn btn-glass btn-sm" (click)="copyLink()">{{ copied() ? t('common.copied') : t('notifications.copyLink') }}</button>
               <a [routerLink]="urls.dashboard()" class="btn btn-ghost btn-sm" (click)="close()">{{ t('notifications.openPanel') }}</a>
@@ -305,6 +318,26 @@ const RING_MS = 1600;
       display: flex;
       flex-direction: column;
       gap: 9px;
+    }
+    .news {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .news li {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 11px;
+      border-radius: 14px;
+      background: rgba(var(--fg-rgb), 0.05);
+      box-shadow: var(--edge-soft);
+    }
+    .news strong {
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
     }
     .guest {
       display: grid;
@@ -604,6 +637,7 @@ export class NotificationBell {
 
   readonly unread = this.notifications.unread;
 
+  readonly news = computed(() => this.notifications.items().filter((item) => !item.type.startsWith('REFERRAL_')));
   readonly waiting = computed<ReferralGuest[]>(() => this.data()?.guests.filter((guest) => guest.status === 'JOINED') ?? []);
   readonly earned = computed<ReferralGuest[]>(() => this.data()?.guests.filter((guest) => guest.status === 'CONVERTED') ?? []);
   readonly creditLabel = computed(() => this.i18n.formatCurrency(this.data()?.creditCents ?? 0));

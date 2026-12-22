@@ -10,10 +10,16 @@ import { ProfilesModule } from './profiles/profiles.module.js';
 import { LinksModule } from './links/links.module.js';
 import { PublicModule } from './public/public.module.js';
 import { UploadsModule } from './uploads/uploads.module.js';
+import { StorageModule } from './storage/storage.module.js';
+import { GalleryModule } from './gallery/gallery.module.js';
+import { GenerationsModule } from './generations/generations.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { BillingModule } from './billing/billing.module.js';
 import { CampaignsModule } from './campaigns/campaigns.module.js';
+import { AdsModule } from './ads/ads.module.js';
+import { MetaModule } from './meta/meta.module.js';
 import { CreditsModule } from './credits/credits.module.js';
+import { RendersModule } from './renders/renders.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { GeoModule } from './geo/geo.module.js';
 import { ReferralsModule } from './referrals/referrals.module.js';
@@ -38,11 +44,17 @@ import { TokenService } from './auth/token.service.js';
     ProfilesModule,
     LinksModule,
     PublicModule,
+    StorageModule,
     UploadsModule,
+    GalleryModule,
+    GenerationsModule,
     MailModule,
     BillingModule,
     CreditsModule,
     CampaignsModule,
+    RendersModule,
+    AdsModule,
+    MetaModule,
     PaymentsModule,
     GeoModule,
     ReferralsModule,

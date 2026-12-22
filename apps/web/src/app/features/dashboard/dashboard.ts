@@ -32,7 +32,9 @@ import { LinkEditor, type LinkEditorResult } from './link-editor/link-editor';
 import { LayoutStudio } from './layout-studio/layout-studio';
 import { ModelPicker } from './model-picker/model-picker';
 import { VisualGuide } from './visual-guide/visual-guide';
+import { PremiumGate } from '../../shared/premium-gate/premium-gate';
 import { ProfileSection } from './profile-section/profile-section';
+import { MediaGallery } from './gallery/gallery';
 import { TrailerSheet } from './trailer-sheet/trailer-sheet';
 import type { PublicLink } from '../../core/api/api.types';
 import { BACKGROUND_PRESETS, BACKGROUND_STYLES, defaultBackground, nextTileSize, type BackgroundStyle, type PageBackground } from '../../core/api/trailer.types';
@@ -43,14 +45,14 @@ import { ProfileViewIntent } from '../../core/ui/profile-view.intent';
 
 const ACCENTS = ['#0066FF', '#5E5CE6', '#AF52DE', '#FF2D55', '#FF9500', '#34C759', '#00C7BE', '#1D1D1F'];
 
-type DeckKey = 'redes' | 'perfil' | 'visual';
+type DeckKey = 'redes' | 'perfil' | 'galeria' | 'visual';
 
-const DECK_ORDER: DeckKey[] = ['redes', 'perfil', 'visual'];
+const DECK_ORDER: DeckKey[] = ['redes', 'perfil', 'galeria', 'visual'];
 
 @Component({
   selector: 'app-dashboard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, TopNav, Texture, DeviceFrame, BioScreen, PlatformIcon, LinkEditor, CdkDropList, CdkDrag, CdkDragHandle, CountUpDirective, MagneticDirective, TiltDirective, AuroraScene, TrailerSheet, BioBackground, ImagePicker, LiquidRange, LayoutStudio, ModelPicker, VisualGuide, ProfileSection],
+  imports: [FormsModule, RouterLink, TopNav, Texture, DeviceFrame, BioScreen, PlatformIcon, LinkEditor, CdkDropList, CdkDrag, CdkDragHandle, CountUpDirective, MagneticDirective, TiltDirective, AuroraScene, TrailerSheet, BioBackground, ImagePicker, LiquidRange, LayoutStudio, ModelPicker, VisualGuide, ProfileSection, MediaGallery, PremiumGate],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
@@ -117,6 +119,11 @@ export class Dashboard {
       key: 'perfil',
       labelKey: 'dashboard.tabs.profile',
       icon: 'M12 12a4.5 4.5 0 100-9 4.5 4.5 0 000 9zm0 2c-4.4 0-8 2.5-8 5.5V21h16v-1.5c0-3-3.6-5.5-8-5.5z',
+    },
+    {
+      key: 'galeria',
+      labelKey: 'dashboard.tabs.gallery',
+      icon: 'M4 6.5A2.5 2.5 0 016.5 4h11A2.5 2.5 0 0120 6.5v11a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 17.5v-11zm2 9.9l3.8-3.5a1.3 1.3 0 011.8 0l2.6 2.5 1.6-1.5a1.3 1.3 0 011.8 0L18 15.3V6.5a.5.5 0 00-.5-.5h-11a.5.5 0 00-.5.5v9.9zM9 10.6a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8z',
     },
     {
       key: 'visual',

@@ -1,3 +1,13 @@
+map $request_uri $lg_csp {
+  ~^/_render/  "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; object-src 'none'";
+  default      "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client https://appleid.cdn-apple.com https://www.googletagmanager.com https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style https://fonts.googleapis.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://accounts.google.com/gsi/ https://appleid.apple.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://stats.g.doubleclick.net https://www.google.com https://www.googletagmanager.com https://connect.facebook.net https://www.facebook.com; frame-src https://accounts.google.com https://appleid.apple.com https://www.facebook.com; base-uri 'self'; form-action 'self' https://appleid.apple.com; frame-ancestors 'none'; object-src 'none'";
+}
+
+map $request_uri $lg_robots {
+  ~^/_render/  "noindex, nofollow";
+  default      "";
+}
+
 server {
   listen 8080;
   listen [::]:8080;
@@ -18,7 +28,8 @@ server {
   add_header X-Frame-Options DENY always;
   add_header Referrer-Policy strict-origin-when-cross-origin always;
   add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
-  add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client https://appleid.cdn-apple.com; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style https://fonts.googleapis.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://accounts.google.com/gsi/ https://appleid.apple.com; frame-src https://accounts.google.com https://appleid.apple.com; base-uri 'self'; form-action 'self' https://appleid.apple.com; frame-ancestors 'none'; object-src 'none'" always;
+  add_header Content-Security-Policy $lg_csp always;
+  add_header X-Robots-Tag $lg_robots always;
 
   location ^~ /api/ {
     client_max_body_size 26m;
@@ -32,6 +43,11 @@ server {
     proxy_read_timeout 30s;
     proxy_hide_header Content-Security-Policy;
     proxy_hide_header X-Frame-Options;
+  }
+
+  location ^~ /boot/ {
+    expires -1;
+    try_files $uri =404;
   }
 
   location ~* \.(?:js|css|svg|png|jpg|jpeg|webp|ico|woff2?)$ {

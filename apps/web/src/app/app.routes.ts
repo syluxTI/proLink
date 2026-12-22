@@ -1,5 +1,5 @@
 import type { Route, Routes } from '@angular/router';
-import { activePlanGuard, authGuard, guestGuard, onboardingGuard } from './core/auth/auth.guard';
+import { activePlanGuard, adminGuard, authGuard, guestGuard, onboardingGuard } from './core/auth/auth.guard';
 import { routePathsFor, type RouteKey } from './core/i18n/routes';
 
 type Page = Omit<Route, 'path' | 'pathMatch'> & { key: RouteKey };
@@ -50,6 +50,12 @@ const PAGES: Page[] = [
     data: { titleKey: 'seo.dashboard.title', descriptionKey: 'seo.dashboard.description', robots: 'noindex' },
   },
   {
+    key: 'admin',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./features/admin/admin').then((m) => m.Admin),
+    data: { titleKey: 'seo.admin.title', descriptionKey: 'seo.admin.description', robots: 'noindex' },
+  },
+  {
     key: 'notFound',
     loadComponent: () => import('./features/not-found/not-found').then((m) => m.NotFound),
     data: { titleKey: 'seo.notFound.title', descriptionKey: 'seo.notFound.description', robots: 'noindex' },
@@ -73,6 +79,11 @@ export const routes: Routes = [
     pathMatch: 'full',
     loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
     data: { titleKey: 'seo.home.title', descriptionKey: 'seo.home.description' },
+  },
+  {
+    path: '_render/trailer',
+    data: { chrome: false, robots: 'noindex' },
+    loadComponent: () => import('./features/render-trailer/render-trailer').then((m) => m.RenderTrailer),
   },
   ...expand(PAGES),
   {

@@ -35,6 +35,15 @@ export const activePlanGuard: CanActivateFn = async () => {
   return router.createUrlTree([urls.billing()], { queryParams: { bloqueado: subscription.plan } });
 };
 
+export const adminGuard: CanActivateFn = async (_route, state) => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  const urls = inject(LocalizedRoutes);
+  await auth.restore();
+  if (!auth.isAuthenticated()) return router.createUrlTree([urls.login()], { queryParams: { next: state.url } });
+  return auth.user()?.role === 'ADMIN' ? true : router.createUrlTree([urls.dashboard()]);
+};
+
 export const guestGuard: CanActivateFn = async () => {
   const auth = inject(AuthService);
   const router = inject(Router);

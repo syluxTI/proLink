@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -66,6 +66,28 @@ async function ffprobeDuration(buffer: Buffer, container: string): Promise<numbe
     });
     const value = Number.parseFloat(output.trim());
     return Number.isFinite(value) ? value : null;
+  } catch {
+    return null;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+export async function extractVideoPoster(buffer: Buffer, container: VideoProbe['container']): Promise<Buffer | null> {
+  const dir = await mkdtemp(join(tmpdir(), 'lync-poster-'));
+  const input = join(dir, `input.${container}`);
+  const output = join(dir, 'poster.jpg');
+  try {
+    await writeFile(input, buffer);
+    await new Promise<void>((resolve, reject) => {
+      execFile(
+        'ffmpeg',
+        ['-v', 'error', '-y', '-ss', '0', '-i', input, '-frames:v', '1', '-f', 'image2', output],
+        { timeout: 15000 },
+        (error) => (error ? reject(error) : resolve()),
+      );
+    });
+    return await readFile(output);
   } catch {
     return null;
   } finally {

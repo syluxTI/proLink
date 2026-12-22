@@ -8,6 +8,11 @@
   gap: 10px;
 }
 
+app-premium-gate {
+  --gate-radius: 22px;
+  --gate-inset: 18px;
+}
+
 .title-name {
   font-family: var(--font-mark);
   font-size: 8.5px;

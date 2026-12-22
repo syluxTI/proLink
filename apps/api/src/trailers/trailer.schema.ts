@@ -25,9 +25,112 @@ export const TrailerScriptSchema = z.object({
 export type TrailerScript = z.infer<typeof TrailerScriptSchema>;
 export type TrailerScene = z.infer<typeof TrailerSceneSchema>;
 
+export const TRAILER_DURATION_TARGETS = ['bumper', 'nonskippable', 'ctv'] as const;
+export type TrailerDurationTarget = (typeof TRAILER_DURATION_TARGETS)[number];
+
+export const TRAILER_TARGET_MS: Record<TrailerDurationTarget, number> = {
+  bumper: 6000,
+  nonskippable: 15000,
+  ctv: 30000,
+};
+
+export const DEFAULT_TRAILER_DURATION_TARGET: TrailerDurationTarget = 'nonskippable';
+export const DEFAULT_MIN_SCENE_MS = 500;
+
+export const STANDARD_MIN_SCENE_MS = 1200;
+export const HYPE_MIN_SCENE_MS = 500;
+
+export interface TrailerDurationOptions {
+  target?: TrailerDurationTarget;
+  minSceneMs?: number;
+}
+
+export function trailerTotalMs(script: TrailerScript): number {
+  return script.scenes.reduce((total, scene) => total + scene.durationMs, 0);
+}
+
+export function minSceneMsForScript(script: TrailerScript): number {
+  return script.mood === 'hype' ? HYPE_MIN_SCENE_MS : STANDARD_MIN_SCENE_MS;
+}
+
+export function trailerDurationTargetFor(script: TrailerScript): TrailerDurationTarget {
+  const totalMs = trailerTotalMs(script);
+  return TRAILER_DURATION_TARGETS.find((target) => TRAILER_TARGET_MS[target] === totalMs) ?? DEFAULT_TRAILER_DURATION_TARGET;
+}
+
+export function trailerDurationOptionsFor(script: TrailerScript): Required<TrailerDurationOptions> {
+  return { target: trailerDurationTargetFor(script), minSceneMs: minSceneMsForScript(script) };
+}
+
+export function normalizeStoredTrailer(script: TrailerScript): TrailerScript {
+  return normalizeTrailerDuration(script, trailerDurationOptionsFor(script));
+}
+
+function reduceScenes(scenes: TrailerScene[], limit: number): TrailerScene[] {
+  if (limit >= scenes.length) return scenes;
+  if (limit <= 1) return [scenes[0]!];
+  const keep = new Set<number>([0, scenes.length - 1]);
+  const middle = scenes
+    .map((scene, index) => ({ index, durationMs: scene.durationMs }))
+    .slice(1, -1)
+    .sort((a, b) => b.durationMs - a.durationMs || a.index - b.index);
+  for (const candidate of middle) {
+    if (keep.size >= limit) break;
+    keep.add(candidate.index);
+  }
+  return [...keep].sort((a, b) => a - b).map((index) => scenes[index]!);
+}
+
+function distributeDuration(weights: number[], totalMs: number, minSceneMs: number): number[] {
+  const count = weights.length;
+  const pinned = Array.from({ length: count }, () => false);
+  const exact = Array.from({ length: count }, () => 0);
+  for (let pass = 0; pass <= count; pass++) {
+    const pinnedCount = pinned.reduce((total, value) => total + (value ? 1 : 0), 0);
+    const budget = Math.max(0, totalMs - pinnedCount * minSceneMs);
+    const openCount = count - pinnedCount;
+    const openWeight = weights.reduce((total, weight, index) => (pinned[index] ? total : total + weight), 0);
+    for (let index = 0; index < count; index++) {
+      if (pinned[index] || openCount === 0) exact[index] = minSceneMs;
+      else exact[index] = openWeight > 0 ? (budget * weights[index]!) / openWeight : budget / openCount;
+    }
+    const starved = exact.findIndex((value, index) => !pinned[index] && value < minSceneMs);
+    if (starved === -1) break;
+    pinned[starved] = true;
+  }
+  const durations = exact.map((value) => Math.floor(value));
+  const order = exact
+    .map((value, index) => ({ index, frac: value - Math.floor(value) }))
+    .sort((a, b) => b.frac - a.frac || a.index - b.index);
+  let rest = totalMs - durations.reduce((total, value) => total + value, 0);
+  for (let step = 0; rest > 0; step++, rest--) {
+    const target = order[step % count]!.index;
+    durations[target] = durations[target]! + 1;
+  }
+  return durations;
+}
+
+export function normalizeTrailerDuration(input: TrailerScript, options: TrailerDurationOptions = {}): TrailerScript {
+  if (input.scenes.length === 0) return input;
+  const totalMs = TRAILER_TARGET_MS[options.target ?? DEFAULT_TRAILER_DURATION_TARGET];
+  const minSceneMs = Math.max(1, Math.round(options.minSceneMs ?? DEFAULT_MIN_SCENE_MS));
+  const capacity = Math.max(1, Math.floor(totalMs / minSceneMs));
+  const scenes = reduceScenes(input.scenes, capacity);
+  const durations = distributeDuration(
+    scenes.map((scene) => (Number.isFinite(scene.durationMs) && scene.durationMs > 0 ? scene.durationMs : 0)),
+    totalMs,
+    minSceneMs,
+  );
+  return { ...input, scenes: scenes.map((scene, index) => ({ ...scene, durationMs: durations[index]! })) };
+}
+
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
-export function sanitizeTrailer(input: TrailerScript, fallbackPalette: string[], options: { maxScenes?: number; minDuration?: number } = {}): TrailerScript {
+export function sanitizeTrailer(
+  input: TrailerScript,
+  fallbackPalette: string[],
+  options: { maxScenes?: number; minDuration?: number } & TrailerDurationOptions = {},
+): TrailerScript {
   const maxScenes = options.maxScenes ?? 7;
   const minDuration = options.minDuration ?? 1800;
   const clamp = (value: string, max: number) => value.trim().replace(/\s+/g, ' ').slice(0, max);
@@ -44,12 +147,15 @@ export function sanitizeTrailer(input: TrailerScript, fallbackPalette: string[],
   while (scenes.length < 3) {
     scenes.push({ kind: 'cta', text: 'Ver mais', sub: null, items: null, value: null, emoji: null, durationMs: 2400 });
   }
-  return {
-    mood: input.mood,
-    palette: palette.length >= 2 ? palette : fallbackPalette,
-    headline: clamp(input.headline, 40),
-    tagline: clamp(input.tagline, 80),
-    scenes,
-    hashtags: input.hashtags.slice(0, 5).map((h) => clamp(h.replace(/^#/, ''), 24)).filter(Boolean),
-  };
+  return normalizeTrailerDuration(
+    {
+      mood: input.mood,
+      palette: palette.length >= 2 ? palette : fallbackPalette,
+      headline: clamp(input.headline, 40),
+      tagline: clamp(input.tagline, 80),
+      scenes,
+      hashtags: input.hashtags.slice(0, 5).map((h) => clamp(h.replace(/^#/, ''), 24)).filter(Boolean),
+    },
+    { target: options.target, minSceneMs: options.minSceneMs },
+  );
 }

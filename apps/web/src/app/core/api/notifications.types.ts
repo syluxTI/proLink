@@ -1,4 +1,10 @@
-export type NotificationType = 'REFERRAL_VISIT' | 'REFERRAL_JOINED' | 'REFERRAL_CONVERTED' | 'REFERRAL_NUDGE';
+export type NotificationType =
+  | 'REFERRAL_VISIT'
+  | 'REFERRAL_JOINED'
+  | 'REFERRAL_CONVERTED'
+  | 'REFERRAL_NUDGE'
+  | 'CAMPAIGN_APPROVED'
+  | 'CAMPAIGN_REJECTED';
 
 export interface AppNotification {
   id: string;
@@ -7,6 +13,7 @@ export interface AppNotification {
   bodyKey: string;
   params: Record<string, string | number>;
   referralId: string | null;
+  campaignId: string | null;
   read: boolean;
   createdAt: string;
 }

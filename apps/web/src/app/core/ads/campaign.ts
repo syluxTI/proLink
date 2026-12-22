@@ -37,6 +37,33 @@ export const INTEREST_KEYS = [
 
 export type InterestKey = (typeof INTEREST_KEYS)[number];
 
+export const AD_LANGUAGE_KEYS = ['pt', 'en', 'es', 'fr', 'de', 'ja', 'zh', 'ar', 'he'] as const;
+
+export type AdLanguage = (typeof AD_LANGUAGE_KEYS)[number];
+
+export const AGE_STEPS = [18, 25, 35, 45, 55, 65] as const;
+
+export const AGE_MIN = 18;
+
+export const AGE_MAX = 65;
+
+export const RADIUS_STEPS = [5, 10, 25, 50, 100, 250, 500] as const;
+
+export const AD_COPY_MAX = 600;
+
+export function toDateInput(value: string | null): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+}
+
+export function fromDateInput(value: string): string | null {
+  if (!value) return null;
+  const date = new Date(`${value}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
 export const GA4_PATTERN = /^G-[A-Z0-9]{6,12}$/i;
 export const GOOGLE_ADS_PATTERN = /^AW-\d{6,12}$/i;
 export const META_PIXEL_PATTERN = /^\d{13,17}$/;

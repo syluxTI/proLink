@@ -22,6 +22,19 @@ export interface AppEnv {
   claudeModel: string;
   uploadsDir: string;
   publicUrl: string;
+  storage: {
+    driver: 'local' | 's3';
+    signedUrlTtl: number;
+    s3: {
+      endpoint?: string;
+      region: string;
+      bucket: string;
+      accessKeyId?: string;
+      secretAccessKey?: string;
+      forcePathStyle: boolean;
+      publicBaseUrl?: string;
+    };
+  };
   pix: { key?: string; receiver?: string; bank: string; city: string; postalCode?: string };
   geo: { providerUrl?: string; providerToken?: string; cacheTtlMinutes: number };
   referral: { rewardCents: number; rewardPlan: 'MONTHLY' };
@@ -138,6 +151,30 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
   const paymentsEnabled =
     bool(raw, 'PAYMENTS_ENABLED', true) && Boolean(refreshToken && oauthClientId && oauthClientSecret);
 
+  const storageDriver = str(raw, 'STORAGE_DRIVER', 'local').toLowerCase();
+  if (!['local', 's3'].includes(storageDriver)) {
+    throw new Error('STORAGE_DRIVER must be local or s3');
+  }
+  const s3Bucket = raw.S3_BUCKET?.trim() || '';
+  const s3AccessKeyId = raw.S3_ACCESS_KEY_ID?.trim() || undefined;
+  const s3SecretAccessKey = raw.S3_SECRET_ACCESS_KEY?.trim() || undefined;
+  const s3Endpoint = raw.S3_ENDPOINT?.trim() || undefined;
+  const s3PublicBaseUrl = raw.S3_PUBLIC_BASE_URL?.trim().replace(/\/+$/, '') || undefined;
+  if (storageDriver === 's3') {
+    if (!s3Bucket) throw new Error('S3_BUCKET is required when STORAGE_DRIVER=s3');
+    if (!s3AccessKeyId || !s3SecretAccessKey) {
+      throw new Error('S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required when STORAGE_DRIVER=s3');
+    }
+    for (const candidate of [s3Endpoint, s3PublicBaseUrl]) {
+      if (!candidate) continue;
+      try {
+        new URL(candidate);
+      } catch {
+        throw new Error(`Invalid S3 URL: ${candidate}`);
+      }
+    }
+  }
+
   return {
     nodeEnv: nodeEnv as AppEnv['nodeEnv'],
     port: int(raw, 'PORT', 3000),
@@ -158,6 +195,19 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
     claudeModel: str(raw, 'CLAUDE_MODEL', 'claude-opus-5'),
     uploadsDir: str(raw, 'UPLOADS_DIR', './uploads'),
     publicUrl: str(raw, 'PUBLIC_URL', webOrigins[0]).replace(/\/+$/, ''),
+    storage: {
+      driver: storageDriver as 'local' | 's3',
+      signedUrlTtl: int(raw, 'STORAGE_SIGNED_URL_TTL', 300),
+      s3: {
+        endpoint: s3Endpoint,
+        region: str(raw, 'S3_REGION', 'us-east-1'),
+        bucket: s3Bucket,
+        accessKeyId: s3AccessKeyId,
+        secretAccessKey: s3SecretAccessKey,
+        forcePathStyle: bool(raw, 'S3_FORCE_PATH_STYLE', true),
+        publicBaseUrl: s3PublicBaseUrl,
+      },
+    },
     pix: {
       key: raw.PIX_KEY?.trim() || undefined,
       receiver: raw.PIX_RECEIVER_NAME?.trim() || undefined,
@@ -173,7 +223,7 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
     referral: { rewardCents: int(raw, 'REFERRAL_REWARD_CENTS', 2000), rewardPlan: 'MONTHLY' },
     trafficReachPerBrl: int(raw, 'TRAFFIC_REACH_PER_BRL', 150),
     trafficMinCampaignCents: int(raw, 'TRAFFIC_MIN_CAMPAIGN_CENTS', 2000),
-    trialDays: int(raw, 'TRIAL_DAYS', 30),
+    trialDays: int(raw, 'TRIAL_DAYS', 7),
     payments: {
       enabled: paymentsEnabled,
       sender: str(raw, 'PAYMENTS_SENDER', 'todomundo@nubank.com.br'),

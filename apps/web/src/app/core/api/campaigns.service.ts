@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_URL } from './api.config';
-import type { Campaign, CreditStatement, SaveCampaignPayload } from './campaigns.types';
+import type { AuthorizeCampaignPayload, Campaign, CreditStatement, SaveCampaignPayload } from './campaigns.types';
 
 @Injectable({ providedIn: 'root' })
 export class CampaignsService {
@@ -17,6 +17,10 @@ export class CampaignsService {
 
   save(payload: SaveCampaignPayload): Promise<Campaign> {
     return firstValueFrom(this.http.put<Campaign>(`${this.base}/campaigns/current`, payload));
+  }
+
+  authorize(payload: AuthorizeCampaignPayload): Promise<Campaign> {
+    return firstValueFrom(this.http.post<Campaign>(`${this.base}/campaigns/current/authorization`, payload));
   }
 
   submit(): Promise<Campaign> {

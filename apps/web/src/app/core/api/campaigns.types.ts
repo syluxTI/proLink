@@ -21,10 +21,23 @@ export interface Campaign {
   budgetCents: number;
   heldCents: number;
   spentCents: number;
+  city: string | null;
+  region: string | null;
+  radiusKm: number | null;
+  language: string | null;
+  ageMin: number | null;
+  ageMax: number | null;
+  adCopy: string | null;
+  aiCopyAllowed: boolean;
+  authorizedAt: string | null;
+  authorizationVersion: string | null;
+  authorizationRequired: string;
+  authorized: boolean;
   startsAt: string | null;
   endsAt: string | null;
   reviewNote: string | null;
   submittedAt: string | null;
+  reviewedAt: string | null;
   channels: CampaignChannelState[];
   minimumCents: number;
   minimumLabel: string;
@@ -35,7 +48,22 @@ export interface Campaign {
 export interface SaveCampaignPayload {
   videoLinkId: string | null;
   budgetCents: number;
+  city: string | null;
+  region: string | null;
+  radiusKm: number | null;
+  language: string | null;
+  ageMin: number | null;
+  ageMax: number | null;
+  adCopy: string | null;
+  aiCopyAllowed: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
   channels: CampaignChannelState[];
+}
+
+export interface AuthorizeCampaignPayload {
+  accepted: boolean;
+  version: string;
 }
 
 export type CreditEntryKind = 'PURCHASE' | 'REFERRAL' | 'HOLD' | 'RELEASE' | 'SPEND' | 'REFUND' | 'ADJUSTMENT';

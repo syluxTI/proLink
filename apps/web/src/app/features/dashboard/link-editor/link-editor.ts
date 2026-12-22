@@ -9,6 +9,7 @@ import { PLATFORM_LIST, platformMeta } from '../../../core/platforms/platforms';
 import { MAX_VIDEO_SECONDS } from '../../../core/api/uploads.service';
 import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
 import { ImagePicker } from '../../../shared/image-picker/image-picker';
+import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
 
 export interface LinkEditorResult {
   payload: CreateLinkPayload;
@@ -19,7 +20,7 @@ export interface LinkEditorResult {
 @Component({
   selector: 'app-link-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, PlatformIcon, ImagePicker],
+  imports: [FormsModule, PlatformIcon, ImagePicker, PremiumGate],
   host: {
     popover: 'manual',
     '(keydown.escape)': 'cancel.emit()',
@@ -75,12 +76,14 @@ export interface LinkEditorResult {
 
           <div class="field">
             <label>{{ t('linkEditor.cover') }} <span class="opt">{{ t('common.optional') }}</span></label>
+            <app-premium-gate capability="VISUAL_EDITING" style="--gate-offset: 0px">
             <app-image-picker kind="cover" [placeholder]="t('linkEditor.coverPlaceholder')" [allowVideo]="true" [value]="cover()" [muted]="coverMuted()" (valueChange)="cover.set($event)" (mutedChange)="coverMuted.set($event)">
               <button type="button" class="btn btn-sm loopgate-ai" (click)="submit(true)" [disabled]="!canSubmit() || busy()" [title]="t('linkEditor.aiTitle')">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8L12 3zm6.5 10l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3z" fill="currentColor"/></svg>
                 {{ t('linkEditor.ai') }}
               </button>
             </app-image-picker>
+            </app-premium-gate>
             <span class="hint">{{ t('linkEditor.coverHint', { seconds: maxVideoSeconds }) }}</span>
           </div>
 

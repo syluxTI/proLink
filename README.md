@@ -149,6 +149,10 @@ Preencha o `.env` da raiz:
 - `GOOGLE_CLIENT_ID`: obrigatório em produção.
 - `COOKIE_SECURE=true` (exige HTTPS no proxy reverso da frente).
 - `ANTHROPIC_API_KEY` (opcional) para os trailers com o Claude.
+- Google Ads, GA4, YouTube e Meta (opcionais): veja a seção de credenciais de anúncios e métricas.
+
+O `.env` da raiz é ignorado pelo git — assim como o de `apps/api/` e os `client_secret_*.json`. O `.env.example` tem as
+mesmas chaves com valores vazios ou placeholders e é ele que vai para o repositório.
 
 ```bash
 npm run up
@@ -165,6 +169,52 @@ O site sobe na porta do `WEB_PORT` do `.env` da raiz, `http://localhost:8080` po
 2. Em "Authorized JavaScript origins" adicione `http://localhost:4200` (dev) e `https://loopgate.sylux.com.br` (produção).
 3. Copie o Client ID para `GOOGLE_CLIENT_ID`. Não é necessário client secret: o frontend usa o Google Identity Services e o backend valida o ID token com a biblioteca oficial.
 
+## Credenciais de anúncios e métricas
+
+Todas vivem no `.env` — o da raiz para o Compose, o de `apps/api/` para o dev. Os dois são ignorados pelo git, assim
+como os arquivos `client_secret_*.json` que o Google Cloud baixa ao criar um OAuth client. O `.env.example` carrega
+exatamente as mesmas chaves, sempre com valor vazio ou placeholder: nunca copie um valor real para ele.
+
+### Google Ads
+
+A integração fala com a **Google Ads API v26**.
+
+O developer token deixou de existir: o Google encerrou esse mecanismo em 09/09/2026. Não há mais header
+`developer-token` na requisição e o nível de acesso (teste, básico ou padrão) passou a ser uma propriedade do próprio
+projeto do Google Cloud que gerou as credenciais OAuth. A variável `GOOGLE_ADS_DEVELOPER_TOKEN` foi removida do
+projeto — se ela ainda aparecer em algum `.env` antigo, pode apagar.
+
+| Variável                          | O que é                                                            |
+| --------------------------------- | ------------------------------------------------------------------ |
+| `GOOGLE_ADS_OAUTH_CLIENT_ID`      | Client ID do OAuth client (tipo *Desktop app*) do projeto do Cloud  |
+| `GOOGLE_ADS_OAUTH_CLIENT_SECRET`  | Client secret do mesmo OAuth client                                 |
+| `GOOGLE_ADS_REFRESH_TOKEN`        | Refresh token gerado uma única vez, logado na conta que opera as campanhas |
+| `GOOGLE_ADS_LOGIN_CUSTOMER_ID`    | Conta administradora (MCC) `5628193164`, sem hífens                 |
+| `GOOGLE_ADS_CUSTOMER_ID`          | Conta de anúncios operada, sem hífens                               |
+| `GOOGLE_ADS_CONVERSION_ID`        | ID da conversão usada no acompanhamento                             |
+| `GOOGLE_ADS_CONVERSION_LABEL`     | Label dessa mesma conversão                                         |
+
+O escopo do refresh token é `https://www.googleapis.com/auth/adwords`.
+
+### GA4
+
+Propriedade e fluxo web de `loopgate.sylux.com.br`: `GA4_MEASUREMENT_ID` é o ID de métrica `G-2WGDTMD01F` (o mesmo que
+está na tag do `index.html`), com `GA4_PROPERTY_ID` e `GA4_STREAM_ID` identificando a propriedade e o fluxo.
+`GA4_API_SECRET` só é necessário para o Measurement Protocol (eventos enviados pelo servidor) e é a única dessas quatro
+que é segredo.
+
+### YouTube
+
+`YOUTUBE_CHANNEL_ID` é o canal `UCMUUjLpkBFq8V5cohJNuUvw` e `YOUTUBE_REFRESH_TOKEN` é o refresh token da conta dona do
+canal — gerado do mesmo jeito que o do Google Ads, trocando o escopo.
+
+### Meta
+
+`META_APP_ID` e `META_APP_SECRET` vêm do app no Meta for Developers; `META_SYSTEM_USER_TOKEN` é o token do system user
+do portfólio (`META_BUSINESS_ID`), usado para operar a conta de anúncios (`META_AD_ACCOUNT_ID`, no formato
+`act_...`) e a página (`META_PAGE_ID`). O pixel fica em `META_PIXEL_ID` e `META_CAPI_TOKEN` é o token da Conversions
+API, necessário só para mandar eventos pelo servidor. `META_IG_USER_ID` é a conta do Instagram vinculada à página,
+opcional enquanto não houver publicação por lá.
 
 ## Planos, Pix e liberação automática
 

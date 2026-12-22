@@ -1,0 +1,166 @@
+<app-top-nav>
+  <a [routerLink]="urls.dashboard()" class="btn btn-ghost btn-sm">{{ t('nav.panel') }}</a>
+</app-top-nav>
+
+<app-texture />
+
+<main class="container page">
+  @if (loading()) {
+    <div class="loading" [attr.aria-busy]="true" [attr.aria-label]="t('common.loading')"><span class="spinner"></span></div>
+  } @else if (error(); as message) {
+    <div class="card error-card">
+      <h2>{{ t('common.oops') }}</h2>
+      <p class="muted">{{ message }}</p>
+      <a [routerLink]="urls.dashboard()" class="btn btn-secondary">{{ t('billing.backToDashboard') }}</a>
+    </div>
+  } @else {
+    <header class="head">
+      <div>
+        <p class="eyebrow">{{ t('admin.eyebrow') }}</p>
+        <h1>{{ t('admin.title') }}</h1>
+      </div>
+      <span class="count micro">{{ t('admin.queue.count', { count: total() }) }}</span>
+    </header>
+
+    @if (total() === 0) {
+      <section class="card empty">
+        <h2>{{ t('admin.empty.title') }}</h2>
+        <p class="muted">{{ t('admin.empty.text') }}</p>
+      </section>
+    }
+
+    <section class="queue" [attr.aria-label]="t('admin.title')">
+      @for (campaign of queue(); track campaign.id) {
+        <article class="card item">
+          <header class="item-head">
+            <div class="who">
+              <strong>{{ advertiser(campaign) }}</strong>
+              <span class="micro soft">{{ campaign.user.email }}</span>
+              @if (campaign.user.username; as username) {
+                <span class="micro soft">&#64;{{ username }}</span>
+              }
+            </div>
+            <div class="money">
+              <span class="micro soft">{{ t('admin.card.budget') }}</span>
+              <strong class="amount">{{ campaign.budgetLabel }}</strong>
+              <span class="micro soft">{{ t('admin.card.held', { amount: campaign.heldLabel }) }}</span>
+            </div>
+          </header>
+
+          <dl class="facts">
+            <div>
+              <dt>{{ t('admin.card.submitted') }}</dt>
+              <dd>{{ i18n.formatDateTime(campaign.submittedAt ?? campaign.updatedAt) }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('admin.card.balance') }}</dt>
+              <dd>{{ campaign.user.availableLabel }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('admin.card.video') }}</dt>
+              <dd>{{ campaign.videoLinkId ? t('admin.card.videoSet') : t('admin.card.videoNone') }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('admin.card.place') }}</dt>
+              <dd>{{ placeLabel(campaign) }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('campaign.brief.language') }}</dt>
+              <dd>{{ languageLabel(campaign) }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('admin.card.audience') }}</dt>
+              <dd>{{ ageLabel(campaign) }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('admin.card.period') }}</dt>
+              <dd>{{ periodLabel(campaign) }}</dd>
+            </div>
+          </dl>
+
+          <div class="brief">
+            <p class="micro soft">{{ t('admin.card.copy') }}</p>
+            @if (campaign.adCopy; as copy) {
+              <p class="copy">{{ copy }}</p>
+            } @else if (campaign.aiCopyAllowed) {
+              <p class="micro soft">{{ t('admin.card.copyAi') }}</p>
+            } @else {
+              <p class="notice">{{ t('admin.card.copyNone') }}</p>
+            }
+            @if (authorizationLabel(campaign); as authorization) {
+              <p class="micro soft">{{ authorization }}</p>
+            } @else {
+              <p class="notice">{{ t('admin.card.authorizationMissing') }}</p>
+            }
+          </div>
+
+          <div class="channels">
+            <p class="micro soft">{{ t('admin.card.channels') }}</p>
+            @for (channel of activeChannels(campaign); track channel.channel) {
+              <div class="channel">
+                <div class="channel-head">
+                  <strong>{{ channelName(channel.channel) }}</strong>
+                  <span class="tag">{{ t('ads.objective.' + channel.objective) }}</span>
+                </div>
+                <p class="micro soft">{{ interestsLabel(channel.interests) }}</p>
+                <p class="micro soft">
+                  {{ channel.utm ? t('ads.tracking.utm') : t('ads.off') }}
+                  @if (channel.utmCampaign; as utm) {
+                    · <span class="mono">{{ utm }}</span>
+                  }
+                  @if (channel.ga4Id; as ga4) {
+                    · <span class="mono">{{ ga4 }}</span>
+                  }
+                  @if (channel.googleAdsId; as ads) {
+                    · <span class="mono">{{ ads }}</span>
+                  }
+                  @if (channel.metaPixelId; as pixel) {
+                    · <span class="mono">{{ pixel }}</span>
+                  }
+                </p>
+              </div>
+            } @empty {
+              <p class="notice">{{ t('admin.card.noChannels') }}</p>
+            }
+          </div>
+
+          @if (rejectingId() === campaign.id) {
+            <div class="field reject">
+              <label [attr.for]="'reason-' + campaign.id">{{ t('admin.reject.label') }}</label>
+              <textarea
+                [id]="'reason-' + campaign.id"
+                rows="3"
+                maxlength="500"
+                [placeholder]="t('admin.reject.placeholder')"
+                [ngModel]="reason()"
+                (ngModelChange)="reason.set($event)"
+              ></textarea>
+              @if (reasonError(); as message) {
+                <span class="error">{{ message }}</span>
+              } @else {
+                <span class="hint">{{ t('admin.reject.hint') }}</span>
+              }
+              <div class="actions">
+                <button type="button" class="btn btn-ghost" (click)="cancelReject()" [disabled]="busyId() === campaign.id">
+                  {{ t('common.cancel') }}
+                </button>
+                <button type="button" class="btn btn-secondary danger" (click)="confirmReject(campaign)" [disabled]="busyId() === campaign.id">
+                  {{ busyId() === campaign.id ? t('admin.action.working') : t('admin.reject.confirm') }}
+                </button>
+              </div>
+            </div>
+          } @else {
+            <div class="actions">
+              <button type="button" class="btn btn-ghost" (click)="openReject(campaign)" [disabled]="busyId() !== null">
+                {{ t('admin.action.reject') }}
+              </button>
+              <button type="button" appMagnetic class="btn btn-primary" (click)="approve(campaign)" [disabled]="busyId() !== null">
+                {{ busyId() === campaign.id ? t('admin.action.working') : t('admin.action.approve') }}
+              </button>
+            </div>
+          }
+        </article>
+      }
+    </section>
+  }
+</main>

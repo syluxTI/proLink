@@ -18,333 +18,336 @@ import { BrandTitle } from '../../../shared/brand-title/brand-title';
 import { ImagePicker } from '../../../shared/image-picker/image-picker';
 import { LiquidRange } from '../../../shared/liquid-range/liquid-range';
 import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
+import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
 
 @Component({
   selector: 'app-layout-studio',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, BioBackground, BrandTitle, ImagePicker, LiquidRange, PlatformIcon],
+  imports: [FormsModule, BioBackground, BrandTitle, ImagePicker, LiquidRange, PlatformIcon, PremiumGate],
   template: `
     <section class="studio">
-      <div class="panel liquid-glass">
-        <header class="panel-head">
-          <p class="label">{{ t('layout.panel.title') }}</p>
-          @if (activeLabel(); as name) {
-            <span class="active-model">{{ name }}</span>
-          }
-        </header>
-
-        <section class="block">
-          <header class="block-head">
-            <p class="label">{{ t('layout.hero.title') }}</p>
-            <span class="note soft">{{ t('layout.hero.hint') }}</span>
-          </header>
-          <app-image-picker
-            kind="background"
-            [cutout]="true"
-            [placeholder]="t('layout.hero.upload')"
-            [value]="layout().hero.imageUrl"
-            (valueChange)="patchHero({ imageUrl: $event })"
-          />
-          @if (layout().hero.imageUrl; as hero) {
-            <div class="hero-preview">
-              <span
-                class="hero-frame"
-                [style.--hero-scale]="layout().hero.scale"
-                [style.--hero-x.%]="layout().hero.offsetX"
-                [style.--hero-y.%]="layout().hero.offsetY"
-                [style.--hero-shadow]="layout().hero.shadow"
-              >
-                <img [src]="hero" alt="" referrerpolicy="no-referrer" />
-                <span class="hero-floor" aria-hidden="true"></span>
-              </span>
-              <span class="note soft">{{ t('layout.hero.preview') }}</span>
-            </div>
-
-            <div class="sliders">
-              <label class="range">
-                <span class="range-head">
-                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M4 10V4h6M20 14v6h-6M4 4l6.5 6.5M20 20l-6.5-6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                  </svg>
-                  {{ t('layout.hero.scale', { value: percent(layout().hero.scale) }) }}
-                </span>
-                <app-liquid-range glyph="none" [min]="0.6" [max]="1.8" [step]="0.02" [value]="layout().hero.scale" [ariaLabel]="t('layout.hero.scaleAria')" (valueChange)="patchHero({ scale: $event })" />
-              </label>
-              <label class="range">
-                <span class="range-head">
-                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M3 12h18M6.5 8.5L3 12l3.5 3.5M17.5 8.5L21 12l-3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                  </svg>
-                  {{ t('layout.hero.offsetX', { value: layout().hero.offsetX }) }}
-                </span>
-                <app-liquid-range glyph="none" [min]="-50" [max]="50" [step]="1" [value]="layout().hero.offsetX" [ariaLabel]="t('layout.hero.offsetXAria')" (valueChange)="patchHero({ offsetX: $event })" />
-              </label>
-              <label class="range">
-                <span class="range-head">
-                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M12 3v18M8.5 6.5L12 3l3.5 3.5M8.5 17.5L12 21l3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                  </svg>
-                  {{ t('layout.hero.offsetY', { value: layout().hero.offsetY }) }}
-                </span>
-                <app-liquid-range glyph="none" [min]="-50" [max]="50" [step]="1" [value]="layout().hero.offsetY" [ariaLabel]="t('layout.hero.offsetYAria')" (valueChange)="patchHero({ offsetY: $event })" />
-              </label>
-              <label class="range">
-                <span class="range-head">
-                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <ellipse cx="12" cy="18.4" rx="7.2" ry="2.4" fill="currentColor" fill-opacity="0.35" />
-                    <circle cx="12" cy="10" r="5.4" stroke="currentColor" stroke-width="1.8" />
-                  </svg>
-                  {{ t('layout.hero.shadow', { value: percent(layout().hero.shadow) }) }}
-                </span>
-                <app-liquid-range glyph="none" [min]="0" [max]="1" [step]="0.05" [value]="layout().hero.shadow" [ariaLabel]="t('layout.hero.shadowAria')" (valueChange)="patchHero({ shadow: $event })" />
-              </label>
-            </div>
-          }
-        </section>
-
-        <section class="block">
-          <header class="block-head">
-            <p class="label">{{ t('layout.title.title') }}</p>
-            <span class="note soft">{{ t('layout.title.hint') }}</span>
-          </header>
-          <div class="field">
-            <label for="layout-brand">{{ t('layout.title.field') }}</label>
-            <input
-              id="layout-brand"
-              type="text"
-              maxlength="40"
-              autocomplete="organization"
-              [placeholder]="t('layout.title.placeholder')"
-              [ngModel]="layout().title.text"
-              (ngModelChange)="patchTitle({ text: $event })"
-            />
-          </div>
-          <div class="duo-colors">
-            <label class="color-chip">
-              <span class="dot" [style.background]="layout().title.color"></span>
-              <span>{{ t('layout.title.color') }}</span>
-              <input type="color" [value]="layout().title.color" (input)="patchTitle({ color: upper($any($event.target).value) })" />
-            </label>
-            <label class="color-chip">
-              <span class="dot" [style.background]="layout().title.accent"></span>
-              <span>{{ t('layout.title.accent') }}</span>
-              <input type="color" [value]="layout().title.accent" (input)="patchTitle({ accent: upper($any($event.target).value) })" />
-            </label>
-          </div>
-          <div class="title-grid" role="radiogroup" [attr.aria-label]="t('layout.title.presets')">
-            @for (preset of titlePresets; track preset.id) {
-              <button
-                type="button"
-                role="radio"
-                class="title-option"
-                [class.on]="layout().title.preset === preset.id"
-                [attr.aria-checked]="layout().title.preset === preset.id"
-                [title]="preset.label"
-                (click)="patchTitle({ preset: preset.id })"
-              >
-                <app-brand-title [text]="titleSample()" [presetId]="preset.id" [color]="layout().title.color" [accent]="layout().title.accent" [base]="15" />
-                <span class="title-name">{{ preset.label }}</span>
-              </button>
+      <app-premium-gate capability="VISUAL_EDITING">
+        <div class="panel liquid-glass">
+          <header class="panel-head">
+            <p class="label">{{ t('layout.panel.title') }}</p>
+            @if (activeLabel(); as name) {
+              <span class="active-model">{{ name }}</span>
             }
-          </div>
-        </section>
-
-        <section class="block">
-          <header class="block-head">
-            <p class="label">{{ t('layout.slots.title') }}</p>
-            <span class="note soft">{{ t('layout.slots.hint') }}</span>
           </header>
-          <div class="slot-list">
-            @for (slot of layout().slots; track slot.id) {
-              <div class="slot-card" [class.open]="openSlot() === slot.id">
-                <button type="button" class="slot-head" [attr.aria-expanded]="openSlot() === slot.id" (click)="toggleSlot(slot.id)">
-                  <span class="slot-mark">
-                    @if (slot.platform; as platform) {
-                      <app-platform-icon [platform]="platform" [size]="30" [bg]="layout().icons.background" [fill]="layout().icons.fill" [radius]="iconRadius()" />
-                    } @else {
-                      <span class="spark" aria-hidden="true">✦</span>
-                    }
-                  </span>
-                  <span class="slot-text">
-                    <strong>{{ slot.platform ? platformName(slot.platform) : t('layout.slots.unset') }}</strong>
-                    <span class="note soft">{{ t('layout.source.' + slot.source) }}</span>
-                  </span>
-                  <span class="chev" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none"><path d="M6 9.5l6 6 6-6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                  </span>
-                </button>
 
-                @if (openSlot() === slot.id) {
-                  <div class="slot-body">
-                    <p class="label">{{ t('layout.slots.network') }}</p>
-                    <div class="net-grid">
-                      @for (platform of platforms; track platform.key) {
-                        <button
-                          type="button"
-                          class="net"
-                          [class.on]="slot.platform === platform.key"
-                          [title]="platform.name"
-                          [attr.aria-label]="platform.name"
-                          (click)="patchSlot(slot.id, { platform: platform.key })"
-                        >
-                          <app-platform-icon [platform]="platform.key" [size]="30" />
-                        </button>
-                      }
-                    </div>
+          <section class="block">
+            <header class="block-head">
+              <p class="label">{{ t('layout.hero.title') }}</p>
+              <span class="note soft">{{ t('layout.hero.hint') }}</span>
+            </header>
+            <app-image-picker
+              kind="background"
+              [cutout]="true"
+              [placeholder]="t('layout.hero.upload')"
+              [value]="layout().hero.imageUrl"
+              (valueChange)="patchHero({ imageUrl: $event })"
+            />
+            @if (layout().hero.imageUrl; as hero) {
+              <div class="hero-preview">
+                <span
+                  class="hero-frame"
+                  [style.--hero-scale]="layout().hero.scale"
+                  [style.--hero-x.%]="layout().hero.offsetX"
+                  [style.--hero-y.%]="layout().hero.offsetY"
+                  [style.--hero-shadow]="layout().hero.shadow"
+                >
+                  <img [src]="hero" alt="" referrerpolicy="no-referrer" />
+                  <span class="hero-floor" aria-hidden="true"></span>
+                </span>
+                <span class="note soft">{{ t('layout.hero.preview') }}</span>
+              </div>
 
-                    <p class="label">{{ t('layout.slots.source') }}</p>
-                    <div class="chips" role="radiogroup" [attr.aria-label]="t('layout.slots.source')">
-                      @for (source of sources; track source) {
-                        <button
-                          type="button"
-                          role="radio"
-                          class="chip"
-                          [class.on]="slot.source === source"
-                          [attr.aria-checked]="slot.source === source"
-                          (click)="patchSlot(slot.id, { source })"
-                        >
-                          {{ t('layout.source.' + source) }}
-                        </button>
-                      }
-                    </div>
-
-                    @if (slot.source === 'AI') {
-                      <p class="note soft">{{ t('layout.slots.aiHint') }}</p>
-                      @if (slot.platform && !hasTrailer(slot.platform)) {
-                        <button type="button" class="btn btn-glass btn-sm" (click)="generate.emit(slot)">{{ t('layout.slots.generate') }}</button>
-                      }
-                    } @else {
-                      <app-image-picker
-                        kind="cover"
-                        [allowVideo]="slot.source === 'VIDEO'"
-                        [placeholder]="t(slot.source === 'VIDEO' ? 'layout.slots.uploadVideo' : 'layout.slots.uploadImage')"
-                        [value]="slot.mediaUrl"
-                        (valueChange)="patchSlot(slot.id, { mediaUrl: $event })"
-                      />
-                    }
-                  </div>
-                }
+              <div class="sliders">
+                <label class="range">
+                  <span class="range-head">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="M4 10V4h6M20 14v6h-6M4 4l6.5 6.5M20 20l-6.5-6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    {{ t('layout.hero.scale', { value: percent(layout().hero.scale) }) }}
+                  </span>
+                  <app-liquid-range glyph="none" [min]="0.6" [max]="1.8" [step]="0.02" [value]="layout().hero.scale" [ariaLabel]="t('layout.hero.scaleAria')" (valueChange)="patchHero({ scale: $event })" />
+                </label>
+                <label class="range">
+                  <span class="range-head">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="M3 12h18M6.5 8.5L3 12l3.5 3.5M17.5 8.5L21 12l-3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    {{ t('layout.hero.offsetX', { value: layout().hero.offsetX }) }}
+                  </span>
+                  <app-liquid-range glyph="none" [min]="-50" [max]="50" [step]="1" [value]="layout().hero.offsetX" [ariaLabel]="t('layout.hero.offsetXAria')" (valueChange)="patchHero({ offsetX: $event })" />
+                </label>
+                <label class="range">
+                  <span class="range-head">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="M12 3v18M8.5 6.5L12 3l3.5 3.5M8.5 17.5L12 21l3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    {{ t('layout.hero.offsetY', { value: layout().hero.offsetY }) }}
+                  </span>
+                  <app-liquid-range glyph="none" [min]="-50" [max]="50" [step]="1" [value]="layout().hero.offsetY" [ariaLabel]="t('layout.hero.offsetYAria')" (valueChange)="patchHero({ offsetY: $event })" />
+                </label>
+                <label class="range">
+                  <span class="range-head">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <ellipse cx="12" cy="18.4" rx="7.2" ry="2.4" fill="currentColor" fill-opacity="0.35" />
+                      <circle cx="12" cy="10" r="5.4" stroke="currentColor" stroke-width="1.8" />
+                    </svg>
+                    {{ t('layout.hero.shadow', { value: percent(layout().hero.shadow) }) }}
+                  </span>
+                  <app-liquid-range glyph="none" [min]="0" [max]="1" [step]="0.05" [value]="layout().hero.shadow" [ariaLabel]="t('layout.hero.shadowAria')" (valueChange)="patchHero({ shadow: $event })" />
+                </label>
               </div>
             }
-          </div>
-        </section>
+          </section>
 
-        <section class="block">
-          <header class="block-head">
-            <p class="label">{{ t('layout.icons.title') }}</p>
-            <span class="note soft">{{ t('layout.icons.hint') }}</span>
-          </header>
-          <div class="icon-row">
-            @for (item of layout().icons.items; track $index) {
-              <span class="icon-cell">
+          <section class="block">
+            <header class="block-head">
+              <p class="label">{{ t('layout.title.title') }}</p>
+              <span class="note soft">{{ t('layout.title.hint') }}</span>
+            </header>
+            <div class="field">
+              <label for="layout-brand">{{ t('layout.title.field') }}</label>
+              <input
+                id="layout-brand"
+                type="text"
+                maxlength="40"
+                autocomplete="organization"
+                [placeholder]="t('layout.title.placeholder')"
+                [ngModel]="layout().title.text"
+                (ngModelChange)="patchTitle({ text: $event })"
+              />
+            </div>
+            <div class="duo-colors">
+              <label class="color-chip">
+                <span class="dot" [style.background]="layout().title.color"></span>
+                <span>{{ t('layout.title.color') }}</span>
+                <input type="color" [value]="layout().title.color" (input)="patchTitle({ color: upper($any($event.target).value) })" />
+              </label>
+              <label class="color-chip">
+                <span class="dot" [style.background]="layout().title.accent"></span>
+                <span>{{ t('layout.title.accent') }}</span>
+                <input type="color" [value]="layout().title.accent" (input)="patchTitle({ accent: upper($any($event.target).value) })" />
+              </label>
+            </div>
+            <div class="title-grid" role="radiogroup" [attr.aria-label]="t('layout.title.presets')">
+              @for (preset of titlePresets; track preset.id) {
                 <button
                   type="button"
-                  class="icon-shell"
-                  [style.background]="layout().icons.background"
-                  [style.border-radius]="iconRadius()"
-                  [class.outlined]="layout().icons.outline"
-                  [style.--shell-fill]="layout().icons.fill"
-                  [attr.aria-expanded]="openIcon() === $index"
-                  [attr.aria-label]="platformName(item.platform)"
-                  (click)="toggleIcon($index, $event)"
+                  role="radio"
+                  class="title-option"
+                  [class.on]="layout().title.preset === preset.id"
+                  [attr.aria-checked]="layout().title.preset === preset.id"
+                  [title]="preset.label"
+                  (click)="patchTitle({ preset: preset.id })"
                 >
-                  <app-platform-icon [platform]="item.platform" [size]="26" [bg]="'transparent'" [fill]="layout().icons.fill" />
+                  <app-brand-title [text]="titleSample()" [presetId]="preset.id" [color]="layout().title.color" [accent]="layout().title.accent" [base]="15" />
+                  <span class="title-name">{{ preset.label }}</span>
                 </button>
-                <button
-                  type="button"
-                  class="icon-drop"
-                  [attr.aria-label]="t('layout.icons.remove', { network: platformName(item.platform) })"
-                  (click)="removeIcon($index)"
-                >
-                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
-                </button>
-              </span>
-            }
+              }
+            </div>
+          </section>
 
-            @if (layout().icons.items.length < maxIcons) {
-              <button type="button" class="icon-add" [attr.aria-label]="t('layout.icons.add')" (click)="addIcon($event)">
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
-              </button>
-            }
-          </div>
+          <section class="block">
+            <header class="block-head">
+              <p class="label">{{ t('layout.slots.title') }}</p>
+              <span class="note soft">{{ t('layout.slots.hint') }}</span>
+            </header>
+            <div class="slot-list">
+              @for (slot of layout().slots; track slot.id) {
+                <div class="slot-card" [class.open]="openSlot() === slot.id">
+                  <button type="button" class="slot-head" [attr.aria-expanded]="openSlot() === slot.id" (click)="toggleSlot(slot.id)">
+                    <span class="slot-mark">
+                      @if (slot.platform; as platform) {
+                        <app-platform-icon [platform]="platform" [size]="30" [bg]="layout().icons.background" [fill]="layout().icons.fill" [radius]="iconRadius()" />
+                      } @else {
+                        <span class="spark" aria-hidden="true">✦</span>
+                      }
+                    </span>
+                    <span class="slot-text">
+                      <strong>{{ slot.platform ? platformName(slot.platform) : t('layout.slots.unset') }}</strong>
+                      <span class="note soft">{{ t('layout.source.' + slot.source) }}</span>
+                    </span>
+                    <span class="chev" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none"><path d="M6 9.5l6 6 6-6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                    </span>
+                  </button>
 
-          <div
-            class="icon-pop liquid-glass rich"
-            #pop
-            popover="auto"
-            role="dialog"
-            [attr.aria-label]="t('layout.icons.pick')"
-            [style.--pop-x.px]="popX()"
-            [style.--pop-y.px]="popY()"
-            (toggle)="onPopToggle($event)"
-          >
-            @if (openItem(); as item) {
-              <div class="pop-grid">
-                @for (platform of platforms; track platform.key) {
+                  @if (openSlot() === slot.id) {
+                    <div class="slot-body">
+                      <p class="label">{{ t('layout.slots.network') }}</p>
+                      <div class="net-grid">
+                        @for (platform of platforms; track platform.key) {
+                          <button
+                            type="button"
+                            class="net"
+                            [class.on]="slot.platform === platform.key"
+                            [title]="platform.name"
+                            [attr.aria-label]="platform.name"
+                            (click)="patchSlot(slot.id, { platform: platform.key })"
+                          >
+                            <app-platform-icon [platform]="platform.key" [size]="30" />
+                          </button>
+                        }
+                      </div>
+
+                      <p class="label">{{ t('layout.slots.source') }}</p>
+                      <div class="chips" role="radiogroup" [attr.aria-label]="t('layout.slots.source')">
+                        @for (source of sources; track source) {
+                          <button
+                            type="button"
+                            role="radio"
+                            class="chip"
+                            [class.on]="slot.source === source"
+                            [attr.aria-checked]="slot.source === source"
+                            (click)="patchSlot(slot.id, { source })"
+                          >
+                            {{ t('layout.source.' + source) }}
+                          </button>
+                        }
+                      </div>
+
+                      @if (slot.source === 'AI') {
+                        <p class="note soft">{{ t('layout.slots.aiHint') }}</p>
+                        @if (slot.platform && !hasTrailer(slot.platform)) {
+                          <button type="button" class="btn btn-glass btn-sm" (click)="generate.emit(slot)">{{ t('layout.slots.generate') }}</button>
+                        }
+                      } @else {
+                        <app-image-picker
+                          kind="cover"
+                          [allowVideo]="slot.source === 'VIDEO'"
+                          [placeholder]="t(slot.source === 'VIDEO' ? 'layout.slots.uploadVideo' : 'layout.slots.uploadImage')"
+                          [value]="slot.mediaUrl"
+                          (valueChange)="patchSlot(slot.id, { mediaUrl: $event })"
+                        />
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </section>
+
+          <section class="block">
+            <header class="block-head">
+              <p class="label">{{ t('layout.icons.title') }}</p>
+              <span class="note soft">{{ t('layout.icons.hint') }}</span>
+            </header>
+            <div class="icon-row">
+              @for (item of layout().icons.items; track $index) {
+                <span class="icon-cell">
                   <button
                     type="button"
-                    class="pop-net"
-                    [class.on]="item.platform === platform.key"
-                    [title]="platform.name"
-                    [attr.aria-label]="platform.name"
-                    (click)="setIconPlatform(openIcon()!, platform.key)"
+                    class="icon-shell"
+                    [style.background]="layout().icons.background"
+                    [style.border-radius]="iconRadius()"
+                    [class.outlined]="layout().icons.outline"
+                    [style.--shell-fill]="layout().icons.fill"
+                    [attr.aria-expanded]="openIcon() === $index"
+                    [attr.aria-label]="platformName(item.platform)"
+                    (click)="toggleIcon($index, $event)"
                   >
-                    <app-platform-icon [platform]="platform.key" [size]="22" />
+                    <app-platform-icon [platform]="item.platform" [size]="26" [bg]="'transparent'" [fill]="layout().icons.fill" />
                   </button>
-                }
-              </div>
-              <div class="field pop-url">
-                <label for="icon-url">{{ t('layout.icons.url') }}</label>
-                <input
-                  id="icon-url"
-                  type="url"
-                  inputmode="url"
-                  autocomplete="off"
-                  spellcheck="false"
-                  [placeholder]="placeholderFor(item.platform)"
-                  [ngModel]="item.url"
-                  (ngModelChange)="setIconUrl(openIcon()!, $event)"
-                />
-              </div>
-              <div class="pop-actions">
-                <button type="button" class="chip ghost" (click)="removeIcon(openIcon()!)">{{ t('common.remove') }}</button>
-                <button type="button" class="chip" (click)="closePop()">{{ t('common.done') }}</button>
-              </div>
-            }
-          </div>
+                  <button
+                    type="button"
+                    class="icon-drop"
+                    [attr.aria-label]="t('layout.icons.remove', { network: platformName(item.platform) })"
+                    (click)="removeIcon($index)"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
+                  </button>
+                </span>
+              }
 
-          <div class="duo-colors">
-            <label class="color-chip">
-              <span class="dot" [style.background]="layout().icons.background"></span>
-              <span>{{ t('layout.icons.bg') }}</span>
-              <input type="color" [value]="iconBgHex()" (input)="patchIcons({ background: $any($event.target).value.toUpperCase() })" />
-            </label>
-            <label class="color-chip">
-              <span class="dot" [style.background]="layout().icons.fill"></span>
-              <span>{{ t('layout.icons.fill') }}</span>
-              <input type="color" [value]="layout().icons.fill" (input)="patchIcons({ fill: upper($any($event.target).value) })" />
-            </label>
-          </div>
-          <div class="chips" role="radiogroup" [attr.aria-label]="t('layout.icons.shape')">
-            @for (shape of shapes; track shape) {
-              <button
-                type="button"
-                role="radio"
-                class="chip"
-                [class.on]="layout().icons.shape === shape"
-                [attr.aria-checked]="layout().icons.shape === shape"
-                (click)="patchIcons({ shape })"
-              >
-                {{ t('layout.shape.' + shape) }}
+              @if (layout().icons.items.length < maxIcons) {
+                <button type="button" class="icon-add" [attr.aria-label]="t('layout.icons.add')" (click)="addIcon($event)">
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+                </button>
+              }
+            </div>
+
+            <div
+              class="icon-pop liquid-glass rich"
+              #pop
+              popover="auto"
+              role="dialog"
+              [attr.aria-label]="t('layout.icons.pick')"
+              [style.--pop-x.px]="popX()"
+              [style.--pop-y.px]="popY()"
+              (toggle)="onPopToggle($event)"
+            >
+              @if (openItem(); as item) {
+                <div class="pop-grid">
+                  @for (platform of platforms; track platform.key) {
+                    <button
+                      type="button"
+                      class="pop-net"
+                      [class.on]="item.platform === platform.key"
+                      [title]="platform.name"
+                      [attr.aria-label]="platform.name"
+                      (click)="setIconPlatform(openIcon()!, platform.key)"
+                    >
+                      <app-platform-icon [platform]="platform.key" [size]="22" />
+                    </button>
+                  }
+                </div>
+                <div class="field pop-url">
+                  <label for="icon-url">{{ t('layout.icons.url') }}</label>
+                  <input
+                    id="icon-url"
+                    type="url"
+                    inputmode="url"
+                    autocomplete="off"
+                    spellcheck="false"
+                    [placeholder]="placeholderFor(item.platform)"
+                    [ngModel]="item.url"
+                    (ngModelChange)="setIconUrl(openIcon()!, $event)"
+                  />
+                </div>
+                <div class="pop-actions">
+                  <button type="button" class="chip ghost" (click)="removeIcon(openIcon()!)">{{ t('common.remove') }}</button>
+                  <button type="button" class="chip" (click)="closePop()">{{ t('common.done') }}</button>
+                </div>
+              }
+            </div>
+
+            <div class="duo-colors">
+              <label class="color-chip">
+                <span class="dot" [style.background]="layout().icons.background"></span>
+                <span>{{ t('layout.icons.bg') }}</span>
+                <input type="color" [value]="iconBgHex()" (input)="patchIcons({ background: $any($event.target).value.toUpperCase() })" />
+              </label>
+              <label class="color-chip">
+                <span class="dot" [style.background]="layout().icons.fill"></span>
+                <span>{{ t('layout.icons.fill') }}</span>
+                <input type="color" [value]="layout().icons.fill" (input)="patchIcons({ fill: upper($any($event.target).value) })" />
+              </label>
+            </div>
+            <div class="chips" role="radiogroup" [attr.aria-label]="t('layout.icons.shape')">
+              @for (shape of shapes; track shape) {
+                <button
+                  type="button"
+                  role="radio"
+                  class="chip"
+                  [class.on]="layout().icons.shape === shape"
+                  [attr.aria-checked]="layout().icons.shape === shape"
+                  (click)="patchIcons({ shape })"
+                >
+                  {{ t('layout.shape.' + shape) }}
+                </button>
+              }
+              <button type="button" class="chip" [class.on]="layout().icons.outline" [attr.aria-pressed]="layout().icons.outline" (click)="patchIcons({ outline: !layout().icons.outline })">
+                {{ t('layout.icons.outline') }}
               </button>
-            }
-            <button type="button" class="chip" [class.on]="layout().icons.outline" [attr.aria-pressed]="layout().icons.outline" (click)="patchIcons({ outline: !layout().icons.outline })">
-              {{ t('layout.icons.outline') }}
-            </button>
-            <button type="button" class="chip ghost" (click)="patchIcons({ background: 'rgba(255,255,255,0.1)' })">{{ t('layout.icons.glass') }}</button>
-          </div>
-        </section>
-      </div>
+              <button type="button" class="chip ghost" (click)="patchIcons({ background: 'rgba(255,255,255,0.1)' })">{{ t('layout.icons.glass') }}</button>
+            </div>
+          </section>
+        </div>
+      </app-premium-gate>
     </section>
   `,
   styleUrl: './layout-studio.scss',

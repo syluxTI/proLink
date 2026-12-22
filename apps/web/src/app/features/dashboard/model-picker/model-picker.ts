@@ -1,34 +1,38 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { PAGE_PRESETS, type PagePreset } from '../../../core/layout/page-presets';
+import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
 
 @Component({
   selector: 'app-model-picker',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [PremiumGate],
   template: `
-    <section class="picker">
-      <header class="picker-head">
-        <p class="label">{{ t('layout.models.pickTitle') }}</p>
-        <span class="note soft">{{ activeLabel() ?? t('layout.models.pickHint') }}</span>
-      </header>
+    <app-premium-gate capability="VISUAL_EDITING">
+      <section class="picker">
+        <header class="picker-head">
+          <p class="label">{{ t('layout.models.pickTitle') }}</p>
+          <span class="note soft">{{ activeLabel() ?? t('layout.models.pickHint') }}</span>
+        </header>
 
-      <div class="rail" #rail role="radiogroup" [attr.aria-label]="t('layout.models.railAria')">
-        @for (model of models; track model.id) {
-          <button
-            type="button"
-            class="ring"
-            [class.on]="active() === model.id"
-            [title]="model.label"
-            [attr.aria-label]="model.label"
-            role="radio"
-            [attr.aria-checked]="active() === model.id"
-            (click)="choose(model, $event)"
-          >
-            <span class="orb" [style.background]="swatch(model)"></span>
-          </button>
-        }
-      </div>
-    </section>
+        <div class="rail" #rail role="radiogroup" [attr.aria-label]="t('layout.models.railAria')">
+          @for (model of models; track model.id) {
+            <button
+              type="button"
+              class="ring"
+              [class.on]="active() === model.id"
+              [title]="model.label"
+              [attr.aria-label]="model.label"
+              role="radio"
+              [attr.aria-checked]="active() === model.id"
+              (click)="choose(model, $event)"
+            >
+              <span class="orb" [style.background]="swatch(model)"></span>
+            </button>
+          }
+        </div>
+      </section>
+    </app-premium-gate>
   `,
   styleUrl: './model-picker.scss',
 })

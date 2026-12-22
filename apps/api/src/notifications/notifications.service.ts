@@ -12,6 +12,7 @@ export interface NotificationView {
   bodyKey: string;
   params: Record<string, string | number>;
   referralId: string | null;
+  campaignId: string | null;
   read: boolean;
   createdAt: string;
 }
@@ -28,6 +29,7 @@ export interface NotificationDraft {
   bodyKey: string;
   params?: Record<string, string | number>;
   referralId?: string | null;
+  campaignId?: string | null;
 }
 
 @Injectable()
@@ -44,6 +46,7 @@ export class NotificationsService {
         bodyKey: draft.bodyKey,
         params: (draft.params ?? {}) as Prisma.InputJsonValue,
         referralId: draft.referralId ?? null,
+        campaignId: draft.campaignId ?? null,
       },
     });
   }
@@ -73,6 +76,7 @@ export class NotificationsService {
     bodyKey: string;
     params: Prisma.JsonValue;
     referralId: string | null;
+    campaignId: string | null;
     readAt: Date | null;
     createdAt: Date;
   }): NotificationView {
@@ -87,6 +91,7 @@ export class NotificationsService {
       bodyKey: row.bodyKey,
       params,
       referralId: row.referralId,
+      campaignId: row.campaignId,
       read: row.readAt !== null,
       createdAt: row.createdAt.toISOString(),
     };

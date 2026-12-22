@@ -6,20 +6,24 @@ import { filter, map, startWith } from 'rxjs';
 import { Toasts } from './shared/toast/toast';
 import { ThemeSwitch } from './shared/theme-switch/theme-switch';
 import { LocaleSwitch } from './shared/locale-switch/locale-switch';
+import { ConsentBanner } from './shared/consent-banner/consent-banner';
 import { SeoService } from './core/i18n/seo.service';
 import { LocalizedRoutes } from './core/i18n/localized-routes';
 
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, Toasts, ThemeSwitch, LocaleSwitch],
+  imports: [RouterOutlet, Toasts, ThemeSwitch, LocaleSwitch, ConsentBanner],
   template: `
     @if (showChrome()) {
       <app-theme-switch />
       <app-locale-switch />
     }
     <router-outlet />
-    <app-toasts />
+    @if (!bare) {
+      <app-consent-banner />
+      <app-toasts />
+    }
   `,
 })
 export class App {
@@ -38,7 +42,9 @@ export class App {
     { initialValue: null },
   );
 
-  readonly showChrome = computed(() => this.navigation()?.snapshot.data['chrome'] !== false);
+  readonly bare = (this.document.defaultView?.location.pathname ?? '').startsWith('/_render/');
+
+  readonly showChrome = computed(() => !this.bare && this.navigation()?.snapshot.data['chrome'] !== false);
 
   constructor() {
     effect(() => {

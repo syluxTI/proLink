@@ -1,8 +1,10 @@
+import { EntitlementsService } from '../billing/entitlements.service.js';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { normalizeUsername } from '../common/utils/username.js';
 import type { BackgroundDto, CreateProfileDto, LayoutDto, UpdateProfileDto } from './dto/profile.dto.js';
 import { Prisma } from '../generated/prisma/client.js';
+import type { Theme } from '../generated/prisma/enums.js';
 
 export const profileSelect = {
   id: true,
@@ -43,9 +45,100 @@ export const linkSelect = {
   updatedAt: true,
 } satisfies Prisma.LinkSelect;
 
+export const currentVisualsSelect = {
+  theme: true,
+  accentColor: true,
+  background: true,
+  layout: true,
+} satisfies Prisma.ProfileSelect;
+
+export const DEFAULT_THEME: Theme = 'DARK';
+export const DEFAULT_ACCENT_COLOR = '#0066FF';
+export const DEFAULT_BACKGROUND_STYLE = 'AURORA';
+
+export interface CurrentVisuals {
+  theme: Theme;
+  accentColor: string;
+  background: Prisma.JsonValue | null;
+  layout: Prisma.JsonValue | null;
+}
+
+export const NEW_PROFILE_VISUALS: CurrentVisuals = {
+  theme: DEFAULT_THEME,
+  accentColor: DEFAULT_ACCENT_COLOR,
+  background: null,
+  layout: null,
+};
+
+export function premiumVisualChanges(
+  dto: Pick<UpdateProfileDto, 'theme' | 'accentColor' | 'background' | 'layout'>,
+  current: CurrentVisuals,
+): string[] {
+  const changed: string[] = [];
+  if (dto.theme !== undefined && dto.theme !== current.theme) changed.push('theme');
+  if (dto.accentColor !== undefined && dto.accentColor.toUpperCase() !== current.accentColor.toUpperCase()) {
+    changed.push('accentColor');
+  }
+  changed.push(...backgroundPremiumChanges(dto.background, current.background));
+  if (layoutPremiumChange(dto.layout, current.layout)) changed.push('layout');
+  return changed;
+}
+
+function backgroundPremiumChanges(next: BackgroundDto | null | undefined, stored: Prisma.JsonValue | null): string[] {
+  if (next === undefined || next === null) return [];
+  const current = storedBackground(stored);
+  const normalized = normalizeBackground(next);
+  const changed: string[] = [];
+  if (normalized.style !== current.style && normalized.style !== 'SOLID') changed.push('background.style');
+  if (normalized.imageUrl !== current.imageUrl) changed.push('background.imageUrl');
+  return changed;
+}
+
+function storedBackground(stored: Prisma.JsonValue | null): { style: string; imageUrl: string | null } {
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) {
+    return { style: DEFAULT_BACKGROUND_STYLE, imageUrl: null };
+  }
+  const row = stored as Record<string, unknown>;
+  return {
+    style: typeof row['style'] === 'string' ? row['style'] : DEFAULT_BACKGROUND_STYLE,
+    imageUrl: typeof row['imageUrl'] === 'string' && row['imageUrl'].length > 0 ? row['imageUrl'] : null,
+  };
+}
+
+function layoutPremiumChange(next: LayoutDto | null | undefined, stored: Prisma.JsonValue | null): boolean {
+  if (next === undefined || next === null) return false;
+  const normalized = normalizeLayout(next);
+  if (isBlankLayout(stored)) return !isBlankLayout(normalized);
+  return JSON.stringify(normalized) !== JSON.stringify(stored);
+}
+
+export function isBlankLayout(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return true;
+  const layout = value as Record<string, unknown>;
+  const hero = (layout['hero'] ?? {}) as Record<string, unknown>;
+  const title = (layout['title'] ?? {}) as Record<string, unknown>;
+  const icons = (layout['icons'] ?? {}) as Record<string, unknown>;
+  const slots = Array.isArray(layout['slots']) ? (layout['slots'] as Record<string, unknown>[]) : [];
+  const items = Array.isArray(icons['items']) ? (icons['items'] as unknown[]) : [];
+  const heroImage = typeof hero['imageUrl'] === 'string' ? hero['imageUrl'] : '';
+  const titleText = typeof title['text'] === 'string' ? title['text'] : '';
+  return (
+    heroImage.length === 0 &&
+    titleText.length === 0 &&
+    items.length === 0 &&
+    slots.every((slot) => {
+      const mediaUrl = typeof slot?.['mediaUrl'] === 'string' ? slot['mediaUrl'] : '';
+      return mediaUrl.length === 0 && (slot?.['platform'] ?? null) === null;
+    })
+  );
+}
+
 @Injectable()
 export class ProfilesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly entitlements: EntitlementsService,
+  ) {}
 
   async getMine(userId: string) {
     const profile = await this.prisma.profile.findUnique({
@@ -69,6 +162,9 @@ export class ProfilesService {
     const existing = await this.prisma.profile.findUnique({ where: { userId }, select: { id: true } });
     if (existing) {
       throw new ConflictException('Profile already exists');
+    }
+    if (premiumVisualChanges(dto, NEW_PROFILE_VISUALS).length > 0) {
+      await this.entitlements.assert(userId, 'VISUAL_EDITING');
     }
     try {
       return await this.prisma.profile.create({
@@ -94,6 +190,13 @@ export class ProfilesService {
   }
 
   async update(userId: string, dto: UpdateProfileDto) {
+    const current = await this.prisma.profile.findUnique({ where: { userId }, select: currentVisualsSelect });
+    if (!current) {
+      throw new NotFoundException('Profile not created yet');
+    }
+    if (premiumVisualChanges(dto, current).length > 0) {
+      await this.entitlements.assert(userId, 'VISUAL_EDITING');
+    }
     const data: Prisma.ProfileUpdateInput = {};
     if (dto.username !== undefined) data.username = this.parseUsername(dto.username);
     if (dto.displayName !== undefined) data.displayName = dto.displayName;

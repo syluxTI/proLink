@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser, type AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
 import { CampaignsService } from './campaigns.service.js';
-import { SaveCampaignDto } from './dto/campaign.dto.js';
+import { AuthorizeCampaignDto, SaveCampaignDto } from './dto/campaign.dto.js';
 
 @ApiTags('campaigns')
 @ApiBearerAuth()
@@ -21,6 +21,13 @@ export class CampaignsController {
   @ApiOperation({ summary: 'Save the channels, tracking tags and budget of the draft campaign' })
   save(@CurrentUser() user: AuthenticatedUser, @Body() dto: SaveCampaignDto) {
     return this.campaigns.save(user.id, dto);
+  }
+
+  @Post('current/authorization')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Record or revoke the advertiser authorization to run ads on their behalf' })
+  authorize(@CurrentUser() user: AuthenticatedUser, @Body() dto: AuthorizeCampaignDto) {
+    return this.campaigns.authorize(user.id, dto);
   }
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })

@@ -1,6 +1,17 @@
 node_modules/
 dist/
 .env
+.env.*
+!.env.example
 *.log
 .angular/
 apps/api/src/generated/
+client_secret_*.json
+*credentials*.json
+*service-account*.json
+*key*.json
+token.json
+tokens.json
+*.pem
+*.key
+*.p12

@@ -1,12 +1,19 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
+  AD_COPY_MAX,
+  AD_LANGUAGE_KEYS,
+  AGE_STEPS,
   CHANNEL_KEYS,
+  RADIUS_STEPS,
   channelFromSettings,
   defaultSettings,
+  fromDateInput,
   normalizeSettings,
   settingsFromChannel,
+  toDateInput,
   type AdChannel,
   type ChannelSettings,
 } from '../../../core/ads/campaign';
@@ -54,7 +61,7 @@ function estimatedReach(cents: number): number {
 @Component({
   selector: 'app-profile-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, MagneticDirective, LiquidRange, MiniScreen, ChannelCard, CreditSheet],
+  imports: [FormsModule, RouterLink, MagneticDirective, LiquidRange, MiniScreen, ChannelCard, CreditSheet],
   template: `
     <div class="stack" [class.split]="!loading() && onFreePlan()">
       <section class="card identity">
@@ -210,6 +217,149 @@ function estimatedReach(cents: number): number {
             }
           </div>
 
+          <div class="brief liquid-glass">
+            <div class="brief-head">
+              <p class="eyebrow">{{ t('campaign.brief.title') }}</p>
+              <span class="muted small">{{ t('campaign.brief.hint') }}</span>
+            </div>
+
+            <div class="brief-grid">
+              <div class="field">
+                <label for="brief-city">{{ t('campaign.brief.city') }}</label>
+                <input
+                  id="brief-city"
+                  type="text"
+                  autocomplete="off"
+                  [disabled]="!editableCampaign()"
+                  [placeholder]="t('campaign.brief.cityPlaceholder')"
+                  [ngModel]="city()"
+                  (ngModelChange)="setCity($event)"
+                />
+              </div>
+
+              <div class="field">
+                <label for="brief-radius">{{ t('campaign.brief.radius') }}</label>
+                <select id="brief-radius" [disabled]="!editableCampaign()" [ngModel]="radiusKm()" (ngModelChange)="setRadius($event)">
+                  <option [ngValue]="null">{{ t('campaign.brief.radiusEmpty') }}</option>
+                  @for (step of radiusSteps; track step) {
+                    <option [ngValue]="step">{{ t('campaign.brief.radiusOption', { count: step }) }}</option>
+                  }
+                </select>
+              </div>
+
+              <div class="field wide">
+                <label for="brief-region">{{ t('campaign.brief.region') }}</label>
+                <input
+                  id="brief-region"
+                  type="text"
+                  autocomplete="off"
+                  [disabled]="!editableCampaign()"
+                  [placeholder]="t('campaign.brief.regionPlaceholder')"
+                  [ngModel]="region()"
+                  (ngModelChange)="setRegion($event)"
+                />
+                <span class="micro soft">{{ t('campaign.brief.regionHint') }}</span>
+              </div>
+
+              <div class="field">
+                <label for="brief-language">{{ t('campaign.brief.language') }}</label>
+                <select id="brief-language" [disabled]="!editableCampaign()" [ngModel]="language()" (ngModelChange)="setLanguage($event)">
+                  <option [ngValue]="null">{{ t('campaign.brief.languageEmpty') }}</option>
+                  @for (code of languages; track code) {
+                    <option [ngValue]="code">{{ t('ads.language.' + code) }}</option>
+                  }
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="brief-age-min">{{ t('campaign.brief.age') }}</label>
+                <div class="pair">
+                  <select id="brief-age-min" [disabled]="!editableCampaign()" [ngModel]="ageMin()" (ngModelChange)="setAgeMin($event)">
+                    <option [ngValue]="null">{{ t('campaign.brief.ageFrom') }}</option>
+                    @for (age of ageSteps; track age) {
+                      <option [ngValue]="age">{{ ageLabel(age) }}</option>
+                    }
+                  </select>
+                  <select
+                    [disabled]="!editableCampaign()"
+                    [attr.aria-label]="t('campaign.brief.ageTo')"
+                    [ngModel]="ageMax()"
+                    (ngModelChange)="setAgeMax($event)"
+                  >
+                    <option [ngValue]="null">{{ t('campaign.brief.ageTo') }}</option>
+                    @for (age of ageSteps; track age) {
+                      <option [ngValue]="age">{{ ageLabel(age) }}</option>
+                    }
+                  </select>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="brief-starts">{{ t('campaign.brief.startsAt') }}</label>
+                <input id="brief-starts" type="date" [disabled]="!editableCampaign()" [ngModel]="startsAt()" (ngModelChange)="setStartsAt($event)" />
+              </div>
+
+              <div class="field">
+                <label for="brief-ends">{{ t('campaign.brief.endsAt') }}</label>
+                <input id="brief-ends" type="date" [disabled]="!editableCampaign()" [ngModel]="endsAt()" (ngModelChange)="setEndsAt($event)" />
+                <span class="micro soft">{{ t('campaign.brief.periodHint') }}</span>
+              </div>
+
+              <div class="field wide">
+                <label for="brief-copy">{{ t('campaign.brief.copy') }}</label>
+                <textarea
+                  id="brief-copy"
+                  rows="3"
+                  [maxlength]="copyMax"
+                  [disabled]="!editableCampaign() || aiCopyAllowed()"
+                  [placeholder]="t('campaign.brief.copyPlaceholder')"
+                  [ngModel]="adCopy()"
+                  (ngModelChange)="setAdCopy($event)"
+                ></textarea>
+                <span class="micro soft">{{ t('campaign.brief.copyCount', { count: adCopy().length, total: copyMax }) }}</span>
+              </div>
+            </div>
+
+            <label class="toggle">
+              <span class="switch">
+                <input type="checkbox" [checked]="aiCopyAllowed()" [disabled]="!editableCampaign()" (change)="toggleAiCopy()" />
+                <span></span>
+              </span>
+              <span class="toggle-text">
+                <strong>{{ t('campaign.brief.ai') }}</strong>
+                <span class="micro soft">{{ t('campaign.brief.aiHint') }}</span>
+              </span>
+            </label>
+          </div>
+
+          <div class="brief liquid-glass">
+            <div class="brief-head">
+              <p class="eyebrow">{{ t('campaign.authorization.title') }}</p>
+              <span class="muted small">{{ authorizationText() }}</span>
+            </div>
+            <p class="muted small">{{ authorizationPlatforms() }}</p>
+
+            @if (authorizationStale()) {
+              <p class="warn-box" role="alert">{{ t('campaign.authorization.outdated') }}</p>
+            }
+
+            <label class="toggle">
+              <span class="switch">
+                <input
+                  type="checkbox"
+                  [checked]="authorized()"
+                  [disabled]="!editableCampaign() || authorizing()"
+                  (change)="toggleAuthorization()"
+                />
+                <span></span>
+              </span>
+              <span class="toggle-text">
+                <strong>{{ t('campaign.authorization.accept') }}</strong>
+                <span class="micro soft">{{ acceptedLabel() || t('campaign.authorization.pending') }}</span>
+              </span>
+            </label>
+          </div>
+
           <div class="budget liquid-glass">
             <div class="budget-head">
               <div>
@@ -243,6 +393,10 @@ function estimatedReach(cents: number): number {
             }
             @if (campaignError(); as message) {
               <p class="warn-box" role="alert">{{ message }}</p>
+            }
+
+            @if (editableCampaign() && !canSubmit()) {
+              <p class="micro soft">{{ t('campaign.brief.incomplete') }}</p>
             }
 
             <div class="budget-actions">
@@ -387,6 +541,23 @@ export class ProfileSection {
   readonly submitting = signal(false);
   readonly campaignError = signal<string | null>(null);
 
+  readonly languages = AD_LANGUAGE_KEYS;
+  readonly ageSteps = AGE_STEPS;
+  readonly radiusSteps = RADIUS_STEPS;
+  readonly copyMax = AD_COPY_MAX;
+
+  readonly city = signal('');
+  readonly region = signal('');
+  readonly radiusKm = signal<number | null>(null);
+  readonly language = signal<string | null>(null);
+  readonly ageMin = signal<number | null>(null);
+  readonly ageMax = signal<number | null>(null);
+  readonly adCopy = signal('');
+  readonly aiCopyAllowed = signal(false);
+  readonly startsAt = signal('');
+  readonly endsAt = signal('');
+  readonly authorizing = signal(false);
+
   readonly email = computed(() => this.auth.user()?.email ?? '');
   readonly initials = computed(() => {
     const parts = (this.displayName() || this.email())
@@ -453,8 +624,39 @@ export class ProfileSection {
   readonly budgetCeiling = computed(() => Math.max(this.campaignMinimum(), this.creditCents() + (this.campaign()?.heldCents ?? 0)));
   readonly budgetLabel = computed(() => this.i18n.formatCurrency(this.budgetCents()));
   readonly budgetReach = computed(() => this.i18n.formatNumber(estimatedReach(this.budgetCents())));
+  readonly authorizationVersion = computed(() => this.campaign()?.authorizationRequired ?? 'v1');
+  readonly authorized = computed(() => this.campaign()?.authorized ?? false);
+  readonly authorizationStale = computed(() => {
+    const campaign = this.campaign();
+    return !!campaign && campaign.authorizedAt !== null && campaign.authorizationVersion !== campaign.authorizationRequired;
+  });
+  readonly authorizationText = computed(() => this.t(`campaign.authorization.${this.authorizationVersion()}.text`));
+  readonly authorizationPlatforms = computed(() => this.t(`campaign.authorization.${this.authorizationVersion()}.platforms`));
+  readonly acceptedLabel = computed(() => {
+    const campaign = this.campaign();
+    if (!campaign?.authorizedAt || !campaign.authorized) return '';
+    return this.t('campaign.authorization.acceptedAt', {
+      date: this.i18n.formatDate(campaign.authorizedAt, 'long'),
+      version: campaign.authorizationVersion ?? '',
+    });
+  });
+
+  readonly briefingReady = computed(() => {
+    const placed = this.region().trim().length > 0 || (this.city().trim().length > 0 && this.radiusKm() !== null);
+    const aged = this.ageMin() !== null && this.ageMax() !== null && (this.ageMin() ?? 0) <= (this.ageMax() ?? 0);
+    const dated = this.startsAt().length > 0 && this.endsAt().length > 0 && this.endsAt() > this.startsAt();
+    const written = this.adCopy().trim().length > 0 || this.aiCopyAllowed();
+    return placed && this.language() !== null && aged && dated && written;
+  });
+
   readonly canSubmit = computed(
-    () => this.editableCampaign() && this.budgetCents() >= this.campaignMinimum() && this.budgetCents() <= this.creditCents() && this.selectedChannels().length > 0,
+    () =>
+      this.editableCampaign() &&
+      this.budgetCents() >= this.campaignMinimum() &&
+      this.budgetCents() <= this.creditCents() &&
+      this.selectedChannels().length > 0 &&
+      this.briefingReady() &&
+      this.authorized(),
   );
 
   readonly videos = computed<VideoOption[]>(() =>
@@ -555,6 +757,85 @@ export class ProfileSection {
     this.persist();
   }
 
+  ageLabel(age: number): string {
+    return age === AGE_STEPS[AGE_STEPS.length - 1] ? this.t('campaign.brief.ageTop', { age }) : this.t('campaign.brief.ageOption', { age });
+  }
+
+  setCity(value: string): void {
+    this.city.set(value.slice(0, 80));
+    this.persist();
+  }
+
+  setRegion(value: string): void {
+    this.region.set(value.slice(0, 80));
+    this.persist();
+  }
+
+  setRadius(value: number | null): void {
+    this.radiusKm.set(value);
+    this.persist();
+  }
+
+  setLanguage(value: string | null): void {
+    this.language.set(value);
+    this.persist();
+  }
+
+  setAgeMin(value: number | null): void {
+    this.ageMin.set(value);
+    const max = this.ageMax();
+    if (value !== null && max !== null && value > max) this.ageMax.set(value);
+    this.persist();
+  }
+
+  setAgeMax(value: number | null): void {
+    this.ageMax.set(value);
+    const min = this.ageMin();
+    if (value !== null && min !== null && value < min) this.ageMin.set(value);
+    this.persist();
+  }
+
+  setAdCopy(value: string): void {
+    this.adCopy.set(value.slice(0, AD_COPY_MAX));
+    this.persist();
+  }
+
+  toggleAiCopy(): void {
+    this.aiCopyAllowed.update((current) => !current);
+    this.persist();
+  }
+
+  setStartsAt(value: string): void {
+    this.startsAt.set(value);
+    if (value && this.endsAt() && this.endsAt() <= value) this.endsAt.set('');
+    this.persist();
+  }
+
+  setEndsAt(value: string): void {
+    this.endsAt.set(value);
+    this.persist();
+  }
+
+  async toggleAuthorization(): Promise<void> {
+    const current = this.campaign();
+    if (!current || this.authorizing() || !this.editableCampaign()) return;
+    if (this.campaignTimer) {
+      clearTimeout(this.campaignTimer);
+      this.campaignTimer = null;
+      await this.pushCampaign();
+    }
+    this.authorizing.set(true);
+    this.campaignError.set(null);
+    try {
+      const saved = await this.campaigns.authorize({ accepted: !this.authorized(), version: current.authorizationRequired });
+      this.applyCampaign(saved);
+    } catch (error) {
+      this.campaignError.set(this.errors.message(error, 'campaign.authorization.error'));
+    } finally {
+      this.authorizing.set(false);
+    }
+  }
+
   private persist(): void {
     if (this.campaignTimer) clearTimeout(this.campaignTimer);
     this.campaignTimer = setTimeout(() => void this.pushCampaign(), SAVE_DEBOUNCE_MS);
@@ -569,6 +850,16 @@ export class ProfileSection {
       const saved = await this.campaigns.save({
         videoLinkId: this.videoLinkId(),
         budgetCents: this.budgetCents(),
+        city: this.city().trim() || null,
+        region: this.region().trim() || null,
+        radiusKm: this.radiusKm(),
+        language: this.language(),
+        ageMin: this.ageMin(),
+        ageMax: this.ageMax(),
+        adCopy: this.adCopy().trim() || null,
+        aiCopyAllowed: this.aiCopyAllowed(),
+        startsAt: fromDateInput(this.startsAt()),
+        endsAt: fromDateInput(this.endsAt()),
         channels: CHANNEL_KEYS.map((key) => channelFromSettings(key, this.settingsFor(key), this.isChannelOn(key))),
       });
       this.campaign.set(saved);
@@ -583,6 +874,16 @@ export class ProfileSection {
     this.campaign.set(campaign);
     this.budgetCents.set(campaign.budgetCents);
     this.videoLinkId.set(campaign.videoLinkId);
+    this.city.set(campaign.city ?? '');
+    this.region.set(campaign.region ?? '');
+    this.radiusKm.set(campaign.radiusKm);
+    this.language.set(campaign.language);
+    this.ageMin.set(campaign.ageMin);
+    this.ageMax.set(campaign.ageMax);
+    this.adCopy.set(campaign.adCopy ?? '');
+    this.aiCopyAllowed.set(campaign.aiCopyAllowed);
+    this.startsAt.set(toDateInput(campaign.startsAt));
+    this.endsAt.set(toDateInput(campaign.endsAt));
     this.selectedChannels.set(campaign.channels.filter((channel) => channel.active).map((channel) => channel.channel));
     const settings: Partial<Record<AdChannel, ChannelSettings>> = {};
     for (const channel of campaign.channels) settings[channel.channel] = settingsFromChannel(channel);

@@ -1,0 +1,36 @@
+FROM node:24-bookworm-slim AS build
+WORKDIR /app
+ENV CI=true
+ENV DATABASE_URL=postgresql://build:build@localhost:5432/build
+ENV PUPPETEER_SKIP_DOWNLOAD=1
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY prisma ./prisma
+COPY prisma.config.ts tsconfig.json tsconfig.build.json nest-cli.json ./
+COPY src ./src
+RUN npm run build && npm prune --omit=dev
+
+FROM node:24-bookworm-slim AS runtime
+ENV NODE_ENV=production
+ENV PUPPETEER_SKIP_DOWNLOAD=1
+ENV CHROMIUM_PATH=/usr/bin/chromium
+ENV UPLOADS_DIR=/app/uploads
+WORKDIR /app
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    chromium \
+    ffmpeg \
+    fonts-noto-color-emoji \
+    fonts-dejavu-core \
+    fonts-liberation2 \
+    ca-certificates \
+    gosu \
+  && rm -rf /var/lib/apt/lists/* \
+  && groupadd --system app \
+  && useradd --system --gid app --home-dir /app --shell /usr/sbin/nologin app
+COPY --from=build --chown=app:app /app/node_modules ./node_modules
+COPY --from=build --chown=app:app /app/dist ./dist
+COPY --from=build --chown=app:app /app/prisma ./prisma
+COPY --from=build --chown=app:app /app/package.json ./
+RUN mkdir -p /app/uploads && chown app:app /app/uploads
+CMD ["sh", "-c", "set -e; mkdir -p \"$UPLOADS_DIR\"; owner=$(stat -c '%u:%g' \"$UPLOADS_DIR\"); if [ \"$owner\" = '0:0' ]; then chown app:app \"$UPLOADS_DIR\"; owner=$(stat -c '%u:%g' \"$UPLOADS_DIR\"); fi; exec gosu \"$owner\" node dist/worker/main.js"]
