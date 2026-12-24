@@ -14,6 +14,7 @@ gtag('set', 'ads_data_redaction', true);
 gtag('set', 'url_passthrough', true);
 gtag('js', new Date());
 gtag('config', 'G-2WGDTMD01F');
+gtag('config', 'AW-18648562903');
 !function (f, b, e, v, n, t, s) {
   if (f.fbq) return;
   n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };

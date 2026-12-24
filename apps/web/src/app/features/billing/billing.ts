@@ -9,6 +9,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { LocalizedRoutes } from '../../core/i18n/localized-routes';
 import { RichText } from '../../shared/rich-text/rich-text';
 import { AuthService } from '../../core/auth/auth.service';
+import { ConsentService } from '../../core/consent/consent.service';
 import { ProfileViewIntent } from '../../core/ui/profile-view.intent';
 import { ToastService } from '../../shared/toast/toast';
 import { TopNav } from '../../shared/top-nav/top-nav';
@@ -34,6 +35,7 @@ export class Billing {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly profileView = inject(ProfileViewIntent);
+  private readonly consent = inject(ConsentService);
   private readonly errors = inject(ApiErrorService);
   readonly planText = inject(PlanTextService);
   readonly urls = inject(LocalizedRoutes);
@@ -228,6 +230,10 @@ export class Billing {
     this.order.set(result.order);
     if (result.order.status === 'PAID') {
       this.stopTimers();
+      this.consent.reportPurchase({
+        amountCents: result.order.amountCents,
+        reference: result.order.reference,
+      });
       this.toast.success(this.t('billing.toast.paid'));
       this.instructions.set(null);
       this.stage.set('overview');

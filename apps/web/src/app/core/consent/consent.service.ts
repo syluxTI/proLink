@@ -30,6 +30,7 @@ const STORAGE_KEY = 'loopgate.consent';
 const CONSENT_VERSION = 1;
 const PIXEL_ID = '1601100971820290';
 const PIXEL_SCRIPT = 'https://connect.facebook.net/en_US/fbevents.js';
+const ADS_CONVERSION = 'AW-18648562903/ldoACInDhNQdENf5qbxF';
 
 const NONE: ConsentChoice = { analytics: false, ads: false };
 const ALL: ConsentChoice = { analytics: true, ads: true };
@@ -83,6 +84,21 @@ export class ConsentService {
     this.panel.set(false);
     this.write(record);
     this.apply(choice);
+  }
+
+  reportPurchase(purchase: { amountCents: number; reference: string }): void {
+    this.gtag('event', 'conversion', {
+      send_to: ADS_CONVERSION,
+      value: purchase.amountCents / 100,
+      currency: 'BRL',
+      transaction_id: purchase.reference,
+    });
+    this.push({
+      event: 'loopgate_purchase',
+      value: purchase.amountCents / 100,
+      currency: 'BRL',
+      transaction_id: purchase.reference,
+    });
   }
 
   private apply(choice: ConsentChoice): void {
