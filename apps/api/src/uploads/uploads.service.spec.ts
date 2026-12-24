@@ -151,6 +151,23 @@ describe('UploadsService', () => {
     expect(service.storageKeyFromUrl(null)).toBeNull();
   });
 
+  it('maps the absolute api route and the direct bucket url back to the same key', () => {
+    const key = `users/${USER}/image/${USER}.webp`;
+    expect(service.storageKeyFromUrl(`https://loopgate.sylux.com.br/api/uploads/${key}`)).toBe(key);
+    expect(service.storageKeyFromUrl(`https://files-xyxhbn6wpobei6k-luw.t3.storageapi.dev/${key}`)).toBe(key);
+    expect(service.storageKeyFromUrl(`https://cdn.loopgate.com.br/${key}?v=2`)).toBe(key);
+    expect(
+      service.storageKeyFromUrl('https://loopgate.sylux.com.br/api/uploads/avatar-66666666-6666-4666-8666-666666666666.webp'),
+    ).toBe('avatar-66666666-6666-4666-8666-666666666666.webp');
+  });
+
+  it('stores whatever url the driver considers stable', async () => {
+    storage.publicUrl.mockImplementation((key: string) => `https://loopgate.sylux.com.br/api/uploads/${key}`);
+    const result = await service.store('avatar', await pngOf(300, 300), { userId: USER });
+    expect(result.url).toMatch(/^https:\/\/loopgate\.sylux\.com\.br\/api\/uploads\/users\//);
+    expect(result.url).not.toContain('X-Amz-Signature');
+  });
+
   it('deletes through the storage driver', async () => {
     await service.remove(`/api/uploads/users/${USER}/image/${USER}.webp`);
     expect(storage.delete).toHaveBeenCalledWith(`users/${USER}/image/${USER}.webp`);

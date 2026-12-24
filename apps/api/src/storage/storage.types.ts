@@ -8,6 +8,7 @@ export interface PutObjectOptions {
   contentType: string;
   cacheControl?: string;
   checksum?: string;
+  contentLength?: number;
 }
 
 export interface StorageObject {

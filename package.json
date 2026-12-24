@@ -4,18 +4,22 @@
   "private": true,
   "description": "LoopGate: sua bio na internet, com todas as redes em uma tela.",
   "scripts": {
-    "install:all": "npm --prefix apps/api install && npm --prefix apps/web install",
+    "install:all": "npm --prefix apps/api install && npm --prefix apps/web install && npm --prefix apps/mail-gateway install",
     "db:up": "docker compose up -d db",
     "db:migrate": "npm --prefix apps/api run prisma:migrate",
     "db:studio": "npm --prefix apps/api run prisma:studio",
     "dev:api": "npm --prefix apps/api run start",
     "dev": "npm --prefix apps/api run start:dev && npm --prefix apps/web start",
     "dev:web": "npm --prefix apps/web start",
-    "build": "npm --prefix apps/api run build && npm --prefix apps/web run build",
-    "test": "npm --prefix apps/api test",
+    "dev:mail": "npm --prefix apps/mail-gateway run dev",
+    "build": "npm --prefix apps/api run build && npm --prefix apps/web run build && npm --prefix apps/mail-gateway run build",
+    "test": "npm --prefix apps/api test && npm --prefix apps/mail-gateway test",
+    "test:api": "npm --prefix apps/api test",
+    "test:mail": "npm --prefix apps/mail-gateway test",
     "lint": "npm --prefix apps/api run lint",
     "up": "docker compose up -d --build",
     "down": "docker compose down",
-    "logs": "docker compose logs -f api web"
+    "logs": "docker compose logs -f api web mail-gateway",
+    "logs:mail": "docker compose logs -f mail-gateway"
   }
 }

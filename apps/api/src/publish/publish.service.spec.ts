@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { Readable } from 'node:stream';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { existsSync } from 'node:fs';
 import { MetaGraphClient } from '../meta/meta.client.js';
 import { MetaService } from '../meta/meta.service.js';
 import { MetaNotConfiguredException } from '../meta/meta.errors.js';
 import { loadMetaConfig } from '../meta/meta.config.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import type { StorageService } from '../storage/storage.types.js';
 import type { AppEnv } from '../config/env.js';
 import { loadPublishConfig, type PublishConfig } from './publish.config.js';
 import { PublishException } from './publish.errors.js';
@@ -44,6 +47,36 @@ type MetaFake = {
   uploadVideo: ReturnType<typeof vi.fn>;
   videoStatus: ReturnType<typeof vi.fn>;
 };
+
+type StorageFake = {
+  driver: 'local' | 's3';
+  exists: ReturnType<typeof vi.fn>;
+  get: ReturnType<typeof vi.fn>;
+  publicUrl: ReturnType<typeof vi.fn>;
+};
+
+function diskStorage(): StorageFake {
+  return {
+    driver: 'local',
+    exists: vi.fn(async () => true),
+    get: vi.fn(),
+    publicUrl: vi.fn((key: string) => `/api/uploads/${key}`),
+  };
+}
+
+function bucketStorage(bytes = 4096): StorageFake {
+  return {
+    driver: 's3',
+    exists: vi.fn(async () => true),
+    get: vi.fn(async (key: string) => ({
+      body: Readable.from([Buffer.alloc(bytes, 7)]),
+      contentType: 'video/mp4',
+      bytes,
+      key,
+    })),
+    publicUrl: vi.fn((key: string) => `https://bucket.loopgate.sylux.com.br/${key}`),
+  };
+}
 
 function render(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -115,6 +148,7 @@ function service(
   youtube: YouTubeFake,
   meta: MetaFake | MetaService,
   env: AppEnv = appEnv(),
+  storage: StorageFake = diskStorage(),
 ): PublishService {
   return new PublishService(
     prisma as unknown as PrismaService,
@@ -122,6 +156,7 @@ function service(
     meta as unknown as MetaService,
     publishConfig(),
     env,
+    storage as unknown as StorageService,
   );
 }
 
@@ -295,5 +330,124 @@ describe('PublishService na Meta', () => {
     const status = service(prismaFake(), youtubeFake(), meta).status();
     expect(status.youtube.ready).toBe(true);
     expect(status.meta.ready).toBe(true);
+  });
+});
+
+describe('PublishService com o bucket (STORAGE_DRIVER=s3)', () => {
+  it('baixa o youtube.mp4 do bucket para um arquivo temporario, sobe e apaga a copia', async () => {
+    const prisma = prismaFake();
+    const youtube = youtubeFake();
+    const storage = bucketStorage(8192);
+    let seen = '';
+    youtube.upload.mockImplementation(async (input: { filePath: string; bytes: number }) => {
+      seen = input.filePath;
+      expect(input.bytes).toBe(8192);
+      expect(existsSync(input.filePath)).toBe(true);
+      return { videoId: 'yt-new-1', privacyStatus: 'unlisted', chunks: 1 };
+    });
+
+    const result = await service(prismaFake(), youtube, metaFake(), appEnv(), storage).publishToYouTube(RENDER_ID);
+
+    expect(result.videoId).toBe('yt-new-1');
+    expect(storage.exists).toHaveBeenCalledWith(`renders/${RENDER_ID}/youtube.mp4`);
+    expect(storage.get).toHaveBeenCalledWith(`renders/${RENDER_ID}/youtube.mp4`);
+    expect(seen).not.toBe('');
+    expect(existsSync(seen)).toBe(false);
+    expect(prisma.creativeRender.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: { youtubeVideoId: 'yt-antigo' } }),
+    );
+  });
+
+  it('apaga a copia temporaria tambem quando o upload para o YouTube falha', async () => {
+    const youtube = youtubeFake();
+    const storage = bucketStorage();
+    let seen = '';
+    youtube.upload.mockImplementation(async (input: { filePath: string }) => {
+      seen = input.filePath;
+      throw new Error('503 no meio do upload');
+    });
+
+    await service(prismaFake(), youtube, metaFake(), appEnv(), storage)
+      .publishToYouTube(RENDER_ID)
+      .catch(() => undefined);
+
+    expect(seen).not.toBe('');
+    expect(existsSync(seen)).toBe(false);
+  });
+
+  it('manda a Meta buscar o file_url publico do bucket, sem baixar o objeto', async () => {
+    const meta = metaFake();
+    const storage = bucketStorage();
+
+    await service(prismaFake(), youtubeFake(), meta, appEnv(), storage).publishToMeta(RENDER_ID);
+
+    expect(meta.uploadVideo).toHaveBeenCalledWith({
+      name: 'Loja aberta hoje',
+      fileUrl: `https://bucket.loopgate.sylux.com.br/renders/${RENDER_ID}/meta.mp4`,
+    });
+    expect(storage.get).not.toHaveBeenCalled();
+  });
+
+  it('baixa do bucket e manda multipart quando a Meta recusa o file_url', async () => {
+    const meta = metaFake();
+    const storage = bucketStorage(2048);
+    meta.uploadVideo.mockRejectedValueOnce(new Error('could not fetch file_url'));
+
+    const result = await service(prismaFake(), youtubeFake(), meta, appEnv(), storage).publishToMeta(RENDER_ID);
+
+    expect(result.videoId).toBe('meta-video-1');
+    expect(storage.get).toHaveBeenCalledWith(`renders/${RENDER_ID}/meta.mp4`);
+    expect(meta.uploadVideo.mock.calls[1]?.[0]).toMatchObject({ fileName: 'meta.mp4', contentType: 'video/mp4' });
+  });
+
+  it('objeto ausente no bucket vira erro definitivo com motivo fileMissing, sem chamar a plataforma', async () => {
+    const youtube = youtubeFake();
+    const storage = bucketStorage();
+    storage.exists.mockResolvedValue(false);
+
+    const error = (await service(prismaFake(), youtube, metaFake(), appEnv(), storage)
+      .publishToYouTube(RENDER_ID)
+      .catch((caught: unknown) => caught)) as PublishException;
+
+    expect(error).toBeInstanceOf(PublishException);
+    expect(error.getStatus()).toBe(404);
+    expect(error.retryable).toBe(false);
+    expect(error.details.reason).toBe('fileMissing');
+    expect(error.message).toContain('nao esta no bucket');
+    expect(youtube.upload).not.toHaveBeenCalled();
+    expect(storage.get).not.toHaveBeenCalled();
+  });
+
+  it('bucket fora do ar na consulta vira erro de gateway, nao arquivo ausente', async () => {
+    const storage = bucketStorage();
+    storage.exists.mockRejectedValue(new Error('connect ETIMEDOUT'));
+
+    const error = (await service(prismaFake(), youtubeFake(), metaFake(), appEnv(), storage)
+      .publishToYouTube(RENDER_ID)
+      .catch((caught: unknown) => caught)) as PublishException;
+
+    expect(error.getStatus()).toBe(502);
+    expect(error.details.reason).toBe('storageUnavailable');
+  });
+
+  it('download que falha no meio vira fileMissing em vez de estourar erro cru', async () => {
+    const storage = bucketStorage();
+    storage.get.mockImplementation(async () => ({
+      body: Readable.from(
+        (function* fail(): Generator<Buffer> {
+          throw new Error('stream fechou antes da hora');
+        })(),
+      ),
+      contentType: 'video/mp4',
+      bytes: null,
+    }));
+
+    const error = (await service(prismaFake(), youtubeFake(), metaFake(), appEnv(), storage)
+      .publishToYouTube(RENDER_ID)
+      .catch((caught: unknown) => caught)) as PublishException;
+
+    expect(error).toBeInstanceOf(PublishException);
+    expect(error.details.reason).toBe('fileMissing');
+    expect(error.retryable).toBe(false);
   });
 });

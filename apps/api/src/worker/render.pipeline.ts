@@ -1,8 +1,10 @@
 import { Logger } from '@nestjs/common';
-import { mkdir, rm } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { mkdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { scriptHash } from '../renders/render.hash.js';
+import { StorageService } from '../storage/storage.types.js';
 import { TrailerScriptSchema, type TrailerScript } from '../trailers/trailer.schema.js';
 import { TrailerCapturer } from './capture.js';
 import { encodeDeliverables, probeOutput, type StreamProbe } from './ffmpeg.js';
@@ -15,6 +17,12 @@ interface RenderSource {
   script: TrailerScript;
   platform: string;
 }
+
+const ARTIFACT_CONTENT_TYPES: Readonly<Record<string, string>> = {
+  'youtube.mp4': 'video/mp4',
+  'meta.mp4': 'video/mp4',
+  'thumb.jpg': 'image/jpeg',
+};
 
 export interface RenderArtifacts extends RenderResult {
   youtubeFilePath: string;
@@ -30,7 +38,17 @@ export class RenderPipeline {
     private readonly config: WorkerConfig,
     private readonly capturer: TrailerCapturer,
     private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
   ) {}
+
+  private async publish(outputDir: string, relativeDir: string, name: string): Promise<void> {
+    const file = join(outputDir, name);
+    const info = await stat(file);
+    await this.storage.put(`${relativeDir}/${name}`, createReadStream(file), {
+      contentType: ARTIFACT_CONTENT_TYPES[name] ?? 'application/octet-stream',
+      contentLength: info.size,
+    });
+  }
 
   async run(job: RenderJob, signal: AbortSignal): Promise<RenderArtifacts> {
     const { format, spec } = resolveFormat(job.format);
@@ -90,6 +108,14 @@ export class RenderPipeline {
         this.logger.warn(
           `Render ${job.id} saiu com ${metaProbe.durationMs}ms contra ${job.targetDurationMs}ms pedidos (${drift}ms de diferenca)`,
         );
+      }
+
+      if (this.storage.driver === 's3') {
+        for (const name of Object.keys(ARTIFACT_CONTENT_TYPES)) {
+          await this.publish(outputDir, relativeDir, name);
+        }
+        await rm(outputDir, { recursive: true, force: true });
+        this.logger.log(`Render ${job.id} subiu youtube.mp4, meta.mp4 e thumb.jpg para ${relativeDir} no bucket`);
       }
 
       return {

@@ -1,0 +1,29 @@
+{
+  "name": "mail-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SMTP to Brevo HTTPS gateway for the Railway private network",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "dev": "node --watch src/main.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "mailparser": "^3.7.4",
+    "smtp-server": "^3.14.0"
+  },
+  "devDependencies": {
+    "@types/mailparser": "^3.4.6",
+    "@types/node": "^24.0.0",
+    "@types/smtp-server": "^3.5.11",
+    "typescript": "^5.9.2",
+    "vitest": "^4.1.2"
+  }
+}

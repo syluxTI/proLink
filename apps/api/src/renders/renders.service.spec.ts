@@ -1,5 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAX_RENDER_ATTEMPTS, REAP_INTERVAL_MS, RETRY_BASE_MS, RendersService, STALE_LOCK_MS } from './renders.service.js';
+import { HttpStatus } from '@nestjs/common';
+import {
+  MAX_PUBLISH_ATTEMPTS,
+  MAX_RENDER_ATTEMPTS,
+  PUBLISH_LEASE_MS,
+  PUBLISH_RETRY_BASE_MS,
+  REAP_INTERVAL_MS,
+  RETRY_BASE_MS,
+  RendersService,
+  STALE_LOCK_MS,
+} from './renders.service.js';
+import type { PublishService } from '../publish/publish.service.js';
+import { PublishException } from '../publish/publish.errors.js';
 import { scriptHash } from './render.hash.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
@@ -90,11 +102,43 @@ type Fake = {
   $queryRaw: ReturnType<typeof vi.fn>;
 };
 
+type PublishFake = {
+  status: ReturnType<typeof vi.fn>;
+  publishToYouTube: ReturnType<typeof vi.fn>;
+  publishToMeta: ReturnType<typeof vi.fn>;
+};
+
+function publishOff(): PublishFake {
+  return {
+    status: vi.fn(() => ({
+      youtube: { ready: false, missing: ['YOUTUBE_REFRESH_TOKEN'] },
+      meta: { ready: false, graphVersion: 'v27.0', missing: ['META_SYSTEM_USER_TOKEN'], appSecretProof: false },
+    })),
+    publishToYouTube: vi.fn(async () => ({ renderId: 'render-1', platform: 'youtube', videoId: 'yt-1', reused: false })),
+    publishToMeta: vi.fn(async () => ({ renderId: 'render-1', platform: 'meta', videoId: 'meta-1', reused: false })),
+  };
+}
+
+function publishOn(): PublishFake {
+  const fake = publishOff();
+  fake.status = vi.fn(() => ({
+    youtube: { ready: true, missing: [], channelId: 'UCMUUjLpkBFq8V5cohJNuUvw' },
+    meta: { ready: true, graphVersion: 'v27.0', missing: [], appSecretProof: true },
+  }));
+  return fake;
+}
+
 describe('RendersService', () => {
   let prisma: Fake;
   let notifications: { push: ReturnType<typeof vi.fn> };
+  let publish: PublishFake;
 
-  const build = () => new RendersService(prisma as unknown as PrismaService, notifications as unknown as NotificationsService);
+  const build = () =>
+    new RendersService(
+      prisma as unknown as PrismaService,
+      notifications as unknown as NotificationsService,
+      publish as unknown as PublishService,
+    );
 
   beforeEach(() => {
     prisma = {
@@ -113,6 +157,7 @@ describe('RendersService', () => {
       $queryRaw: vi.fn(async () => []),
     };
     notifications = { push: vi.fn(async () => undefined) };
+    publish = publishOff();
   });
 
   describe('enqueue', () => {
@@ -267,6 +312,193 @@ describe('RendersService', () => {
       const data = prisma.creativeRender.update.mock.calls[0][0].data as Record<string, unknown>;
       expect(data.youtubeVideoId).toBeUndefined();
       expect(data.metaVideoId).toBeUndefined();
+    });
+  });
+
+  describe('publicacao depois do render', () => {
+    const artifacts = {
+      filePath: `renders/render-1/base.mp4`,
+      bytes: 1024,
+      durationMs: 15000,
+      width: 1920,
+      height: 1080,
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(NOW);
+      prisma.creativeRender.update.mockResolvedValue(render({ status: 'READY', filePath: artifacts.filePath }));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('manda o render recem-pronto para o YouTube e para a Meta na mesma passada', async () => {
+      publish = publishOn();
+
+      await build().complete('render-1', artifacts);
+
+      expect(publish.publishToYouTube).toHaveBeenCalledWith('render-1');
+      expect(publish.publishToMeta).toHaveBeenCalledWith('render-1');
+    });
+
+    it('nao chama plataforma sem credencial e segue sem erro', async () => {
+      const outcome = await build().publishReady('render-1');
+
+      expect(publish.publishToYouTube).not.toHaveBeenCalled();
+      expect(publish.publishToMeta).not.toHaveBeenCalled();
+      expect(outcome.skipped).toEqual(['youtube', 'meta']);
+      expect(prisma.creativeRender.update).not.toHaveBeenCalled();
+    });
+
+    it('conta como reaproveitado quando o render ja tinha os ids e nao sobe de novo', async () => {
+      publish = publishOn();
+      publish.publishToYouTube.mockResolvedValue({ renderId: 'render-1', platform: 'youtube', videoId: 'yt-1', reused: true });
+      publish.publishToMeta.mockResolvedValue({ renderId: 'render-1', platform: 'meta', videoId: 'meta-1', reused: true });
+
+      const outcome = await build().publishReady('render-1');
+
+      expect(outcome.reused).toEqual(['youtube', 'meta']);
+      expect(outcome.published).toEqual([]);
+      expect(outcome.failed).toEqual([]);
+    });
+
+    it('grava error, tentativas e nextAttemptAt quando o upload falha de forma retentavel, sem derrubar o complete', async () => {
+      publish = publishOn();
+      publish.publishToYouTube.mockRejectedValue(
+        new PublishException(HttpStatus.BAD_GATEWAY, 'O YouTube respondeu com erro. backendError', {
+          platform: 'youtube',
+          retryable: true,
+          reason: 'backendError',
+          providerStatus: 503,
+        }),
+      );
+      prisma.creativeRender.findUnique.mockResolvedValue({ id: 'render-1', attempts: 0 });
+
+      await expect(build().complete('render-1', artifacts)).resolves.toBeTruthy();
+
+      const data = prisma.creativeRender.update.mock.lastCall![0].data as {
+        attempts: number;
+        nextAttemptAt: Date;
+        error: string;
+      };
+      expect(data.attempts).toBe(1);
+      expect(data.nextAttemptAt.getTime() - NOW.getTime()).toBe(PUBLISH_RETRY_BASE_MS);
+      expect(data.error).toContain('youtube:');
+      expect(notifications.push).not.toHaveBeenCalledWith(
+        expect.objectContaining({ bodyKey: 'notify.campaignVideoPublishFailed.body' }),
+      );
+    });
+
+    it('queima as tentativas de uma vez e avisa o anunciante quando a falha e definitiva', async () => {
+      publish = publishOn();
+      publish.publishToYouTube.mockRejectedValue(
+        new PublishException(HttpStatus.TOO_MANY_REQUESTS, 'A cota diaria de uploads do YouTube acabou', {
+          platform: 'youtube',
+          retryable: false,
+          reason: 'uploadLimitExceeded',
+          providerStatus: 403,
+        }),
+      );
+      publish.publishToMeta.mockResolvedValue({ renderId: 'render-1', platform: 'meta', videoId: 'meta-1', reused: false });
+      prisma.creativeRender.findUnique.mockResolvedValue({ id: 'render-1', attempts: 1 });
+
+      await build().publishReady('render-1');
+
+      const data = prisma.creativeRender.update.mock.lastCall![0].data as { attempts: number; error: string };
+      expect(data.attempts).toBe(MAX_PUBLISH_ATTEMPTS);
+      expect(data.error).toContain('cota diaria');
+      expect(notifications.push).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'CAMPAIGN_VIDEO_FAILED',
+          titleKey: 'notify.campaignVideoPublishFailed.title',
+          bodyKey: 'notify.campaignVideoPublishFailed.body',
+          params: expect.objectContaining({ platform: 'youtube' }),
+        }),
+      );
+    });
+
+    it('limpa o error anterior quando a republicacao finalmente passa', async () => {
+      publish = publishOn();
+
+      await build().publishReady('render-1');
+
+      expect(prisma.creativeRender.updateMany).toHaveBeenCalledWith({
+        where: { id: 'render-1', status: 'READY', error: { not: null } },
+        data: { error: null },
+      });
+    });
+  });
+
+  describe('fila de publicacao', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(NOW);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('procura so render READY com id faltando, tentativa sobrando e horario vencido', async () => {
+      publish = publishOn();
+
+      await build().sweepPublishQueue();
+
+      expect(prisma.creativeRender.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            status: 'READY',
+            nextAttemptAt: { lte: NOW },
+            attempts: { lt: MAX_PUBLISH_ATTEMPTS },
+            OR: [{ youtubeVideoId: null }, { metaVideoId: null }],
+          },
+        }),
+      );
+    });
+
+    it('nao procura nada quando nenhuma plataforma esta configurada', async () => {
+      expect(await build().sweepPublishQueue()).toEqual({ claimed: 0, published: 0, failed: 0 });
+      expect(prisma.creativeRender.findMany).not.toHaveBeenCalled();
+    });
+
+    it('pega o render com lease antes de subir, para dois processos nao duplicarem o upload', async () => {
+      publish = publishOn();
+      prisma.creativeRender.findMany.mockResolvedValue([{ id: 'render-1' }]);
+      prisma.creativeRender.updateMany.mockResolvedValue({ count: 1 });
+
+      const report = await build().sweepPublishQueue();
+
+      expect(prisma.creativeRender.updateMany).toHaveBeenCalledWith({
+        where: { id: 'render-1', status: 'READY', nextAttemptAt: { lte: NOW } },
+        data: { nextAttemptAt: new Date(NOW.getTime() + PUBLISH_LEASE_MS) },
+      });
+      expect(publish.publishToYouTube).toHaveBeenCalledWith('render-1');
+      expect(report).toEqual({ claimed: 1, published: 2, failed: 0 });
+    });
+
+    it('desiste do render quando outro processo ganhou o lease', async () => {
+      publish = publishOn();
+      prisma.creativeRender.findMany.mockResolvedValue([{ id: 'render-1' }]);
+      prisma.creativeRender.updateMany.mockResolvedValue({ count: 0 });
+
+      const report = await build().sweepPublishQueue();
+
+      expect(publish.publishToYouTube).not.toHaveBeenCalled();
+      expect(report).toEqual({ claimed: 0, published: 0, failed: 0 });
+    });
+
+    it('roda junto com o reaper no mesmo timer', async () => {
+      publish = publishOn();
+      const service = build();
+      service.onModuleInit();
+
+      await vi.advanceTimersByTimeAsync(5_000);
+
+      expect(publish.status).toHaveBeenCalled();
+      expect(prisma.creativeRender.findMany).toHaveBeenCalledTimes(2);
+      service.onModuleDestroy();
     });
   });
 
@@ -527,6 +759,36 @@ describe('RendersService', () => {
       expect(first[0]!.youtubeVideoId).toBe('yt-1');
       expect(second[0]!.youtubeVideoId).toBe('yt-1');
       expect(prisma.creativeRender.update).not.toHaveBeenCalled();
+    });
+
+    it('reaproveita o MP4 e o youtubeVideoId, mas recoloca na fila o que ainda falta publicar', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(NOW);
+      prisma.campaign.findUnique.mockResolvedValue({ videoLinkId: LINK_ID, channels: [{ channel: 'YOUTUBE', active: true }] });
+      prisma.linkTrailer.findUnique.mockResolvedValue({ script: script() });
+      prisma.creativeRender.upsert.mockResolvedValue(
+        render({ status: 'READY', filePath: '/renders/a.mp4', youtubeVideoId: 'yt-1', metaVideoId: null }),
+      );
+
+      await build().enqueueForCampaign('camp-1');
+
+      expect(prisma.creativeRender.updateMany).toHaveBeenCalledWith({
+        where: { id: 'render-1', status: 'READY' },
+        data: { nextAttemptAt: NOW, attempts: 0 },
+      });
+      vi.useRealTimers();
+    });
+
+    it('nao mexe no render que ja subiu para as duas plataformas', async () => {
+      prisma.campaign.findUnique.mockResolvedValue({ videoLinkId: LINK_ID, channels: [{ channel: 'YOUTUBE', active: true }] });
+      prisma.linkTrailer.findUnique.mockResolvedValue({ script: script() });
+      prisma.creativeRender.upsert.mockResolvedValue(
+        render({ status: 'READY', filePath: '/renders/a.mp4', youtubeVideoId: 'yt-1', metaVideoId: 'meta-1' }),
+      );
+
+      await build().enqueueForCampaign('camp-1');
+
+      expect(prisma.creativeRender.updateMany).not.toHaveBeenCalled();
     });
   });
 });

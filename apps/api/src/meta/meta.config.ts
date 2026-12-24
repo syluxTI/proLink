@@ -1,6 +1,7 @@
 export const META_CONFIG = Symbol('META_CONFIG');
 
 export const META_GRAPH_VERSION = 'v27.0';
+export const META_GRAPH_MIN_VERSION = 21;
 export const META_GRAPH_HOST = 'https://graph.facebook.com';
 export const META_GRAPH_VIDEO_HOST = 'https://graph-video.facebook.com';
 
@@ -24,6 +25,8 @@ export interface MetaConfig {
   pixelId?: string;
   timeoutMs: number;
   maxRetries: number;
+  retryBaseDelayMs: number;
+  retryMaxDelayMs: number;
   defaultCountries: string[];
 }
 
@@ -59,6 +62,12 @@ function int(raw: NodeJS.ProcessEnv, key: string, fallback: number, min: number,
 
 export function loadMetaConfig(raw: NodeJS.ProcessEnv = process.env): MetaConfig {
   const graphVersion = optional(raw, 'META_GRAPH_VERSION', GRAPH_VERSION, 'look like v27.0') ?? META_GRAPH_VERSION;
+  const major = Number.parseInt(graphVersion.slice(1), 10);
+  if (!Number.isFinite(major) || major < META_GRAPH_MIN_VERSION) {
+    throw new Error(
+      `Environment variable META_GRAPH_VERSION points at v${major}, which is past the Meta Graph API two year deprecation window; use v${META_GRAPH_MIN_VERSION}.0 or newer`,
+    );
+  }
   const countries = (raw.META_DEFAULT_COUNTRIES?.trim() || 'BR')
     .split(',')
     .map((code) => code.trim().toUpperCase())
@@ -82,6 +91,8 @@ export function loadMetaConfig(raw: NodeJS.ProcessEnv = process.env): MetaConfig
     pixelId: optional(raw, 'META_PIXEL_ID', NUMERIC_ID, 'be the numeric pixel id'),
     timeoutMs: int(raw, 'META_TIMEOUT_MS', 20_000, 1_000, 300_000),
     maxRetries: int(raw, 'META_MAX_RETRIES', 2, 0, 5),
+    retryBaseDelayMs: int(raw, 'META_RETRY_BASE_MS', 400, 0, 60_000),
+    retryMaxDelayMs: int(raw, 'META_RETRY_MAX_MS', 30_000, 0, 600_000),
     defaultCountries: countries,
   };
 }

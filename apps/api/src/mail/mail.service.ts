@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createTransport, type Transporter } from 'nodemailer';
+import type { SMTPTransportOptions } from 'nodemailer/lib/smtp-transport';
 import { APP_ENV } from '../config/config.module.js';
 import type { AppEnv } from '../config/env.js';
 
@@ -67,20 +68,77 @@ export class MailService {
       this.logger.warn('MAIL_DRIVER=smtp but SMTP_HOST is missing');
       return false;
     }
-    this.transporter ??= createTransport({
-      host: smtp.host,
-      port: smtp.port,
-      secure: smtp.secure,
-      auth: smtp.user ? { user: smtp.user, pass: smtp.pass } : undefined,
-    });
-    await this.transporter.sendMail({
-      from,
-      to: mail.to,
-      subject: mail.subject,
-      html: mail.html,
-      text: mail.text,
-      replyTo,
-    });
-    return true;
+    this.transporter ??= createTransport(buildSmtpTransportOptions(smtp));
+    const target = `${smtp.host}:${smtp.port}`;
+    const attempts = SMTP_RETRY_DELAYS_MS.length + 1;
+
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      try {
+        const info = await this.transporter.sendMail({
+          from,
+          to: mail.to,
+          subject: mail.subject,
+          html: mail.html,
+          text: mail.text,
+          replyTo,
+        });
+        this.logger.log(`[mail:smtp] ${target} accepted "${mail.subject}" (${info.response ?? 'no response'})`);
+        return true;
+      } catch (error) {
+        const reply = error as { responseCode?: number; response?: string; code?: string };
+        const detail = `${reply.responseCode ?? reply.code ?? 'no code'}: ${reply.response ?? (error as Error).message}`;
+        const delay = SMTP_RETRY_DELAYS_MS[attempt - 1];
+        if (!isRetryableSmtpFailure(reply.responseCode) || delay === undefined) {
+          this.logger.error(`SMTP gateway ${target} refused "${mail.subject}" with ${detail}`);
+          return false;
+        }
+        this.logger.warn(`SMTP gateway ${target} deferred "${mail.subject}" with ${detail}, retrying in ${delay}ms`);
+        await sleep(delay);
+      }
+    }
+    return false;
   }
+}
+
+const SMTP_RETRY_DELAYS_MS = [2000, 10000];
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+export function isRetryableSmtpFailure(responseCode: number | undefined): boolean {
+  if (responseCode === undefined) return true;
+  return responseCode >= 400 && responseCode < 500;
+}
+
+export function isInternalSmtpHost(host: string): boolean {
+  const normalized = host.trim().toLowerCase();
+  if (!normalized) return false;
+  return (
+    normalized.endsWith('.railway.internal') ||
+    normalized === 'localhost' ||
+    normalized === '127.0.0.1' ||
+    normalized === '::1' ||
+    !normalized.includes('.')
+  );
+}
+
+export function buildSmtpTransportOptions(smtp: AppEnv['mail']['smtp']): SMTPTransportOptions {
+  const host = smtp.host ?? '';
+  const internal = isInternalSmtpHost(host);
+  return {
+    host,
+    port: smtp.port,
+    secure: smtp.secure,
+    auth: smtp.user ? { user: smtp.user, pass: smtp.pass } : undefined,
+    allowInternalNetworkInterfaces: true,
+    name: 'api.railway.internal',
+    connectionTimeout: 15000,
+    greetingTimeout: 10000,
+    socketTimeout: 30000,
+    dnsTimeout: 10000,
+    ...(internal ? { tls: { rejectUnauthorized: false } } : {}),
+  };
 }

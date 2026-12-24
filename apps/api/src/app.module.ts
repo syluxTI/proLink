@@ -20,6 +20,7 @@ import { AdsModule } from './ads/ads.module.js';
 import { MetaModule } from './meta/meta.module.js';
 import { CreditsModule } from './credits/credits.module.js';
 import { RendersModule } from './renders/renders.module.js';
+import { PublishModule } from './publish/publish.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { GeoModule } from './geo/geo.module.js';
 import { ReferralsModule } from './referrals/referrals.module.js';
@@ -55,6 +56,7 @@ import { TokenService } from './auth/token.service.js';
     RendersModule,
     AdsModule,
     MetaModule,
+    PublishModule,
     PaymentsModule,
     GeoModule,
     ReferralsModule,

@@ -8,8 +8,14 @@ import {
   type AdsCampaignMetrics,
   type AdsCampaignSummary,
   type AdsChannelType,
+  type AdsIntegrationStatus,
   type AdsMetricsGranularity,
   type AdsMetricsReport,
+  type AdsMetricsTotals,
+  type CampaignBudgetOperation,
+  type CampaignCreate,
+  type CampaignNetworkSettings,
+  type CampaignOperation,
   type CampaignRow,
   type CreatedAdsCampaign,
   type CustomerRow,
@@ -17,7 +23,8 @@ import {
 } from './google-ads.types.js';
 
 const CAMPAIGN_ID = /^\d{1,19}$/;
-const MICROS_PER_CENT = 10_000;
+const MICROS_PER_UNIT = 1_000_000;
+const MICROS_PER_CENT = MICROS_PER_UNIT / 100;
 const REACH_WINDOW_DAYS = 92;
 const NETWORK_CHANNELS: AdsChannelType[] = ['SEARCH', 'DISPLAY'];
 
@@ -26,30 +33,50 @@ const CAMPAIGN_FIELDS = [
   'campaign.name',
   'campaign.status',
   'campaign.advertising_channel_type',
-  'campaign.start_date_time',
-  'campaign.end_date_time',
+  'campaign.start_date',
+  'campaign.end_date',
   'campaign.campaign_budget',
   'campaign_budget.name',
   'campaign_budget.amount_micros',
+].join(', ');
+
+const CUSTOMER_FIELDS = [
+  'customer.id',
+  'customer.descriptive_name',
+  'customer.currency_code',
+  'customer.time_zone',
+  'customer.manager',
+  'customer.test_account',
+  'customer.status',
+  'customer.auto_tagging_enabled',
 ].join(', ');
 
 const CORE_METRICS = ['metrics.impressions', 'metrics.clicks', 'metrics.cost_micros', 'metrics.ctr', 'metrics.average_cpc'].join(', ');
 
 const REACH_METRICS = ['metrics.unique_users', 'metrics.average_impression_frequency_per_user'].join(', ');
 
-function toInt(value: string | number | undefined): number {
-  if (value === undefined) return 0;
-  const parsed = typeof value === 'number' ? value : Number.parseInt(value, 10);
+export function toInt64(value: string | number | undefined | null): number {
+  if (value === undefined || value === null) return 0;
+  const parsed = typeof value === 'number' ? value : Number(value.trim());
+  if (!Number.isFinite(parsed)) return 0;
+  return Math.round(parsed);
+}
+
+export function toFloat(value: string | number | undefined | null): number {
+  if (value === undefined || value === null) return 0;
+  const parsed = typeof value === 'number' ? value : Number(value.trim());
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function toFloat(value: string | number | undefined): number {
-  if (value === undefined) return 0;
-  const parsed = typeof value === 'number' ? value : Number.parseFloat(value);
-  return Number.isFinite(parsed) ? parsed : 0;
+export function centsToMicros(cents: number): number {
+  return Math.round(cents) * MICROS_PER_CENT;
 }
 
-function biddingStrategyOf(strategy: AdsBiddingStrategy): Record<string, unknown> {
+export function microsToCents(micros: number): number {
+  return Math.round(micros / MICROS_PER_CENT);
+}
+
+function biddingStrategyOf(strategy: AdsBiddingStrategy): Pick<CampaignCreate, 'manualCpc' | 'targetSpend' | 'maximizeConversions'> {
   switch (strategy) {
     case 'MAXIMIZE_CLICKS':
       return { targetSpend: {} };
@@ -58,6 +85,15 @@ function biddingStrategyOf(strategy: AdsBiddingStrategy): Record<string, unknown
     default:
       return { manualCpc: {} };
   }
+}
+
+function networkSettingsOf(channelType: AdsChannelType, dto: CreateAdsCampaignDto): CampaignNetworkSettings {
+  return {
+    targetGoogleSearch: channelType === 'SEARCH',
+    targetSearchNetwork: channelType === 'SEARCH' ? (dto.targetSearchNetwork ?? false) : false,
+    targetContentNetwork: channelType === 'DISPLAY' ? true : (dto.targetContentNetwork ?? false),
+    targetPartnerSearchNetwork: false,
+  };
 }
 
 function idFromResourceName(resourceName: string): string {
@@ -75,7 +111,7 @@ export class AdsService {
 
   constructor(private readonly client: GoogleAdsClient) {}
 
-  status() {
+  status(): AdsIntegrationStatus {
     return {
       apiVersion: this.client.apiVersion,
       credentialsConfigured: this.client.credentialsConfigured,
@@ -91,7 +127,7 @@ export class AdsService {
 
   async account(customerId?: string): Promise<AdsAccountSummary> {
     const id = this.client.resolveCustomerId(customerId);
-    const query = `SELECT customer.id, customer.descriptive_name, customer.currency_code, customer.time_zone, customer.manager, customer.test_account, customer.status, customer.auto_tagging_enabled FROM customer LIMIT 1`;
+    const query = `SELECT ${CUSTOMER_FIELDS} FROM customer LIMIT 1`;
     const rows = await this.client.search<CustomerRow>(id, query, { maxPages: 1 });
     const customer = rows[0]?.customer;
     if (!customer) throw new NotFoundException(`Conta ${id} não retornou dados no Google Ads.`);
@@ -127,15 +163,17 @@ export class AdsService {
 
   async createCampaign(dto: CreateAdsCampaignDto): Promise<CreatedAdsCampaign> {
     const id = this.client.resolveCustomerId(dto.customerId);
-    if (dto.startDate && dto.endDate && dto.endDate < dto.startDate) {
+    const startDate = dto.startDate ? this.dateOf(dto.startDate, 'startDate') : null;
+    const endDate = dto.endDate ? this.dateOf(dto.endDate, 'endDate') : null;
+    if (startDate && endDate && endDate < startDate) {
       throw new BadRequestException('endDate não pode ser anterior a startDate.');
     }
     const channelType: AdsChannelType = dto.advertisingChannelType ?? 'SEARCH';
     const strategy: AdsBiddingStrategy = dto.biddingStrategy ?? 'MANUAL_CPC';
-    const amountMicros = dto.dailyBudgetCents * MICROS_PER_CENT;
+    const amountMicros = centsToMicros(dto.dailyBudgetCents);
     const status: GoogleAdsCampaignStatus = dto.startPaused === false ? 'ENABLED' : 'PAUSED';
 
-    const budgetResponse = await this.client.mutate(id, 'campaignBudgets', [
+    const budgetOperations: CampaignBudgetOperation[] = [
       {
         create: {
           name: `${dto.name} — orçamento ${Date.now()}`.slice(0, 255),
@@ -144,34 +182,36 @@ export class AdsService {
           explicitlyShared: false,
         },
       },
-    ]);
+    ];
+    const budgetResponse = await this.client.mutateCampaignBudgets(id, budgetOperations);
     const budgetResourceName = budgetResponse.results?.[0]?.resourceName;
     if (!budgetResourceName) {
       throw new BadRequestException('O Google Ads não devolveu o resource name do orçamento criado.');
     }
 
-    const create: Record<string, unknown> = {
+    const create: CampaignCreate = {
       name: dto.name,
       campaignBudget: budgetResourceName,
       advertisingChannelType: channelType,
       status,
       containsEuPoliticalAdvertising: 'DOES_NOT_CONTAIN_EU_POLITICAL_ADVERTISING',
       ...biddingStrategyOf(strategy),
+      ...(NETWORK_CHANNELS.includes(channelType) ? { networkSettings: networkSettingsOf(channelType, dto) } : {}),
+      ...(startDate ? { startDate } : {}),
+      ...(endDate ? { endDate } : {}),
     };
-    if (NETWORK_CHANNELS.includes(channelType)) {
-      create['networkSettings'] = {
-        targetGoogleSearch: channelType === 'SEARCH',
-        targetSearchNetwork: channelType === 'SEARCH' ? (dto.targetSearchNetwork ?? false) : false,
-        targetContentNetwork: channelType === 'DISPLAY' ? true : (dto.targetContentNetwork ?? false),
-        targetPartnerSearchNetwork: false,
-      };
-    }
-    if (dto.startDate) create['startDateTime'] = `${dto.startDate} 00:00:00`;
-    if (dto.endDate) create['endDateTime'] = `${dto.endDate} 23:59:59`;
 
-    const campaignResponse = await this.client.mutate(id, 'campaigns', [{ create }]);
-    const campaignResourceName = campaignResponse.results?.[0]?.resourceName;
+    const operations: CampaignOperation[] = [{ create }];
+    let campaignResourceName: string | undefined;
+    try {
+      const campaignResponse = await this.client.mutateCampaigns(id, operations);
+      campaignResourceName = campaignResponse.results?.[0]?.resourceName;
+    } catch (error) {
+      await this.discardBudget(id, budgetResourceName);
+      throw error;
+    }
     if (!campaignResourceName) {
+      await this.discardBudget(id, budgetResourceName);
       throw new BadRequestException('O Google Ads não devolveu o resource name da campanha criada.');
     }
 
@@ -183,7 +223,12 @@ export class AdsService {
       budgetResourceName,
       name: dto.name,
       status,
+      advertisingChannelType: channelType,
+      biddingStrategy: strategy,
+      startDate,
+      endDate,
       dailyBudgetMicros: amountMicros,
+      dailyBudgetCents: dto.dailyBudgetCents,
     };
   }
 
@@ -209,29 +254,30 @@ export class AdsService {
     const dateSegment = granularity === 'DAILY' ? ', segments.date' : '';
 
     const coreQuery = `SELECT campaign.id, campaign.name, campaign.status${dateSegment}, ${CORE_METRICS} FROM campaign ${where}`;
-    const coreRows = await this.client.search<CampaignRow>(id, coreQuery);
+    const coreRows = await this.client.searchStream<CampaignRow>(id, coreQuery);
 
     const reach = await this.reachByKey(id, where, dateSegment, granularity, this.withinReachWindow(endDate));
     const rows: AdsCampaignMetrics[] = coreRows.map((row) => {
       const key = this.metricsKey(row.campaign?.id ?? '', row.segments?.date ?? null);
       const found = reach.values.get(key);
+      const costMicros = toInt64(row.metrics?.costMicros);
       return {
         campaignId: row.campaign?.id ?? '',
         campaignName: row.campaign?.name ?? null,
         status: row.campaign?.status ?? null,
         date: row.segments?.date ?? null,
-        impressions: toInt(row.metrics?.impressions),
-        clicks: toInt(row.metrics?.clicks),
-        costMicros: toInt(row.metrics?.costMicros),
-        costCents: Math.round(toInt(row.metrics?.costMicros) / MICROS_PER_CENT),
+        impressions: toInt64(row.metrics?.impressions),
+        clicks: toInt64(row.metrics?.clicks),
+        costMicros,
+        costCents: microsToCents(costMicros),
         ctr: toFloat(row.metrics?.ctr),
-        averageCpcMicros: toInt(row.metrics?.averageCpc),
+        averageCpcMicros: toInt64(row.metrics?.averageCpc),
         reach: found?.reach ?? null,
         averageFrequency: found?.frequency ?? null,
       };
     });
 
-    const totals = rows.reduce(
+    const totals = rows.reduce<AdsMetricsTotals>(
       (acc, row) => ({
         impressions: acc.impressions + row.impressions,
         clicks: acc.clicks + row.clicks,
@@ -239,21 +285,32 @@ export class AdsService {
         costCents: acc.costCents + row.costCents,
         reach: row.reach === null ? acc.reach : (acc.reach ?? 0) + row.reach,
       }),
-      { impressions: 0, clicks: 0, costMicros: 0, costCents: 0, reach: null as number | null },
+      { impressions: 0, clicks: 0, costMicros: 0, costCents: 0, reach: null },
     );
 
     return { customerId: id, startDate, endDate, granularity, reachAvailable: reach.available, totals, rows };
   }
 
+  private async discardBudget(customerId: string, budgetResourceName: string): Promise<void> {
+    try {
+      await this.client.mutateCampaignBudgets(customerId, [{ remove: budgetResourceName }]);
+      this.logger.warn(`Budget ${budgetResourceName} removed after the campaign creation failed`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(`Budget ${budgetResourceName} was created but could not be removed: ${message}`);
+    }
+  }
+
   private async setCampaignStatus(campaignId: string, status: GoogleAdsCampaignStatus, customerId?: string): Promise<AdsCampaignSummary> {
     const id = this.client.resolveCustomerId(customerId);
     const target = this.campaignIdOf(campaignId);
-    await this.client.mutate(id, 'campaigns', [
+    const operations: CampaignOperation[] = [
       {
         update: { resourceName: `customers/${id}/campaigns/${target}`, status },
         updateMask: 'status',
       },
-    ]);
+    ];
+    await this.client.mutateCampaigns(id, operations);
     this.logger.log(`Campaign ${target} on ${id} moved to ${status}`);
     return this.campaign(target, id);
   }
@@ -272,11 +329,11 @@ export class AdsService {
     }
     const query = `SELECT campaign.id${dateSegment}, ${REACH_METRICS} FROM campaign ${where}`;
     try {
-      const rows = await this.client.search<CampaignRow>(customerId, query);
+      const rows = await this.client.searchStream<CampaignRow>(customerId, query);
       for (const row of rows) {
         const key = this.metricsKey(row.campaign?.id ?? '', granularity === 'DAILY' ? (row.segments?.date ?? null) : null);
         values.set(key, {
-          reach: toInt(row.metrics?.uniqueUsers),
+          reach: toInt64(row.metrics?.uniqueUsers),
           frequency: toFloat(row.metrics?.averageImpressionFrequencyPerUser),
         });
       }
@@ -293,7 +350,7 @@ export class AdsService {
   }
 
   private campaignSummary(customerId: string, row: CampaignRow): AdsCampaignSummary {
-    const amountMicros = row.campaignBudget?.amountMicros ? toInt(row.campaignBudget.amountMicros) : null;
+    const amountMicros = row.campaignBudget?.amountMicros === undefined ? null : toInt64(row.campaignBudget.amountMicros);
     return {
       customerId,
       campaignId: row.campaign?.id ?? '',
@@ -301,12 +358,12 @@ export class AdsService {
       name: row.campaign?.name ?? null,
       status: row.campaign?.status ?? null,
       advertisingChannelType: row.campaign?.advertisingChannelType ?? null,
-      startDateTime: row.campaign?.startDateTime ?? null,
-      endDateTime: row.campaign?.endDateTime ?? null,
+      startDate: row.campaign?.startDate ?? null,
+      endDate: row.campaign?.endDate ?? null,
       budgetResourceName: row.campaign?.campaignBudget ?? null,
       budgetName: row.campaignBudget?.name ?? null,
       dailyBudgetMicros: amountMicros,
-      dailyBudgetCents: amountMicros === null ? null : Math.round(amountMicros / MICROS_PER_CENT),
+      dailyBudgetCents: amountMicros === null ? null : microsToCents(amountMicros),
     };
   }
 

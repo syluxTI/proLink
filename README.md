@@ -8,15 +8,18 @@ Sua bio na internet: a pessoa entra com a conta Google, cadastra as redes sociai
 | -------- | -------------------------------------------------------------------------- |
 | Frontend | Angular 22 (standalone, signals, lazy routes), SCSS, Angular CDK, GSAP, anime.js, Three.js |
 | Backend  | NestJS 12 (ESM, TypeScript 6), Prisma 7, class-validator, helmet, throttler |
-| Banco    | PostgreSQL 17 em Docker                                                     |
-| Infra    | Docker Compose (db + api + web/nginx)                                       |
+| Banco    | PostgreSQL 17 (Docker em desenvolvimento, serviço `Postgres` do Railway em produção) |
+| Infra    | Docker Compose (db + api + web/nginx + worker) para auto-hospedagem; **em produção, Railway** |
+
+> **Produção hoje (23/12/2026):** o LoopGate está no ar em `https://loopgate.sylux.com.br`,
+> hospedado no **Railway**. Veja [Como está implantado hoje (Railway)](#como-está-implantado-hoje-railway).
 
 ## Estrutura
 
 ```
 loopgate/
 ├── apps/
-│   ├── api/        NestJS + Prisma (porta 3000, prefixo /api)
+│   ├── api/        NestJS + Prisma (porta 3000, prefixo /api) + worker de render (Dockerfile.worker)
 │   └── web/        Angular + nginx (porta 8080 no container, publicada em WEB_PORT; 4200 em dev)
 ├── docker-compose.yml
 ├── .env.example    variáveis do Compose (produção)
@@ -35,10 +38,10 @@ loopgate/
 - **Página pública sem simulação de celular**: cabeçalho limpo e galeria em container centralizado no desktop (4 colunas, tiles grandes, lightbox ao tocar) e tela cheia compacta no celular (2 colunas, 6 px de espaçamento). **Fundo personalizável** por perfil (`background`): aurora, gradiente, cor sólida ou imagem, com até 3 cores, ângulo e escurecimento; a cor do texto se adapta à luminância do fundo.
 - **LoopGate AI (trailer ultrarrápido)**: no editor da rede, o botão "Deixe com o LoopGate AI" salva o link, o backend acessa a URL, extrai títulos e texto visível da página (além do Open Graph) e pede ao Claude um roteiro de 9 a 12 cenas de 0,7 a 1,3 s em `mood: hype`, com visual agressivo no player. Também disponível na sheet de trailer como ritmo "LoopGate AI rápido" (o clássico continua).
 - **Vídeo na telinha**: a capa aceita vídeo MP4/WebM de até 10 s e 25 MB (duração validada no cliente e no servidor pelos átomos do MP4 / EBML do WebM, com `ffprobe` como reserva no Docker). Toca em loop no tile; um botão pequeno define áudio ativado/desativado (`coverMuted`). Navegadores só liberam som após interação, então o tile tenta tocar com som e cai para mudo se bloqueado.
-- **Upload de imagens** (foto de perfil, imagem de fundo e capa de cada telinha): `POST /api/me/uploads?kind=avatar|background|cover` (multipart, até 5 MB). O servidor valida o conteúdo real com `sharp`, redimensiona, remove metadados e converte para WebP; os arquivos ficam em `UPLOADS_DIR` (volume `uploads_data` no Docker) e são servidos em `/api/uploads/...` com cache longo e CSP restritiva. URLs https externas continuam aceitas.
+- **Upload de imagens** (foto de perfil, imagem de fundo e capa de cada telinha): `POST /api/me/uploads?kind=avatar|background|cover` (multipart, até 5 MB). O servidor valida o conteúdo real com `sharp`, redimensiona, remove metadados e converte para WebP; os arquivos ficam em `UPLOADS_DIR` (volume `uploads_data` no Docker) e são servidos em `/api/uploads/...` com cache longo e CSP restritiva. URLs https externas continuam aceitas. **Em migração para o bucket do Railway** — veja [Armazenamento de arquivos](#armazenamento-de-arquivos).
 - **Modo de edição** no painel: botão "Editar layout" ativa o arraste direto no aparelho (CDK drag-drop + Flip), com badges para remover, mudar o tamanho (⤢) e gerar o trailer (✦).
 - **Trailer**: a pessoa descreve o que posta naquela rede (e, no perfil, o próprio gosto). O backend monta o contexto (perfil, rede, handle, Open Graph, notas) e pede ao Claude um roteiro de 4 a 6 cenas em JSON validado (saída estruturada com Zod, `claude-opus-5` por padrão). O frontend renderiza as cenas com anime.js (título, declaração, lista, estatística, citação, chamada), com paleta e humor definidos pelo roteiro.
-- Sem `ANTHROPIC_API_KEY` o sistema gera um roteiro padrão local a partir dos mesmos dados, para a funcionalidade continuar operando em desenvolvimento.
+- Sem `ANTHROPIC_API_KEY` o sistema gera um roteiro padrão local a partir dos mesmos dados, para a funcionalidade continuar operando em desenvolvimento. **⚠ Em produção a chave não está setada hoje (23/12/2026)**, então os trailers gerados no ar caem nesse roteiro local, não no Claude. O `CLAUDE_MODEL` de produção já é `claude-opus-5`; falta só a chave.
 - Limites: 12 gerações por hora por IP, textos com tamanho máximo, URLs de preview só em hosts públicos (proteção contra SSRF: IPs privados bloqueados, redirecionamentos limitados, 512 kB e 6 s por requisição).
 
 ### Mobile
@@ -135,7 +138,12 @@ Abra `http://localhost:4200`. O dev server do Angular faz proxy de `/api` para `
 
 Se a API responder 503 `database unreachable`, verifique se a 5432 não está ocupada por outro stack do Postgres.
 
-## Rodando com Docker (produção)
+## Rodando com Docker (auto-hospedagem)
+
+> **⚠ Não é assim que a produção roda hoje.** Esta seção descreve uma VPS com proxy reverso próprio
+> na frente — continua válida para quem quiser auto-hospedar o LoopGate, e é a única forma de subir
+> o serviço `worker` de render hoje. A instalação real em `loopgate.sylux.com.br` está no Railway:
+> veja [Como está implantado hoje (Railway)](#como-está-implantado-hoje-railway).
 
 ```bash
 cp .env.example .env
@@ -159,7 +167,111 @@ npm run up
 npm run logs
 ```
 
-O site sobe na porta do `WEB_PORT` do `.env` da raiz, `http://localhost:8080` por padrão (coloque um proxy reverso com TLS na frente, como Caddy ou Traefik). Se a 8080 do host já estiver ocupada, use outra — por exemplo `WEB_PORT=8089` e `WEB_ORIGIN=http://localhost:8089`. A API aplica as migrations do Prisma automaticamente ao iniciar. O banco só é exposto em `127.0.0.1:5432`.
+O site sobe na porta do `WEB_PORT` do `.env` da raiz, `http://localhost:8080` por padrão (nesse cenário de auto-hospedagem é você que coloca um proxy reverso com TLS na frente, como Caddy ou Traefik — **a instalação do Railway não usa nenhum dos dois**). Se a 8080 do host já estiver ocupada, use outra — por exemplo `WEB_PORT=8089` e `WEB_ORIGIN=http://localhost:8089`. A API aplica as migrations do Prisma automaticamente ao iniciar. O banco só é exposto em `127.0.0.1:5432`.
+
+## Como está implantado hoje (Railway)
+
+Esta é a instalação real, apurada em 23/12/2026. O site está no ar em
+**`https://loopgate.sylux.com.br`** (responde 200, TLS válido) e `GET /api/health` devolve
+`{"status":"ok","database":"up"}`.
+
+**TLS e proxy reverso são gerenciados pelo Railway.** Não há Caddy nem Traefik no caminho, e não há
+certificado administrado à mão.
+
+### Projeto e serviços
+
+Projeto **`lync`** (`02b1ce60-7b84-47d1-b1fb-6b468370fc82`), ambiente **`production`**:
+
+| Serviço    | Papel                                                                     |
+| ---------- | ------------------------------------------------------------------------- |
+| `api`      | NestJS, prefixo `/api`, aplica as migrations do Prisma ao subir             |
+| `web`      | Angular servido pelo nginx na porta **8080**; é quem recebe o domínio custom |
+| `Postgres` | Banco gerenciado pelo Railway                                               |
+
+As variáveis de ambiente são as *service variables* de cada serviço — **não existe arquivo `.env` em
+produção**. Alterar o `.env` local não muda nada no ar.
+
+### Domínio
+
+O domínio custom `loopgate.sylux.com.br` está no serviço **`web`**, apontando para a porta **8080**,
+por **CNAME → `5lh2efdw.up.railway.app`**.
+
+⚠ O apex `sylux.com.br` aponta para o **GitHub Pages** e serve **outro site** — não é o LoopGate.
+Ao mexer na zona do domínio, lembre que o LoopGate vive só no subdomínio.
+
+### O que já está configurado em produção
+
+- `COOKIE_SECURE=true` e `TRUST_PROXY=true` (a API está atrás do proxy do Railway).
+- `WEB_ORIGIN` e `PUBLIC_URL` em `https`.
+- Pix completo: `PIX_KEY`, `PIX_RECEIVER_NAME` (`68.946.553 LUIS HENRIQUE DA SILVA GOMES`),
+  `PIX_CITY`, `PIX_POSTAL_CODE` e `PIX_BANK=Nubank`.
+- `PAYMENTS_ENABLED=true` com `GMAIL_USER`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` e
+  `GMAIL_REFRESH_TOKEN` preenchidos — **a conciliação de Pix por e-mail está ativa em produção**.
+  `GET /api/billing/plans` confirma `payment.configured: true`.
+
+### O que ainda falta em produção
+
+- **Serviço `worker` de render não implantado.** O código está pronto e o serviço existe no
+  `docker-compose.yml`, mas no Railway só há `api`, `web` e `Postgres`. Consequência prática:
+  **nenhum MP4 é renderizado em produção hoje** — a aprovação da campanha enfileira o job em
+  `CreativeRender` e ele fica parado, sem consumidor.
+- **`ANTHROPIC_API_KEY` não está setada.** Os trailers gerados em produção caem no roteiro local de
+  fallback, não no Claude. O `CLAUDE_MODEL` de produção já é `claude-opus-5`.
+
+### Armazenamento de arquivos
+
+Hoje os uploads de produção vão para **disco**: `UPLOADS_DIR=/app/uploads`, sobre um volume do
+Railway.
+
+**Decisão de arquitetura: migrar para o bucket nativo do Railway.** O bucket já foi criado no
+projeto `lync`:
+
+| Propriedade | Valor                       |
+| ----------- | --------------------------- |
+| Nome        | `files`                     |
+| Protocolo   | S3-compatível               |
+| Região      | `sjc`                       |
+| Endpoint    | `https://t3.storageapi.dev` |
+| URL style   | virtual-host                |
+
+O código já tem os dois drivers em `apps/api/src/storage/` (`local-storage.service.ts` e
+`s3-storage.service.ts`), escolhidos por `STORAGE_DRIVER` (`disk` ou `s3`):
+
+| Variável                 | O que é                                                        |
+| ------------------------ | -------------------------------------------------------------- |
+| `STORAGE_DRIVER`         | `disk` (padrão) ou `s3`                                         |
+| `S3_ENDPOINT`            | Endpoint do bucket (`https://t3.storageapi.dev`)                 |
+| `S3_REGION`              | Região (`sjc`)                                                  |
+| `S3_BUCKET`              | Nome do bucket (`files`)                                        |
+| `S3_ACCESS_KEY_ID`       | Credencial de acesso                                            |
+| `S3_SECRET_ACCESS_KEY`   | Segredo da credencial                                           |
+| `S3_FORCE_PATH_STYLE`    | **`false`** para o bucket do Railway, que é virtual-host         |
+| `S3_PUBLIC_BASE_URL`     | Base pública dos arquivos servidos                              |
+| `STORAGE_SIGNED_URL_TTL` | Validade da URL assinada, em segundos (padrão 300)              |
+
+⚠ `S3_FORCE_PATH_STYLE` tem padrão `true` no `docker-compose.yml`. Como o bucket `files` é
+virtual-host, em produção o valor precisa ser `false`, senão as URLs saem erradas.
+
+A virada ainda não aconteceu, e o que já está no volume precisa ser migrado junto.
+
+### Envio de e-mail (`mail-gateway` + Brevo)
+
+**Decisão de arquitetura: o e-mail transacional deixa de sair pelo Resend.** Passa a sair de
+**`no-reply@sylux.com.br`** por um microserviço **`mail-gateway`** no mesmo projeto Railway:
+
+1. A API fala **SMTP** com o gateway em **`mail-gateway.railway.internal`** (IPv6), pela rede
+   privada interna do projeto. O gateway **não escuta na internet pública**.
+2. O gateway converte a mensagem e entrega por **HTTPS na API do Brevo**:
+   `POST https://api.brevo.com/v3/smtp/email`.
+
+**O porquê:** o Railway **bloqueia SMTP de saída**. Um cliente SMTP falando direto com um servidor
+externo simplesmente não conecta de dentro do projeto. O gateway resolve trocando o transporte de
+saída para HTTPS — que passa — sem obrigar a API a abandonar o SMTP.
+
+⚠ **Em construção nesta leva.** O diretório `apps/mail-gateway/` está sendo criado agora e o serviço
+ainda não está implantado no Railway, então o envio em produção continua pelo driver descrito em
+[E-mail transacional](#e-mail-transacional) até a virada. Trate como arquitetura decidida e em
+implementação, não como entregue.
 
 ## Credenciais de login
 
@@ -348,6 +460,11 @@ Faltando qualquer um dos três, o watcher sobe desligado e avisa no log; o resto
 
 ### E-mail transacional
 
+> **⚠ O Resend está de saída.** Por decisão de arquitetura, o envio passa a sair de
+> `no-reply@sylux.com.br` por um microserviço `mail-gateway` que entrega via API do Brevo — veja
+> [Envio de e-mail (`mail-gateway` + Brevo)](#envio-de-e-mail-mail-gateway--brevo). Até a troca
+> acontecer, o que vale é o que está descrito abaixo.
+
 `MAIL_DRIVER` escolhe por onde sai o e-mail de boas-vindas:
 
 | Driver   | Variáveis                                                  | Quando usar                          |
@@ -462,6 +579,16 @@ npm --prefix apps/web test -- --no-watch   # vitest do Web (resolução de idiom
 npm run lint        # oxlint com análise de tipos
 npm run build       # compila API e Web
 ```
+
+Estado da suíte em 23/12/2026:
+
+| Verificação      | Resultado                                  |
+| ---------------- | ------------------------------------------ |
+| Testes da API    | 408 passando                                |
+| Testes do web    | 28 passando                                 |
+| Build da API     | OK                                          |
+| Build do web     | OK                                          |
+| Lint             | 2 warnings, ambos em arquivos de teste      |
 
 ## Banco de dados
 

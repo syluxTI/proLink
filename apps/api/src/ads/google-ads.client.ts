@@ -1,7 +1,31 @@
-import { Inject, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ADS_ENV, normalizeCustomerId, type GoogleAdsEnv } from './ads.config.js';
-import { googleAdsException, partialFailureException } from './google-ads.errors.js';
-import type { GoogleAdsMutateResponse, GoogleAdsSearchResponse } from './google-ads.types.js';
+import {
+  googleAdsException,
+  hasFatalAuthError,
+  isRetryable,
+  nonJsonBody,
+  oauthException,
+  partialFailureException,
+  retryAfterMs,
+  streamChunkException,
+  timeoutException,
+  transportException,
+} from './google-ads.errors.js';
+import type {
+  CampaignBudgetOperation,
+  CampaignOperation,
+  GoogleAdsMutateRequest,
+  GoogleAdsMutateResponse,
+  GoogleAdsSearchRequest,
+  GoogleAdsSearchResponse,
+  GoogleAdsSearchStreamChunk,
+  GoogleAdsSearchStreamRequest,
+  GoogleAdsResponseContentType,
+  GoogleOauthRefreshRequest,
+  GoogleOauthTokenResponse,
+  ListAccessibleCustomersResponse,
+} from './google-ads.types.js';
 
 const TOKEN_SKEW_MS = 60_000;
 const CUSTOMER_ID = /^\d{10}$/;
@@ -9,7 +33,7 @@ const CUSTOMER_ID = /^\d{10}$/;
 export interface MutateOptions {
   partialFailure?: boolean;
   validateOnly?: boolean;
-  responseContentType?: 'RESOURCE_NAME_ONLY' | 'MUTABLE_RESOURCE';
+  responseContentType?: GoogleAdsResponseContentType;
 }
 
 export interface SearchOptions {
@@ -24,13 +48,16 @@ interface RequestOptions {
   operation: string;
   body?: unknown;
   loginCustomerId?: string | null;
-  retried?: boolean;
 }
 
-interface TokenResponse {
-  access_token?: string;
-  expires_in?: number;
-  token_type?: string;
+class TransportError extends Error {
+  constructor(
+    readonly timeout: boolean,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'TransportError';
+  }
 }
 
 @Injectable()
@@ -62,7 +89,7 @@ export class GoogleAdsClient {
     if (raw) {
       const normalized = normalizeCustomerId(raw);
       if (!CUSTOMER_ID.test(normalized)) {
-        throw new ServiceUnavailableException('O customer id do Google Ads precisa ter 10 dígitos.');
+        throw new BadRequestException('O customer id do Google Ads precisa ter 10 dígitos.');
       }
       return normalized;
     }
@@ -75,7 +102,7 @@ export class GoogleAdsClient {
   }
 
   async listAccessibleCustomerResourceNames(): Promise<string[]> {
-    const data = await this.request<{ resourceNames?: string[] }>({
+    const data = await this.request<ListAccessibleCustomersResponse>({
       method: 'GET',
       path: '/customers:listAccessibleCustomers',
       operation: 'listAccessibleCustomers',
@@ -84,27 +111,33 @@ export class GoogleAdsClient {
     return data.resourceNames ?? [];
   }
 
-  async searchPage<T>(customerId: string, query: string, pageToken?: string, options: SearchOptions = {}): Promise<GoogleAdsSearchResponse<T>> {
+  async searchPage<TRow>(
+    customerId: string,
+    query: string,
+    pageToken?: string,
+    options: SearchOptions = {},
+  ): Promise<GoogleAdsSearchResponse<TRow>> {
     const id = this.resolveCustomerId(customerId);
-    return this.request<GoogleAdsSearchResponse<T>>({
+    const body: GoogleAdsSearchRequest = {
+      query,
+      pageSize: options.pageSize ?? this.env.searchPageSize,
+      ...(pageToken ? { pageToken } : {}),
+    };
+    return this.request<GoogleAdsSearchResponse<TRow>>({
       method: 'POST',
       path: `/customers/${id}/googleAds:search`,
       operation: 'googleAds:search',
-      body: {
-        query,
-        pageSize: options.pageSize ?? this.env.searchPageSize,
-        ...(pageToken ? { pageToken } : {}),
-      },
-      loginCustomerId: options.loginCustomerId === undefined ? this.loginCustomerId : options.loginCustomerId,
+      body,
+      loginCustomerId: this.loginFor(options),
     });
   }
 
-  async search<T>(customerId: string, query: string, options: SearchOptions = {}): Promise<T[]> {
+  async search<TRow>(customerId: string, query: string, options: SearchOptions = {}): Promise<TRow[]> {
     const maxPages = options.maxPages ?? this.env.maxSearchPages;
-    const rows: T[] = [];
+    const rows: TRow[] = [];
     let pageToken: string | undefined;
     for (let page = 0; page < maxPages; page += 1) {
-      const response = await this.searchPage<T>(customerId, query, pageToken, options);
+      const response = await this.searchPage<TRow>(customerId, query, pageToken, options);
       rows.push(...(response.results ?? []));
       pageToken = response.nextPageToken;
       if (!pageToken) return rows;
@@ -113,19 +146,46 @@ export class GoogleAdsClient {
     return rows;
   }
 
-  async mutate(customerId: string, service: string, operations: unknown[], options: MutateOptions = {}): Promise<GoogleAdsMutateResponse> {
+  async searchStream<TRow>(customerId: string, query: string, options: SearchOptions = {}): Promise<TRow[]> {
+    const id = this.resolveCustomerId(customerId);
+    const body: GoogleAdsSearchStreamRequest = { query };
+    const payload = await this.request<unknown>({
+      method: 'POST',
+      path: `/customers/${id}/googleAds:searchStream`,
+      operation: 'googleAds:searchStream',
+      body,
+      loginCustomerId: this.loginFor(options),
+    });
+    return this.streamRows<TRow>(payload, 'googleAds:searchStream');
+  }
+
+  mutateCampaignBudgets(customerId: string, operations: CampaignBudgetOperation[], options: MutateOptions = {}): Promise<GoogleAdsMutateResponse> {
+    return this.mutate(customerId, 'campaignBudgets', operations, options);
+  }
+
+  mutateCampaigns(customerId: string, operations: CampaignOperation[], options: MutateOptions = {}): Promise<GoogleAdsMutateResponse> {
+    return this.mutate(customerId, 'campaigns', operations, options);
+  }
+
+  async mutate<TOperation>(
+    customerId: string,
+    service: string,
+    operations: TOperation[],
+    options: MutateOptions = {},
+  ): Promise<GoogleAdsMutateResponse> {
     const id = this.resolveCustomerId(customerId);
     const operation = `${service}:mutate`;
+    const body: GoogleAdsMutateRequest<TOperation> = {
+      operations,
+      partialFailure: options.partialFailure ?? false,
+      validateOnly: options.validateOnly ?? false,
+      ...(options.responseContentType ? { responseContentType: options.responseContentType } : {}),
+    };
     const response = await this.request<GoogleAdsMutateResponse>({
       method: 'POST',
       path: `/customers/${id}/${service}:mutate`,
       operation,
-      body: {
-        operations,
-        partialFailure: options.partialFailure ?? false,
-        validateOnly: options.validateOnly ?? false,
-        ...(options.responseContentType ? { responseContentType: options.responseContentType } : {}),
-      },
+      body,
       loginCustomerId: this.loginCustomerId,
     });
     if (response.partialFailureError) {
@@ -146,6 +206,22 @@ export class GoogleAdsClient {
     return this.refreshing;
   }
 
+  private loginFor(options: SearchOptions): string | null {
+    return options.loginCustomerId === undefined ? this.loginCustomerId : options.loginCustomerId;
+  }
+
+  private streamRows<TRow>(payload: unknown, operation: string): TRow[] {
+    const chunks: unknown[] = Array.isArray(payload) ? payload : [payload];
+    const rows: TRow[] = [];
+    for (const chunk of chunks) {
+      if (chunk === null || typeof chunk !== 'object') continue;
+      const typed = chunk as GoogleAdsSearchStreamChunk<TRow>;
+      if (typed.error) throw streamChunkException(operation, typed.error);
+      if (Array.isArray(typed.results)) rows.push(...typed.results);
+    }
+    return rows;
+  }
+
   private async refreshAccessToken(): Promise<string> {
     const { oauthClientId, oauthClientSecret, refreshToken } = this.env;
     if (!oauthClientId || !oauthClientSecret || !refreshToken) {
@@ -154,22 +230,28 @@ export class GoogleAdsClient {
       );
     }
     this.cachedToken = null;
-    const response = await this.fetchWithTimeout(this.env.tokenUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-      body: new URLSearchParams({
-        client_id: oauthClientId,
-        client_secret: oauthClientSecret,
-        refresh_token: refreshToken,
-        grant_type: 'refresh_token',
-      }),
-    });
+    const form: GoogleOauthRefreshRequest = {
+      client_id: oauthClientId,
+      client_secret: oauthClientSecret,
+      refresh_token: refreshToken,
+      grant_type: 'refresh_token',
+    };
+    let response: Response;
+    try {
+      response = await this.fetchWithTimeout(this.env.tokenUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+        body: new URLSearchParams({ ...form }),
+      });
+    } catch (error) {
+      throw this.transportFailure('oauth token', error);
+    }
     const payload = await this.readBody(response);
     if (!response.ok) {
       this.logger.error(`Google Ads token refresh failed with ${response.status}`);
-      throw googleAdsException('oauth token', response.status, payload);
+      throw oauthException(response.status, payload);
     }
-    const data = payload as TokenResponse;
+    const data = payload as GoogleOauthTokenResponse;
     if (!data.access_token) {
       throw new ServiceUnavailableException('A resposta do OAuth do Google não trouxe access_token.');
     }
@@ -178,41 +260,86 @@ export class GoogleAdsClient {
   }
 
   private async request<T>(options: RequestOptions): Promise<T> {
-    const token = await this.accessToken();
-    const headers: Record<string, string> = {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/json',
-    };
-    if (options.loginCustomerId) headers['login-customer-id'] = options.loginCustomerId;
-    if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+    let attempts = 0;
+    let authRetried = false;
+    for (;;) {
+      const token = await this.accessToken();
+      const headers: Record<string, string> = {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      };
+      if (options.loginCustomerId) headers['login-customer-id'] = options.loginCustomerId;
+      if (options.body !== undefined) headers['Content-Type'] = 'application/json';
 
-    const response = await this.fetchWithTimeout(`${this.env.baseUrl}${options.path}`, {
-      method: options.method,
-      headers,
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-    });
+      let response: Response;
+      try {
+        response = await this.fetchWithTimeout(`${this.env.baseUrl}${options.path}`, {
+          method: options.method,
+          headers,
+          ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+        });
+      } catch (error) {
+        if (error instanceof TransportError && attempts < this.env.maxRetries) {
+          attempts += 1;
+          this.logger.warn(`${options.operation} failed to reach the Google Ads API (${error.message}), retry ${attempts}/${this.env.maxRetries}`);
+          await this.sleep(this.backoffMs(attempts, null));
+          continue;
+        }
+        throw this.transportFailure(options.operation, error);
+      }
 
-    if (response.status === 401 && !options.retried) {
-      this.cachedToken = null;
-      await this.accessToken(true);
-      return this.request<T>({ ...options, retried: true });
-    }
+      const payload = await this.readBody(response);
+      if (response.ok) return payload as T;
 
-    const payload = await this.readBody(response);
-    if (!response.ok) {
+      if (response.status === 401 && !authRetried && !hasFatalAuthError(payload)) {
+        authRetried = true;
+        this.cachedToken = null;
+        this.logger.warn(`${options.operation} got 401, refreshing the OAuth access token once`);
+        continue;
+      }
+
+      if (isRetryable(response.status, payload) && attempts < this.env.maxRetries) {
+        attempts += 1;
+        const wait = this.backoffMs(attempts, retryAfterMs(payload, response.headers));
+        this.logger.warn(`${options.operation} responded ${response.status}, retry ${attempts}/${this.env.maxRetries} in ${wait}ms`);
+        await this.sleep(wait);
+        continue;
+      }
+
       throw googleAdsException(options.operation, response.status, payload);
     }
-    return payload as T;
+  }
+
+  private backoffMs(attempt: number, suggested: number | null): number {
+    if (suggested !== null) return Math.min(suggested, this.env.retryMaxDelayMs);
+    return Math.min(this.env.retryBaseDelayMs * 2 ** (attempt - 1), this.env.retryMaxDelayMs);
+  }
+
+  private sleep(ms: number): Promise<void> {
+    if (ms <= 0) return Promise.resolve();
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  private transportFailure(operation: string, error: unknown): Error {
+    if (error instanceof TransportError) {
+      return error.timeout ? timeoutException(operation, this.env.requestTimeoutMs) : transportException(operation, error.message);
+    }
+    return transportException(operation, error instanceof Error ? error.message : String(error));
   }
 
   private async fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.env.requestTimeoutMs);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, this.env.requestTimeoutMs);
     try {
       return await fetch(url, { ...init, signal: controller.signal });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      throw new ServiceUnavailableException(`Não foi possível falar com a Google Ads API: ${message}`);
+      const aborted = timedOut || (error instanceof Error && error.name === 'AbortError');
+      throw new TransportError(aborted, message);
     } finally {
       clearTimeout(timer);
     }
@@ -224,7 +351,7 @@ export class GoogleAdsClient {
     try {
       return JSON.parse(text) as unknown;
     } catch {
-      return text;
+      return nonJsonBody(response.headers.get('content-type'), text.length);
     }
   }
 }

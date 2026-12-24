@@ -18,6 +18,9 @@ export interface GoogleAdsEnv {
   requestTimeoutMs: number;
   searchPageSize: number;
   maxSearchPages: number;
+  maxRetries: number;
+  retryBaseDelayMs: number;
+  retryMaxDelayMs: number;
 }
 
 export function normalizeCustomerId(value: string): string {
@@ -48,6 +51,16 @@ function int(raw: NodeJS.ProcessEnv, key: string, fallback: number): number {
   return parsed;
 }
 
+function counter(raw: NodeJS.ProcessEnv, key: string, fallback: number): number {
+  const value = raw[key]?.trim();
+  if (!value) return fallback;
+  const parsed = Number.parseInt(value, 10);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new Error(`Environment variable ${key} must be zero or a positive integer`);
+  }
+  return parsed;
+}
+
 export function validateGoogleAdsEnv(raw: NodeJS.ProcessEnv): GoogleAdsEnv {
   return {
     apiVersion: GOOGLE_ADS_API_VERSION,
@@ -61,5 +74,8 @@ export function validateGoogleAdsEnv(raw: NodeJS.ProcessEnv): GoogleAdsEnv {
     requestTimeoutMs: int(raw, 'GOOGLE_ADS_TIMEOUT_MS', 15_000),
     searchPageSize: Math.min(10_000, int(raw, 'GOOGLE_ADS_PAGE_SIZE', 1_000)),
     maxSearchPages: int(raw, 'GOOGLE_ADS_MAX_PAGES', 20),
+    maxRetries: Math.min(5, counter(raw, 'GOOGLE_ADS_MAX_RETRIES', 2)),
+    retryBaseDelayMs: counter(raw, 'GOOGLE_ADS_RETRY_BASE_MS', 500),
+    retryMaxDelayMs: counter(raw, 'GOOGLE_ADS_RETRY_MAX_MS', 8_000),
   };
 }

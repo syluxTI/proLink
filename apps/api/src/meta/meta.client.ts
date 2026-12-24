@@ -3,7 +3,16 @@ import { createHmac } from 'node:crypto';
 import { openAsBlob } from 'node:fs';
 import { basename } from 'node:path';
 import { META_CONFIG, metaReadiness, type MetaConfig, type MetaReadiness } from './meta.config.js';
-import { MetaNotConfiguredException, graphErrorOf, isTransientGraphError, toMetaException, toTransportException } from './meta.errors.js';
+import {
+  MetaNotConfiguredException,
+  graphErrorOf,
+  isTransientGraphError,
+  parseRateLimitUsage,
+  redactSecrets,
+  toMetaException,
+  toTransportException,
+} from './meta.errors.js';
+import type { MetaRateLimitUsage } from './meta.types.js';
 
 export type GraphParams = Record<string, unknown>;
 
@@ -21,7 +30,11 @@ export interface GraphFile {
   contentType?: string;
 }
 
-const RETRY_BASE_DELAY_MS = 400;
+const THROTTLED_ERROR = {
+  message: 'Limite de requisições da Meta ainda ativo para essa conta de anúncios; a chamada foi bloqueada localmente.',
+  type: 'LoopGateRateLimit',
+  code: 613,
+};
 
 function encodeValue(value: unknown): string | null {
   if (value === undefined || value === null) return null;
@@ -46,6 +59,8 @@ function sleep(ms: number): Promise<void> {
 @Injectable()
 export class MetaGraphClient {
   private readonly logger = new Logger(MetaGraphClient.name);
+  private usage: MetaRateLimitUsage | null = null;
+  private cooldownUntil = 0;
 
   constructor(@Inject(META_CONFIG) private readonly config: MetaConfig) {}
 
@@ -59,6 +74,18 @@ export class MetaGraphClient {
 
   get graphVersion(): string {
     return this.config.graphVersion;
+  }
+
+  get rateLimit(): MetaRateLimitUsage | null {
+    return this.usage;
+  }
+
+  get throttled(): boolean {
+    return Date.now() < this.cooldownUntil;
+  }
+
+  get throttledForMs(): number {
+    return Math.max(0, this.cooldownUntil - Date.now());
   }
 
   get pageId(): string {
@@ -145,6 +172,25 @@ export class MetaGraphClient {
     return proof ? { ...params, appsecret_proof: proof } : params;
   }
 
+  private backoffMs(attempt: number): number {
+    const exponential = this.config.retryBaseDelayMs * 2 ** (attempt - 1);
+    return Math.min(exponential, this.config.retryMaxDelayMs);
+  }
+
+  private noteUsage(headers: Headers): MetaRateLimitUsage {
+    const usage = parseRateLimitUsage(headers);
+    this.usage = usage;
+    if (usage.retryAfterMs && usage.retryAfterMs > 0) {
+      this.cooldownUntil = Math.max(this.cooldownUntil, Date.now() + usage.retryAfterMs);
+    }
+    if (usage.throttled) {
+      this.logger.warn(
+        `Meta rate limit close to the ceiling: account ${usage.adAccount?.utilizationPct ?? '?'}% util, retry after ${usage.retryAfterMs ?? 0}ms`,
+      );
+    }
+    return usage;
+  }
+
   private async send<T>(
     method: 'GET' | 'POST' | 'DELETE',
     path: string,
@@ -157,6 +203,15 @@ export class MetaGraphClient {
     const url = `${base}/${path.replace(/^\/+/, '')}${query}`;
     const endpoint = `${method} /${this.config.graphVersion}/${path.replace(/^\/+/, '')}`;
     const attempts = options.retryable ? this.config.maxRetries + 1 : 1;
+
+    if (this.throttled) {
+      throw toMetaException(
+        429,
+        { ...THROTTLED_ERROR, message: `${THROTTLED_ERROR.message} Faltam ${this.throttledForMs}ms para a Meta liberar.` },
+        endpoint,
+        this.usage ?? undefined,
+      );
+    }
 
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       const controller = new AbortController();
@@ -172,32 +227,37 @@ export class MetaGraphClient {
             ...(body instanceof URLSearchParams ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
           },
         });
+        const usage = this.noteUsage(response.headers);
         const text = await response.text();
         const payload = this.parse(text);
         const error = graphErrorOf(payload);
         if (response.ok && !error) return payload as T;
-        if (error && attempt < attempts && isTransientGraphError(response.status, error)) {
-          this.logger.warn(`${endpoint} failed with code ${error.code ?? '?'}, retrying (${attempt}/${attempts - 1})`);
-          await sleep(RETRY_BASE_DELAY_MS * attempt);
+        const waitMs = usage.retryAfterMs ?? this.backoffMs(attempt);
+        const waitable = waitMs <= this.config.retryMaxDelayMs;
+        if (error && attempt < attempts && waitable && isTransientGraphError(response.status, error)) {
+          this.logger.warn(
+            redactSecrets(`${endpoint} failed with code ${error.code ?? '?'}, retrying in ${waitMs}ms (${attempt}/${attempts - 1})`),
+          );
+          await sleep(waitMs);
           continue;
         }
-        if (error) throw toMetaException(response.status, error, endpoint);
+        if (error) throw toMetaException(response.status, error, endpoint, usage);
         if (attempt < attempts && response.status >= 500) {
-          await sleep(RETRY_BASE_DELAY_MS * attempt);
+          await sleep(this.backoffMs(attempt));
           continue;
         }
-        throw toMetaException(response.status, { message: text.slice(0, 500) || `HTTP ${response.status}` }, endpoint);
+        throw toMetaException(response.status, { message: redactSecrets(text.slice(0, 500)) || `HTTP ${response.status}` }, endpoint, usage);
       } catch (caught) {
         if (caught instanceof Error && (caught.name === 'AbortError' || caught.name === 'TimeoutError')) {
           if (attempt < attempts) {
-            await sleep(RETRY_BASE_DELAY_MS * attempt);
+            await sleep(this.backoffMs(attempt));
             continue;
           }
           throw toTransportException(endpoint, 'a requisição estourou o tempo limite');
         }
         if (caught instanceof TypeError) {
           if (attempt < attempts) {
-            await sleep(RETRY_BASE_DELAY_MS * attempt);
+            await sleep(this.backoffMs(attempt));
             continue;
           }
           throw toTransportException(endpoint, caught.message);
@@ -215,7 +275,12 @@ export class MetaGraphClient {
     try {
       return JSON.parse(text) as unknown;
     } catch {
-      return { error: { message: `resposta não-JSON da Graph API: ${text.slice(0, 300)}` } };
+      return {
+        error: {
+          message: `resposta não-JSON da Graph API: ${redactSecrets(text.slice(0, 300))}`,
+          type: 'LoopGateNonJsonResponse',
+        },
+      };
     }
   }
 

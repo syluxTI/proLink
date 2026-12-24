@@ -1,5 +1,22 @@
 import { formatBrl } from '../../billing/plans.js';
 import type { OutgoingMail } from '../mail.service.js';
+import {
+  amountRow,
+  card,
+  ctaRow,
+  dataTableRow,
+  escapeHtml,
+  eyebrowRow,
+  headingRow,
+  leadRow,
+  linkRow,
+  maskDocument,
+  renderMailDocument,
+  safeUrl,
+  spacerRow,
+  strong,
+  type DataRow,
+} from './layout.js';
 
 export interface WelcomeMailData {
   to: string;
@@ -10,6 +27,7 @@ export interface WelcomeMailData {
   renewsAt: Date;
   pageUrl: string | null;
   dashboardUrl: string;
+  preferencesUrl?: string | null;
   receipt: {
     reference: string;
     payerName: string;
@@ -19,16 +37,16 @@ export interface WelcomeMailData {
   };
 }
 
-const INK = '#070708';
-const INK_2 = '#0d0d0c';
-const PAPER = '#f0eee6';
-const BODY = 'rgba(240,238,230,0.62)';
-const LABEL = 'rgba(240,238,230,0.3)';
-const LINE = 'rgba(240,238,230,0.13)';
-const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,Helvetica,Arial,sans-serif";
+export const MAIL_SENDER = 'no-reply@sylux.com.br';
+export const MAIL_REPLY_TO = 'contato@sylux.com.br';
 
 function longDate(date: Date): string {
-  return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(date);
+  return new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'America/Sao_Paulo',
+  }).format(date);
 }
 
 function dateTime(date: Date): string {
@@ -42,95 +60,64 @@ function dateTime(date: Date): string {
   }).format(date);
 }
 
-function escapeHtml(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-function label(text: string): string {
-  return `<span style="font-size:9.5px;letter-spacing:0.24em;text-transform:uppercase;color:${LABEL}">${escapeHtml(text)}</span>`;
-}
-
-function row(name: string, value: string, last = false): string {
-  const border = last ? '' : `border-bottom:1px solid ${LINE};`;
-  return `<tr>
-    <td style="padding:14px 0;${border}">${label(name)}</td>
-    <td align="right" style="padding:14px 0;${border}font-size:14px;color:${PAPER};">${escapeHtml(value)}</td>
-  </tr>`;
+function hostOf(url: string): string {
+  return url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
 }
 
 export function buildWelcomeMail(data: WelcomeMailData): OutgoingMail {
   const greeting = data.firstName ? `Obrigado, ${data.firstName}.` : 'Obrigado.';
   const amount = formatBrl(data.amountCents);
+  const document = data.receipt.document ? maskDocument(data.receipt.document) : null;
+  const preferencesUrl = data.preferencesUrl ?? data.dashboardUrl;
 
-  const html = `<!doctype html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark">
-<title>Assinatura confirmada</title>
-</head>
-<body style="margin:0;padding:0;background:${INK};font-family:${FONT};">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Pagamento identificado — seu acesso ao LoopGate já está liberado.</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${INK};padding:32px 16px;">
-<tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;">
+  const rows: DataRow[] = [
+    { label: 'Pagador', value: data.receipt.payerName },
+    ...(document ? [{ label: 'Documento', value: document, mono: true }] : []),
+    { label: 'Origem', value: data.receipt.bank },
+    { label: 'Identificado em', value: dateTime(data.receipt.paidAt), mono: true },
+    { label: 'Referência', value: data.receipt.reference, mono: true },
+    { label: 'Válido até', value: longDate(data.renewsAt) },
+  ];
 
-<tr><td style="padding-bottom:30px;">
-  <span style="font-size:12px;font-weight:600;letter-spacing:0.3em;color:${PAPER};">S Y L U X</span>
-  <span style="font-size:10px;letter-spacing:0.24em;color:${LABEL};padding-left:10px;">LOOPGATE</span>
-</td></tr>
+  const hero = card(
+    [
+      eyebrowRow('Pagamento identificado', { dot: true }),
+      spacerRow(16),
+      headingRow(`${escapeHtml(greeting)}<br>Seu acesso está ${strong('liberado.')}`),
+      spacerRow(16),
+      leadRow(
+        `Recebemos sua transferência e ativamos o plano ${strong(data.planName)} na sua conta. As ferramentas já estão no painel — não há mais nada a fazer.`,
+      ),
+      spacerRow(26),
+      ctaRow('Abrir meu painel', data.dashboardUrl),
+      ...(data.pageUrl ? [spacerRow(26), linkRow('Sua página', data.pageUrl, hostOf(data.pageUrl))] : []),
+    ].join('\n'),
+  );
 
-<tr><td style="background:${INK_2};border:1px solid ${LINE};border-radius:24px;padding:34px;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-    <tr><td style="padding-bottom:18px;">${label('Pagamento identificado')}</td></tr>
-    <tr><td style="font-size:30px;font-weight:300;letter-spacing:-0.04em;line-height:1.1;color:${PAPER};padding-bottom:16px;">
-      ${escapeHtml(greeting)}<br>Seu acesso está liberado.
-    </td></tr>
-    <tr><td style="font-size:14.5px;line-height:1.66;color:${BODY};padding-bottom:28px;">
-      Recebemos sua transferência e liberamos o plano <strong style="color:${PAPER};font-weight:600;">${escapeHtml(data.planName)}</strong>
-      na sua conta. As ferramentas correspondentes já aparecem no painel — não há nada mais a fazer.
-    </td></tr>
-    <tr><td style="padding-bottom:28px;">
-      <a href="${escapeHtml(data.dashboardUrl)}" style="display:inline-block;background:${PAPER};color:${INK};font-size:14px;font-weight:600;text-decoration:none;padding:14px 30px;border-radius:999px;">Abrir meu painel</a>
-    </td></tr>
-    ${
-      data.pageUrl
-        ? `<tr><td style="padding-bottom:4px;">${label('Sua página')}</td></tr>
-    <tr><td style="font-size:14px;color:${PAPER};padding-bottom:4px;"><a href="${escapeHtml(data.pageUrl)}" style="color:${PAPER};text-decoration:underline;">${escapeHtml(data.pageUrl.replace(/^https?:\/\//, ''))}</a></td></tr>`
-        : ''
-    }
-  </table>
-</td></tr>
+  const receipt = card(
+    [
+      eyebrowRow('Comprovante'),
+      spacerRow(14),
+      amountRow(amount),
+      spacerRow(6),
+      leadRow(`${escapeHtml(data.planName)} · ${escapeHtml(data.planPeriodLabel)}`),
+      spacerRow(22),
+      dataTableRow(rows),
+    ].join('\n'),
+  );
 
-<tr><td style="height:14px;"></td></tr>
-
-<tr><td style="background:${INK_2};border:1px solid ${LINE};border-radius:24px;padding:34px;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-    <tr><td colspan="2" style="padding-bottom:20px;">${label('Comprovante')}</td></tr>
-    ${row('Valor', amount)}
-    ${row('Plano', `${data.planName} · ${data.planPeriodLabel}`)}
-    ${row('Pagador', data.receipt.payerName)}
-    ${data.receipt.document ? row('Documento', data.receipt.document) : ''}
-    ${row('Origem', data.receipt.bank)}
-    ${row('Identificado em', dateTime(data.receipt.paidAt))}
-    ${row('Referência', data.receipt.reference)}
-    ${row('Válido até', longDate(data.renewsAt), true)}
-  </table>
-</td></tr>
-
-<tr><td style="padding:26px 6px 0;font-size:12px;line-height:1.7;color:${LABEL};">
-  Guarde este e-mail como comprovante. Dúvidas ou ajustes no plano: basta responder aqui.
-</td></tr>
-<tr><td style="padding:18px 6px 0;">
-  <span style="font-size:9.5px;letter-spacing:0.24em;text-transform:uppercase;color:${LABEL};">© 2026 Sylux Technologies</span>
-</td></tr>
-
-</table>
-</td></tr>
-</table>
-</body>
-</html>`;
+  const html = renderMailDocument({
+    title: 'Assinatura confirmada',
+    preheader: `Pagamento de ${amount} identificado. Plano ${data.planName} liberado na sua conta.`,
+    kicker: 'Comprovante',
+    sections: [hero, spacerRow(14), receipt],
+    footer: [
+      'Guarde este e-mail: ele é o comprovante da sua assinatura.',
+      `Enviado por ${MAIL_SENDER}. As respostas chegam em <a class="lg-foot" href="mailto:${MAIL_REPLY_TO}" style="color:inherit;text-decoration:underline;">${MAIL_REPLY_TO}</a>.`,
+      `Você recebeu este aviso porque uma assinatura do LoopGate foi ativada para ${escapeHtml(data.to)}. Comprovantes de pagamento são sempre enviados; os demais avisos você ajusta em <a class="lg-foot" href="${safeUrl(preferencesUrl)}" style="color:inherit;text-decoration:underline;">preferências de e-mail</a>.`,
+      '© 2026 Sylux Technologies · LoopGate',
+    ],
+  });
 
   const text = [
     `${greeting} Seu acesso ao LoopGate está liberado.`,
@@ -138,7 +125,7 @@ export function buildWelcomeMail(data: WelcomeMailData): OutgoingMail {
     `Plano: ${data.planName} (${data.planPeriodLabel})`,
     `Valor: ${amount}`,
     `Pagador: ${data.receipt.payerName}`,
-    ...(data.receipt.document ? [`Documento: ${data.receipt.document}`] : []),
+    ...(document ? [`Documento: ${document}`] : []),
     `Origem: ${data.receipt.bank}`,
     `Identificado em: ${dateTime(data.receipt.paidAt)}`,
     `Referência: ${data.receipt.reference}`,
@@ -147,7 +134,11 @@ export function buildWelcomeMail(data: WelcomeMailData): OutgoingMail {
     `Painel: ${data.dashboardUrl}`,
     ...(data.pageUrl ? [`Sua página: ${data.pageUrl}`] : []),
     '',
-    '© 2026 Sylux Technologies',
+    'Guarde este e-mail: ele é o comprovante da sua assinatura.',
+    `Enviado por ${MAIL_SENDER}. As respostas chegam em ${MAIL_REPLY_TO}.`,
+    `Preferências de e-mail: ${preferencesUrl}`,
+    '',
+    '© 2026 Sylux Technologies · LoopGate',
   ].join('\n');
 
   return { to: data.to, subject: `Assinatura confirmada — plano ${data.planName}`, html, text };

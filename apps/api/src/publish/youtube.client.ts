@@ -42,7 +42,13 @@ export interface YouTubeUploadResult {
 
 interface VideoResource {
   id?: string;
-  status?: { privacyStatus?: string };
+  status?: {
+    privacyStatus?: string;
+    uploadStatus?: string;
+    rejectionReason?: string;
+    failureReason?: string;
+  };
+  processingDetails?: { processingStatus?: string };
 }
 
 interface ResumePoint {
@@ -188,6 +194,7 @@ export class YouTubeClient {
         if (!resource.id) {
           throw toYouTubeException(response.status, { error: { message: 'upload concluido sem id de video' } }, endpoint);
         }
+        this.assertAccepted(resource);
         return { videoId: resource.id, privacyStatus: resource.status?.privacyStatus ?? YOUTUBE_PRIVACY_STATUS, chunks };
       }
 
@@ -222,9 +229,32 @@ export class YouTubeClient {
     }
     if (response.ok) {
       const resource = (await this.parse(response)) as VideoResource;
+      this.assertAccepted(resource);
       return { offset: total, videoId: resource.id, privacyStatus: resource.status?.privacyStatus };
     }
     throw toYouTubeException(response.status, await this.parse(response), endpoint);
+  }
+
+  private assertAccepted(resource: VideoResource): void {
+    const uploadStatus = resource.status?.uploadStatus;
+    if (uploadStatus === 'rejected') {
+      const reason = resource.status?.rejectionReason ?? 'unspecified';
+      throw permanent(
+        'youtube',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        `O YouTube recusou o video ${resource.id ?? '?'} no processamento (uploadStatus rejected, rejectionReason ${reason}).`,
+        `rejected:${reason}`,
+      );
+    }
+    if (uploadStatus === 'failed') {
+      const reason = resource.status?.failureReason ?? 'unspecified';
+      throw permanent(
+        'youtube',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        `O YouTube nao conseguiu processar o video ${resource.id ?? '?'} (uploadStatus failed, failureReason ${reason}).`,
+        `failed:${reason}`,
+      );
+    }
   }
 
   private resumeOffset(response: Response): number | null {

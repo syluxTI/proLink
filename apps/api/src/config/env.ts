@@ -1,6 +1,8 @@
 const MAX_MATCH_WINDOW_MINUTES = 5;
 const DEFAULT_GEOIP_URL = 'https://ipwho.is/{ip}';
 const DISABLED = ['off', 'none', 'false', '0'];
+const STORAGE_DRIVERS = ['disk', 'local', 's3'];
+const S3_URL_STYLES = ['virtual-host', 'virtual', 'path'];
 
 export interface AppEnv {
   nodeEnv: 'development' | 'test' | 'production';
@@ -151,15 +153,22 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
   const paymentsEnabled =
     bool(raw, 'PAYMENTS_ENABLED', true) && Boolean(refreshToken && oauthClientId && oauthClientSecret);
 
-  const storageDriver = str(raw, 'STORAGE_DRIVER', 'local').toLowerCase();
-  if (!['local', 's3'].includes(storageDriver)) {
-    throw new Error('STORAGE_DRIVER must be local or s3');
-  }
   const s3Bucket = raw.S3_BUCKET?.trim() || '';
   const s3AccessKeyId = raw.S3_ACCESS_KEY_ID?.trim() || undefined;
   const s3SecretAccessKey = raw.S3_SECRET_ACCESS_KEY?.trim() || undefined;
   const s3Endpoint = raw.S3_ENDPOINT?.trim() || undefined;
   const s3PublicBaseUrl = raw.S3_PUBLIC_BASE_URL?.trim().replace(/\/+$/, '') || undefined;
+  const s3Configured = Boolean(s3Bucket && s3AccessKeyId && s3SecretAccessKey);
+  const requestedDriver = raw.STORAGE_DRIVER?.trim().toLowerCase() || (s3Configured ? 's3' : 'disk');
+  if (!STORAGE_DRIVERS.includes(requestedDriver)) {
+    throw new Error('STORAGE_DRIVER must be disk or s3');
+  }
+  const storageDriver = requestedDriver === 's3' ? 's3' : 'local';
+  const urlStyle = raw.S3_URL_STYLE?.trim().toLowerCase() || undefined;
+  if (urlStyle && !S3_URL_STYLES.includes(urlStyle)) {
+    throw new Error('S3_URL_STYLE must be virtual-host or path');
+  }
+  const forcePathStyle = urlStyle ? urlStyle === 'path' : bool(raw, 'S3_FORCE_PATH_STYLE', true);
   if (storageDriver === 's3') {
     if (!s3Bucket) throw new Error('S3_BUCKET is required when STORAGE_DRIVER=s3');
     if (!s3AccessKeyId || !s3SecretAccessKey) {
@@ -204,7 +213,7 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
         bucket: s3Bucket,
         accessKeyId: s3AccessKeyId,
         secretAccessKey: s3SecretAccessKey,
-        forcePathStyle: bool(raw, 'S3_FORCE_PATH_STYLE', true),
+        forcePathStyle,
         publicBaseUrl: s3PublicBaseUrl,
       },
     },

@@ -169,14 +169,16 @@ export class UploadsService implements OnModuleInit {
 
   storageKeyFromUrl(url: string | null | undefined): string | null {
     if (!url) return null;
-    const prefixed = url.match(/\/uploads\/(users\/[0-9a-f-]{36}\/(?:image|video)\/[0-9a-f-]{36}(?:-thumb)?\.[a-z0-9]{2,5})$/i);
+    const prefixed = url.match(
+      /(users\/[0-9a-f-]{36}\/(?:image|video)\/[0-9a-f-]{36}(?:-thumb)?\.[a-z0-9]{2,5})(?:[?#].*)?$/i,
+    );
     if (prefixed?.[1]) return prefixed[1];
     return this.fileNameFromUrl(url);
   }
 
   fileNameFromUrl(url: string | null | undefined): string | null {
     if (!url) return null;
-    const match = url.match(/\/uploads\/((?:avatar|background|cover)-[0-9a-f-]{36}\.(?:webp|mp4|webm))$/);
+    const match = url.match(/\/uploads\/((?:avatar|background|cover)-[0-9a-f-]{36}\.(?:webp|mp4|webm))(?:[?#].*)?$/);
     return match?.[1] ?? null;
   }
 

@@ -8,6 +8,28 @@ peça esses primeiro, o resto do software pode ser construído enquanto espera.
 
 Prazos são de experiência típica no Brasil, não promessa das plataformas.
 
+## Estado apurado em 23/12/2026
+
+O produto **já está no ar em produção**, o que muda a leitura de boa parte deste checklist: o que
+falta não é subir o sistema, é habilitar as contas de anúncio e fechar as lacunas de infraestrutura
+listadas em **INFRA**.
+
+| Item                                   | Estado em 23/12/2026                                                      |
+| -------------------------------------- | ------------------------------------------------------------------------- |
+| Site público                           | `https://loopgate.sylux.com.br` responde **200**, com TLS válido            |
+| Saúde da API                           | `GET /api/health` → `{"status":"ok","database":"up"}`                       |
+| Hospedagem                             | **Railway**, projeto `lync`, ambiente `production`                          |
+| Proxy e TLS                            | Gerenciados pelo Railway — **não há Caddy nem Traefik**                     |
+| Cookie seguro e proxy confiável         | `COOKIE_SECURE=true` e `TRUST_PROXY=true` configurados                      |
+| Origem pública                         | `WEB_ORIGIN` e `PUBLIC_URL` em `https`                                      |
+| Pix                                    | Configurado (`PIX_KEY`, `PIX_RECEIVER_NAME`, `PIX_CITY`, `PIX_POSTAL_CODE`, `PIX_BANK=Nubank`) |
+| Conciliação de Pix por e-mail          | **Ativa em produção** — `PAYMENTS_ENABLED=true`, Gmail API configurada      |
+| `GET /api/billing/plans`               | Devolve `payment.configured: true`                                          |
+| Trailers com o Claude                  | **Inativos em produção**: `ANTHROPIC_API_KEY` não está setada               |
+| Render de MP4                          | **Não roda em produção**: serviço `worker` não implantado                   |
+| Armazenamento de uploads               | Disco (`UPLOADS_DIR=/app/uploads`, volume do Railway) — migração em curso    |
+| Suíte de testes                        | 408 testes da API e 28 do web passando; build da API e do web OK; lint com 2 warnings em arquivos de teste |
+
 ---
 
 ## GADS — Google Ads e YouTube
@@ -100,9 +122,6 @@ Prazos são de experiência típica no Brasil, não promessa das plataformas.
       ⚠ Pendente de revisão jurídica: a Política de Privacidade não foi atualizada e precisa
       descrever as categorias e os operadores (Google, Meta) que o banner promete.
       ⚠ Cookies `_fbp`/`_ga` já gravados não são apagados na revogação; param de ser enviados.
-
-## FISC — Fiscal, jurídico e caixa
-
       ⚠⚠ Descoberto rodando em Docker: a **CSP do nginx bloqueava tudo isso em produção**.
       `script-src` não tinha `unsafe-inline` nem os domínios de analytics, então os blocos inline
       não executavam e o `gtag.js` nem carregava — GA4 e pixel inertes, sem erro visível. Corrigido
@@ -121,11 +140,19 @@ Prazos são de experiência típica no Brasil, não promessa das plataformas.
       Validado com Chromium real: sem consentimento `gcs=G100`, `npa=1`, nenhum cookie, sem
       `fbevents`; com consentimento `gcs=G111`, `npa=0`, `_ga` e `_fbp` gravados e `/tr?ev=PageView`
       disparado.
+
+## FISC — Fiscal, jurídico e caixa
+
+> **Emissão de NFS-e por compra de crédito: DESCARTADA por decisão de produto (23/12/2026).**
+> Não haverá essa ferramenta. O item saiu do checklist e **não deve ser reaberto**: não existe,
+> nem está previsto, qualquer emissor de nota, rota, modelo no Prisma ou variável de ambiente de
+> NFS-e/ISS no projeto — a busca no código em 23/12/2026 não encontrou nada além desta própria
+> linha de documentação. Qualquer necessidade fiscal decorrente do crédito vendido é tratada
+> fora do software, pelo contador. Se a decisão mudar algum dia, isso volta como item novo, com
+> data e justificativa — não como "pendência antiga".
+
 - [ ] **CNAE de publicidade no contrato social** · contador · 1 a 3 semanas
       Você revende mídia, não presta um serviço simples. O 7311-4/00 cobre agência de publicidade.
-- [ ] **Emissão de NFS-e por compra de crédito** · contador · 1 a 2 semanas · ⚠ gargalo
-      Cada Pix recebido é receita com ISS. Hoje o pagamento entra por leitura de e-mail do Nubank,
-      sem nota.
 - [ ] **PSP de Pix com API** · você · 1 a 2 semanas
       Substitui o parser de e-mail, que não sobrevive a volume nem a auditoria, e devolve
       confirmação com identificador.
@@ -168,7 +195,9 @@ Prazos são de experiência típica no Brasil, não promessa das plataformas.
       notificações só renderizava convidados de indicação, então a notificação seria gravada e
       nunca apareceria — foi preciso ensiná-lo a renderizar qualquer item por `titleKey`/`bodyKey`.
       ⚠ Promover o primeiro admin ainda é manual: `UPDATE "User" SET role='ADMIN' WHERE email=...`.
-- [x] **Render do trailer em MP4** — código pronto, falta o primeiro teste real
+- [x] **Render do trailer em MP4** — validado localmente; ⚠ não roda em produção
+      ⚠⚠ **Em produção não há render nenhum**: o serviço `worker` não está implantado no Railway
+      (ver INFRA). Tudo o que está descrito abaixo foi validado no Docker Compose local.
       Três peças: a rota `/_render/trailer` (apps/web), a fila `CreativeRender` em Postgres
       (`src/renders/`) e o worker de captura (`src/worker/` + `Dockerfile.worker` + serviço no
       compose). Custo de licença zero: puppeteer-core sobre o Chromium do apt, ffmpeg, Playwright
@@ -238,10 +267,18 @@ Prazos são de experiência típica no Brasil, não promessa das plataformas.
       ⚠ O dono do trailer não é avisado quando o script dele é reescrito.
 - [ ] **Upload do criativo para YouTube e Meta** · eu · 1 semana
       YouTube Data API para o vídeo do Google; upload direto na conta de anúncios da Meta.
+      ⚠⚠ **A cadeia de publicação está quebrada e em correção nesta leva.** Dois defeitos foram
+      achados na leitura de hoje: `PublishModule` **não estava registrado** em `app.module.ts`, então
+      o upload de criativo nunca rodava; e `AdsService`/`MetaService` **não são chamados por nenhum
+      fluxo de campanha**, então a cadeia para em `SCHEDULED` com o render enfileirado e não avança.
+      Outros agentes estão corrigindo isso agora — **não trate como pronto** até a correção ser
+      verificada de ponta a ponta.
 - [ ] **Integração Google Ads API** · eu · 2 semanas
-      Criar campanha, grupo, criativo e orçamento; pausar e retomar.
+      Criar campanha, grupo, criativo e orçamento; pausar e retomar. O cliente e o serviço existem
+      (`apps/api/src/ads/`), mas nenhum fluxo de campanha os invoca — ver o aviso do item acima.
 - [ ] **Integração Meta Marketing API** · eu · 2 semanas
-      Mesmo ciclo pela conta de anúncios, com a Página como identidade do anúncio.
+      Mesmo ciclo pela conta de anúncios, com a Página como identidade do anúncio. Mesma situação:
+      `apps/api/src/meta/` existe e não é chamado por nenhum fluxo de campanha.
 - [ ] **Sincronização diária de gasto** · eu · 1 semana
       Puxar os insights, debitar o ledger e pausar sozinho quando o crédito reservado acabar.
 - [ ] **Fila com retry e idempotência** · eu · 1 semana
@@ -276,6 +313,67 @@ Prazos são de experiência típica no Brasil, não promessa das plataformas.
       ⚠ Guarda só o aceite vigente: não há trilha de aceites anteriores. Se auditoria exigir
       histórico completo, vira uma tabela `CampaignAuthorization` própria.
 
+## INFRA — Hospedagem, armazenamento e e-mail
+
+Apurado em 23/12/2026 direto no ambiente de produção.
+
+- [x] **Produção no ar** — entregue
+      `https://loopgate.sylux.com.br` responde 200 com TLS válido e `GET /api/health` devolve
+      `{"status":"ok","database":"up"}`. A hospedagem é o **Railway**, projeto `lync`
+      (`02b1ce60-7b84-47d1-b1fb-6b468370fc82`), ambiente `production`, com três serviços: `api`,
+      `web` e `Postgres`. **TLS e proxy reverso são do Railway** — não há Caddy nem Traefik em
+      lugar nenhum, e a instrução de "ponha um proxy com TLS na frente" vale só para
+      auto-hospedagem com Docker Compose.
+- [x] **Domínio custom apontado** — entregue
+      `loopgate.sylux.com.br` está no serviço **`web`**, porta **8080**, por CNAME para
+      `5lh2efdw.up.railway.app`.
+      ⚠ O apex `sylux.com.br` aponta para o **GitHub Pages** e é **outro site** — não é o
+      LoopGate. Cuidado ao mexer na zona: o LoopGate vive só no subdomínio.
+- [x] **Variáveis sensíveis de produção configuradas** — entregue
+      `COOKIE_SECURE=true`, `TRUST_PROXY=true`, `WEB_ORIGIN` e `PUBLIC_URL` em `https`.
+- [x] **Pix e conciliação por e-mail ativos em produção** — entregue
+      `PIX_KEY`, `PIX_RECEIVER_NAME` (`68.946.553 LUIS HENRIQUE DA SILVA GOMES`), `PIX_CITY`,
+      `PIX_POSTAL_CODE` e `PIX_BANK=Nubank` preenchidos; `PAYMENTS_ENABLED=true` com `GMAIL_USER`,
+      `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` e `GMAIL_REFRESH_TOKEN` preenchidos.
+      `GET /api/billing/plans` confirma `payment.configured: true`. Ou seja, **o watcher de Pix
+      roda em produção hoje**, com as lacunas de falso-positivo já descritas no README (casamento
+      por valor + janela de tempo).
+- [ ] **Serviço `worker` de render no Railway** · eu · ⚠ gargalo
+      **Nenhum MP4 é renderizado em produção hoje.** O código está pronto e o serviço existe no
+      `docker-compose.yml`, mas **não há serviço `worker` implantado no Railway** — só `api`, `web`
+      e `Postgres`. O efeito é silencioso: a aprovação da campanha enfileira o render em
+      `CreativeRender` e o job fica parado, sem ninguém para consumi-lo. É a lacuna de
+      infraestrutura mais importante da lista, porque é ela que separa "campanha aprovada" de
+      "criativo existente".
+- [ ] **`ANTHROPIC_API_KEY` em produção** · você · 1 dia
+      A chave **não está setada em produção**, então os trailers gerados lá caem no **roteiro local
+      de fallback**, não no Claude. O `CLAUDE_MODEL` de produção já é `claude-opus-5`; falta só a
+      chave. (Em andamento: a chave será setada.)
+- [ ] **Migração dos uploads para o bucket do Railway** · eu
+      **Decisão de arquitetura:** os uploads saem do disco e vão para o **bucket nativo do Railway**
+      chamado `files`, S3-compatível, região `sjc`, endpoint `https://t3.storageapi.dev`, url-style
+      **virtual-host**. O bucket já foi criado no projeto `lync`. Hoje produção ainda grava em
+      disco (`UPLOADS_DIR=/app/uploads`, volume do Railway), o que amarra o arquivo a uma instância
+      e a um volume — é o que a migração resolve.
+      O código já tem o driver: `apps/api/src/storage/` traz `s3-storage.service.ts` ao lado do
+      `local-storage.service.ts`, selecionados por `STORAGE_DRIVER` (`disk`/`s3`) com as chaves
+      `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`,
+      `S3_FORCE_PATH_STYLE` e `S3_PUBLIC_BASE_URL`. Falta virar a chave em produção e migrar o que
+      já está no volume.
+      ⚠ `S3_FORCE_PATH_STYLE` tem padrão `true` no `docker-compose.yml`, e o bucket `files` é
+      **virtual-host**: o valor precisa ser `false` em produção, senão as URLs saem erradas.
+- [ ] **Sair do Resend e entregar por `no-reply@sylux.com.br`** · eu
+      **Decisão de arquitetura:** o e-mail transacional deixa de sair pelo **Resend**. Passa a sair
+      de `no-reply@sylux.com.br` por um microserviço **`mail-gateway`** no mesmo projeto Railway.
+      O gateway escuta **SMTP só na rede privada interna** (`mail-gateway.railway.internal`, IPv6)
+      e entrega por **HTTPS na API do Brevo** (`POST https://api.brevo.com/v3/smtp/email`).
+      O motivo é direto: **o Railway bloqueia SMTP de saída**, então nenhum cliente SMTP falando
+      com um servidor externo funcionaria de dentro do projeto — o gateway troca o transporte para
+      HTTPS, que passa, e mantém a interface SMTP para quem já fala SMTP.
+      ⚠ **Em construção nesta leva**: `apps/mail-gateway/` está sendo criado agora por outro agente
+      e o serviço ainda não está implantado no Railway. Até a virada, o envio em produção continua
+      pelo driver atual (`MAIL_DRIVER`). Não trate como entregue.
+
 ---
 
 ## Credenciais que entram no `.env` da API
@@ -284,10 +382,16 @@ Preenchidas vivem em dois arquivos ignorados pelo git: o `.env` da raiz, que ali
 `docker-compose.yml`, e o `apps/api/.env`, que a API carrega em desenvolvimento. Os dois precisam
 estar em dia — a API lê o segundo quando roda fora do Docker.
 
+⚠ **Em produção não há arquivo `.env`.** As variáveis são as *service variables* de cada serviço do
+projeto `lync` no Railway (`api`, `web`), e é lá que elas precisam ser conferidas e atualizadas —
+editar o `.env` local não muda nada em produção. As duas listas abaixo descrevem o estado de
+desenvolvimento; o estado de produção está na seção **INFRA** e no quadro de 23/12/2026.
+
 Já preenchidas:
 
 ```
 GOOGLE_ADS_LOGIN_CUSTOMER_ID=5628193164
+GOOGLE_ADS_CUSTOMER_ID=6090531954
 GOOGLE_ADS_OAUTH_CLIENT_ID=     GOOGLE_ADS_OAUTH_CLIENT_SECRET=
 GOOGLE_ADS_REFRESH_TOKEN=       YOUTUBE_REFRESH_TOKEN=
 YOUTUBE_CHANNEL_ID=UCMUUjLpkBFq8V5cohJNuUvw
@@ -300,7 +404,7 @@ GA4_STREAM_ID=16605380822
 Ainda vazias:
 
 ```
-GOOGLE_ADS_CUSTOMER_ID=            GOOGLE_ADS_CONVERSION_ID=
+GOOGLE_ADS_CONVERSION_ID=
 GOOGLE_ADS_CONVERSION_LABEL=       META_APP_ID=
 META_APP_SECRET=                   META_SYSTEM_USER_TOKEN=
 META_IG_USER_ID=                   META_CAPI_TOKEN=
@@ -323,9 +427,11 @@ fiscal, mas acaba com o crédito pré-pago: quem paga a mídia passa a ser ele.
 
 ## Ordem sugerida
 
-1. **Fase 0 (concierge)** — contas verificadas, caixa e nota. O painel vira briefing, você monta a
+1. **Fase 0 (concierge)** — contas verificadas e caixa. O painel vira briefing, você monta a
    campanha à mão e o sistema debita o ledger. Já permite vender crédito sem mentir.
+   (A emissão de nota por compra de crédito saiu desta fase: foi descartada — ver **FISC**.)
 2. **Fase 1** — painel de aprovação e relatório manual.
-3. **Fase 2** — render em MP4 e upload para YouTube/Meta.
+3. **Fase 2** — implantar o serviço `worker` no Railway (sem ele não há MP4 em produção) e ligar o
+   upload para YouTube/Meta.
 4. **Fase 3** — Google Ads API e Meta Marketing API automatizadas, com sync de gasto.
 5. **Fase 4** — otimização automática.

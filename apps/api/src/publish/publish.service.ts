@@ -1,9 +1,13 @@
 import { HttpException, HttpStatus, Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
-import { stat } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { createWriteStream } from 'node:fs';
+import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, join, resolve } from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import { APP_ENV } from '../config/config.module.js';
 import type { AppEnv } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { StorageService } from '../storage/storage.types.js';
 import { MetaService } from '../meta/meta.service.js';
 import { MetaNotConfiguredException } from '../meta/meta.errors.js';
 import { TrailerScriptSchema } from '../trailers/trailer.schema.js';
@@ -45,10 +49,17 @@ interface RenderRow {
   };
 }
 
-interface VariantFile {
+interface VariantRef {
   relative: string;
-  absolute: string;
+  url: string;
+  absolute?: string;
+  bytes?: number;
+}
+
+interface LocalCopy {
+  path: string;
   bytes: number;
+  release: () => Promise<void>;
 }
 
 interface CreativeCopy {
@@ -72,6 +83,7 @@ export class PublishService implements OnModuleInit {
     private readonly meta: MetaService,
     @Inject(PUBLISH_CONFIG) private readonly config: PublishConfig,
     @Inject(APP_ENV) private readonly env: AppEnv,
+    private readonly storage: StorageService,
   ) {}
 
   onModuleInit(): void {
@@ -114,15 +126,21 @@ export class PublishService implements OnModuleInit {
     this.youtube.assertReady();
     this.assertRendered(render, 'youtube');
 
-    const file = await this.variant(render, YOUTUBE_VARIANT, 'youtube');
+    const ref = await this.variant(render, YOUTUBE_VARIANT, 'youtube');
     const copy = this.copy(render);
-    const uploaded = await this.youtube.upload({
-      filePath: file.absolute,
-      bytes: file.bytes,
-      title: copy.title,
-      description: copy.description,
-      tags: copy.tags,
-    });
+    const local = await this.materialize(ref, 'youtube');
+    let uploaded: Awaited<ReturnType<YouTubeClient['upload']>>;
+    try {
+      uploaded = await this.youtube.upload({
+        filePath: local.path,
+        bytes: local.bytes,
+        title: copy.title,
+        description: copy.description,
+        tags: copy.tags,
+      });
+    } finally {
+      await local.release();
+    }
     await this.claim(renderId, { youtubeVideoId: uploaded.videoId }, 'youtubeVideoId', uploaded.videoId);
     this.logger.log(
       `Render ${renderId} subiu para o YouTube como ${uploaded.videoId} (${uploaded.privacyStatus}, ${uploaded.chunks} chunk(s))`,
@@ -143,26 +161,30 @@ export class PublishService implements OnModuleInit {
     }
     this.assertRendered(render, 'meta');
 
-    const file = await this.variant(render, META_VARIANT, 'meta');
+    const ref = await this.variant(render, META_VARIANT, 'meta');
     const copy = this.copy(render);
-    const uploaded = await this.uploadToMeta(file, copy.title);
+    const uploaded = await this.uploadToMeta(ref, copy.title);
     await this.claim(renderId, { metaVideoId: uploaded.id }, 'metaVideoId', uploaded.id);
     this.logger.log(`Render ${renderId} subiu para a Meta como ${uploaded.id}`);
     const ready = await this.waitForMeta(uploaded.id);
     return { renderId, platform: 'meta', videoId: uploaded.id, reused: false, ready };
   }
 
-  private async uploadToMeta(file: VariantFile, name: string): Promise<{ id: string }> {
-    const fileUrl = this.publicUrl(file.relative);
-    if (this.fetchable(fileUrl)) {
+  private async uploadToMeta(ref: VariantRef, name: string): Promise<{ id: string }> {
+    if (this.fetchable(ref.url)) {
       try {
-        return await this.meta.uploadVideo({ name, fileUrl });
+        return await this.meta.uploadVideo({ name, fileUrl: ref.url });
       } catch (caught) {
         if (caught instanceof HttpException && [401, 403].includes(caught.getStatus())) throw caught;
         this.logger.warn(`file_url recusado pela Meta (${(caught as Error).message}), tentando upload direto do arquivo`);
       }
     }
-    return this.meta.uploadVideo({ name, filePath: file.absolute, fileName: META_VARIANT, contentType: 'video/mp4' });
+    const local = await this.materialize(ref, 'meta');
+    try {
+      return await this.meta.uploadVideo({ name, filePath: local.path, fileName: META_VARIANT, contentType: 'video/mp4' });
+    } finally {
+      await local.release();
+    }
   }
 
   private async waitForMeta(videoId: string): Promise<boolean> {
@@ -221,24 +243,77 @@ export class PublishService implements OnModuleInit {
     }
   }
 
-  private async variant(render: RenderRow, name: string, platform: PublishPlatform): Promise<VariantFile> {
+  private async variant(render: RenderRow, name: string, platform: PublishPlatform): Promise<VariantRef> {
     if (!render.filePath) {
       throw permanent(platform, HttpStatus.CONFLICT, `O render ${render.id} nao gravou nenhum arquivo.`, 'missingFilePath');
     }
     const relative = render.filePath.replace(/\\/g, '/').replace(/[^/]+$/, name);
+    if (this.storage.driver === 's3') return this.bucketVariant(render, relative, platform);
+
     const absolute = resolve(this.env.uploadsDir, relative);
     try {
       const info = await stat(absolute);
       if (!info.isFile() || info.size <= 0) {
         throw permanent(platform, HttpStatus.UNPROCESSABLE_ENTITY, `O arquivo ${relative} esta vazio.`, 'emptyFile');
       }
-      return { relative, absolute, bytes: info.size };
+      return { relative, absolute, bytes: info.size, url: this.publicUrl(relative) };
     } catch (caught) {
       if (caught instanceof HttpException) throw caught;
       throw permanent(
         platform,
         HttpStatus.NOT_FOUND,
         `O arquivo ${relative} do render ${render.id} nao esta no disco: ${(caught as Error).message}`,
+        'fileMissing',
+      );
+    }
+  }
+
+  private async bucketVariant(render: RenderRow, relative: string, platform: PublishPlatform): Promise<VariantRef> {
+    let exists: boolean;
+    try {
+      exists = await this.storage.exists(relative);
+    } catch (caught) {
+      throw permanent(
+        platform,
+        HttpStatus.BAD_GATEWAY,
+        `Nao deu para consultar ${relative} no bucket: ${(caught as Error).message}`,
+        'storageUnavailable',
+      );
+    }
+    if (!exists) {
+      throw permanent(
+        platform,
+        HttpStatus.NOT_FOUND,
+        `O objeto ${relative} do render ${render.id} nao esta no bucket.`,
+        'fileMissing',
+      );
+    }
+    return { relative, url: this.storage.publicUrl(relative) };
+  }
+
+  private async materialize(ref: VariantRef, platform: PublishPlatform): Promise<LocalCopy> {
+    if (ref.absolute && ref.bytes) {
+      return { path: ref.absolute, bytes: ref.bytes, release: async () => undefined };
+    }
+    const dir = await mkdtemp(join(tmpdir(), 'loopgate-publish-'));
+    const path = join(dir, basename(ref.relative));
+    const release = (): Promise<void> => rm(dir, { recursive: true, force: true });
+    try {
+      const object = await this.storage.get(ref.relative);
+      await pipeline(object.body, createWriteStream(path));
+      const info = await stat(path);
+      if (info.size <= 0) {
+        throw permanent(platform, HttpStatus.UNPROCESSABLE_ENTITY, `O objeto ${ref.relative} veio vazio do bucket.`, 'emptyFile');
+      }
+      this.logger.log(`Objeto ${ref.relative} baixado do bucket para ${path} (${info.size} bytes)`);
+      return { path, bytes: info.size, release };
+    } catch (caught) {
+      await release();
+      if (caught instanceof HttpException) throw caught;
+      throw permanent(
+        platform,
+        HttpStatus.NOT_FOUND,
+        `Nao deu para baixar ${ref.relative} do bucket: ${(caught as Error).message}`,
         'fileMissing',
       );
     }

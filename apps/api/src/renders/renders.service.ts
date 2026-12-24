@@ -1,6 +1,8 @@
-import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { HttpException, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { PublishService, type PublishResult } from '../publish/publish.service.js';
+import { PublishException, type PublishPlatform } from '../publish/publish.errors.js';
 import {
   TrailerScriptSchema,
   normalizeStoredTrailer,
@@ -16,6 +18,11 @@ export const MAX_RENDER_ATTEMPTS = 3;
 export const RETRY_BASE_MS = 30_000;
 export const STALE_LOCK_MS = 600_000;
 export const REAP_INTERVAL_MS = 60_000;
+export const MAX_PUBLISH_ATTEMPTS = 6;
+export const PUBLISH_RETRY_BASE_MS = 60_000;
+export const PUBLISH_SWEEP_LIMIT = 5;
+export const PUBLISH_LEASE_MS = 900_000;
+export const PUBLISH_ERROR_CHARS = 1000;
 const BOOT_DELAY_MS = 5_000;
 const STALE_LOCK_ERROR = 'render worker stopped responding';
 
@@ -43,8 +50,41 @@ export interface ReapReport {
   failed: number;
 }
 
+export interface PublishFailure {
+  platform: PublishPlatform;
+  message: string;
+  retryable: boolean;
+}
+
+export interface PublishOutcome {
+  renderId: string;
+  published: PublishPlatform[];
+  reused: PublishPlatform[];
+  skipped: PublishPlatform[];
+  failed: PublishFailure[];
+}
+
+export interface PublishSweepReport {
+  claimed: number;
+  published: number;
+  failed: number;
+}
+
 export function retryDelayMs(attempts: number): number {
   return RETRY_BASE_MS * 2 ** Math.max(0, attempts - 1);
+}
+
+export function publishRetryDelayMs(attempts: number): number {
+  return PUBLISH_RETRY_BASE_MS * 2 ** Math.max(0, attempts - 1);
+}
+
+export function publishRetryable(caught: unknown): boolean {
+  if (caught instanceof PublishException) return caught.retryable;
+  if (caught instanceof HttpException) {
+    const status = caught.getStatus();
+    return status === 429 || status >= 500;
+  }
+  return true;
 }
 
 @Injectable()
@@ -57,6 +97,7 @@ export class RendersService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly publish: PublishService,
   ) {}
 
   onModuleInit(): void {
@@ -116,6 +157,15 @@ export class RendersService implements OnModuleInit, OnModuleDestroy {
       rows.push(await this.enqueue(campaign.videoLinkId, script, format, targetDurationMs));
     }
     const reused = rows.filter((row) => row.status === 'READY').length;
+    for (const row of rows) {
+      if (row.status !== 'READY') continue;
+      if (row.youtubeVideoId && row.metaVideoId) continue;
+      try {
+        await this.requestPublish(row.id);
+      } catch (error) {
+        this.logger.warn(`Render ${row.id} nao entrou na fila de publicacao: ${(error as Error).message}`);
+      }
+    }
     this.logger.log(
       `Campaign ${campaignId}: ${rows.length} render(s) for link ${campaign.videoLinkId}, ${reused} already rendered`,
     );
@@ -181,7 +231,144 @@ export class RendersService implements OnModuleInit, OnModuleDestroy {
       seconds: Math.round((row.durationMs ?? row.targetDurationMs) / 1000),
     });
     this.logger.log(`Render ${id} ready: ${result.filePath} (${result.bytes} bytes)`);
+    try {
+      await this.publishReady(id);
+    } catch (error) {
+      this.logger.error(`Publicacao do render ${id} nao pode nem ser tentada: ${(error as Error).message}`);
+    }
     return row;
+  }
+
+  async publishReady(renderId: string): Promise<PublishOutcome> {
+    const outcome: PublishOutcome = { renderId, published: [], reused: [], skipped: [], failed: [] };
+    const readiness = this.publish.status();
+    const targets: { platform: PublishPlatform; ready: boolean; missing: string[]; run: () => Promise<PublishResult> }[] = [
+      {
+        platform: 'youtube',
+        ready: readiness.youtube.ready,
+        missing: readiness.youtube.missing,
+        run: () => this.publish.publishToYouTube(renderId),
+      },
+      {
+        platform: 'meta',
+        ready: readiness.meta.ready,
+        missing: readiness.meta.missing,
+        run: () => this.publish.publishToMeta(renderId),
+      },
+    ];
+
+    for (const target of targets) {
+      if (!target.ready) {
+        outcome.skipped.push(target.platform);
+        this.logger.warn(
+          `Render ${renderId} nao sobe para ${target.platform}: falta ${target.missing.join(', ') || 'configuracao'}`,
+        );
+        continue;
+      }
+      try {
+        const result = await target.run();
+        if (result.reused) outcome.reused.push(target.platform);
+        else outcome.published.push(target.platform);
+        this.logger.log(
+          `Render ${renderId} ${result.reused ? 'reaproveitou' : 'publicou'} ${target.platform} como ${result.videoId}`,
+        );
+      } catch (caught) {
+        const message = (caught as Error).message || String(caught);
+        outcome.failed.push({ platform: target.platform, message, retryable: publishRetryable(caught) });
+        this.logger.error(`Render ${renderId} falhou ao publicar em ${target.platform}: ${message}`);
+      }
+    }
+
+    if (outcome.failed.length > 0) await this.recordPublishFailure(renderId, outcome.failed);
+    else if (outcome.published.length + outcome.reused.length > 0) await this.clearPublishError(renderId);
+    return outcome;
+  }
+
+  async sweepPublishQueue(): Promise<PublishSweepReport> {
+    const readiness = this.publish.status();
+    const pending: Prisma.CreativeRenderWhereInput[] = [];
+    if (readiness.youtube.ready) pending.push({ youtubeVideoId: null });
+    if (readiness.meta.ready) pending.push({ metaVideoId: null });
+    if (pending.length === 0) return { claimed: 0, published: 0, failed: 0 };
+
+    const now = new Date();
+    const candidates = await this.prisma.creativeRender.findMany({
+      where: {
+        status: 'READY',
+        nextAttemptAt: { lte: now },
+        attempts: { lt: MAX_PUBLISH_ATTEMPTS },
+        OR: pending,
+      },
+      orderBy: { nextAttemptAt: 'asc' },
+      take: PUBLISH_SWEEP_LIMIT,
+      select: { id: true },
+    });
+
+    const report: PublishSweepReport = { claimed: 0, published: 0, failed: 0 };
+    for (const candidate of candidates) {
+      const lease = await this.prisma.creativeRender.updateMany({
+        where: { id: candidate.id, status: 'READY', nextAttemptAt: { lte: now } },
+        data: { nextAttemptAt: new Date(Date.now() + PUBLISH_LEASE_MS) },
+      });
+      if (lease.count === 0) continue;
+      report.claimed += 1;
+      const outcome = await this.publishReady(candidate.id);
+      report.published += outcome.published.length;
+      report.failed += outcome.failed.length;
+    }
+    if (report.claimed > 0) {
+      this.logger.log(
+        `Fila de publicacao: ${report.claimed} render(s) retomado(s), ${report.published} enviado(s), ${report.failed} com falha`,
+      );
+    }
+    return report;
+  }
+
+  async requestPublish(renderId: string): Promise<boolean> {
+    const released = await this.prisma.creativeRender.updateMany({
+      where: { id: renderId, status: 'READY' },
+      data: { nextAttemptAt: new Date(), attempts: 0 },
+    });
+    return released.count > 0;
+  }
+
+  private async recordPublishFailure(renderId: string, failures: PublishFailure[]): Promise<void> {
+    const current = await this.prisma.creativeRender.findUnique({
+      where: { id: renderId },
+      select: { id: true, attempts: true },
+    });
+    if (!current) return;
+    const retryable = failures.every((failure) => failure.retryable);
+    const attempts = retryable ? current.attempts + 1 : MAX_PUBLISH_ATTEMPTS;
+    const exhausted = !retryable || attempts >= MAX_PUBLISH_ATTEMPTS;
+    const error = failures
+      .map((failure) => `${failure.platform}: ${failure.message}`)
+      .join(' | ')
+      .slice(0, PUBLISH_ERROR_CHARS);
+    const nextAttemptAt = new Date(Date.now() + publishRetryDelayMs(attempts));
+    const row = await this.prisma.creativeRender.update({
+      where: { id: renderId },
+      data: { attempts, nextAttemptAt, error },
+    });
+    if (!exhausted) {
+      this.logger.warn(
+        `Publicacao do render ${renderId} falhou na tentativa ${attempts}/${MAX_PUBLISH_ATTEMPTS}, nova tentativa em ${nextAttemptAt.toISOString()}`,
+      );
+      return;
+    }
+    await this.notifyOwner(row, 'CAMPAIGN_VIDEO_FAILED', 'notify.campaignVideoPublishFailed', {
+      format: row.format,
+      platform: failures.map((failure) => failure.platform).join(', '),
+      reason: failures[0]?.message.slice(0, 200) ?? '',
+    });
+    this.logger.error(`Publicacao do render ${renderId} desistiu depois de ${attempts} tentativa(s): ${error}`);
+  }
+
+  private async clearPublishError(renderId: string): Promise<void> {
+    await this.prisma.creativeRender.updateMany({
+      where: { id: renderId, status: 'READY', error: { not: null } },
+      data: { error: null },
+    });
   }
 
   async fail(id: string, error: string): Promise<CreativeRender | null> {
@@ -270,6 +457,16 @@ export class RendersService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  private async cycle(): Promise<ReapReport> {
+    const report = await this.reap();
+    try {
+      await this.sweepPublishQueue();
+    } catch (error) {
+      this.logger.warn(`Fila de publicacao falhou: ${(error as Error).message}`);
+    }
+    return report;
+  }
+
   private rearm(delayMs: number): void {
     if (this.stopped) return;
     if (this.timer) clearTimeout(this.timer);
@@ -283,7 +480,7 @@ export class RendersService implements OnModuleInit, OnModuleDestroy {
         await this.inflight;
         return;
       }
-      const run = this.reap().finally(() => {
+      const run = this.cycle().finally(() => {
         this.inflight = null;
       });
       this.inflight = run;
