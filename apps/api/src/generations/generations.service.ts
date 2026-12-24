@@ -20,11 +20,13 @@ import {
   MediaProviderException,
   TERMINAL_MEDIA_STATES,
   type MediaGenerationFile,
+  type MediaGenerationHandle,
   type MediaGenerationProvider,
   type MediaGenerationStatus,
 } from './media-provider.js';
 import { ProfileInsightService } from './profile-insight.service.js';
 import { buildGenerationPrompt, insightGaps, readInsight } from './generation.prompt.js';
+import type { ProfileAnalysis } from './profile-insight.schema.js';
 import type { CreateGenerationDto } from './dto/generation.dto.js';
 
 export const MAX_AI_GENERATIONS = 5;
@@ -39,6 +41,9 @@ const STALE_LOCK_ERROR = 'o processamento da geração parou de responder';
 const QUOTA_MESSAGE = `Você já usou as ${MAX_AI_GENERATIONS} gerações de IA incluídas na conta.`;
 const NEED_CONTEXT_MESSAGE =
   'Ainda não há material suficiente para analisar esse perfil. Envie mais contexto antes de gerar.';
+export const VIDEO_NEEDS_LINK_MESSAGE =
+  'Escolha de qual rede o vídeo vai falar: o roteiro e a renderização saem do conteúdo daquele link.';
+export const VIDEO_WITHOUT_RENDER = 'o vídeo ficou sem render na fila';
 
 export class AlreadyDeliveredError extends Error {}
 export class QuotaExhaustedError extends Error {}
@@ -76,6 +81,9 @@ export interface DeliveredUpload {
   checksum: string;
   contentType: string;
   bytes: number;
+  width: number | null;
+  height: number | null;
+  durationMs: number | null;
 }
 
 type JobWithAsset = GenerationJob & { asset: MediaAsset | null };
@@ -124,11 +132,7 @@ export class GenerationsService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit(): void {
     if (!this.config.workerEnabled) {
-      this.logger.warn('MEDIA_WORKER_ENABLED=false: generation jobs will not be processed by this instance');
-      return;
-    }
-    if (!this.provider.ready) {
-      this.logger.warn(`MEDIA_PROVIDER_API_KEY not configured: AI generation is disabled (${this.provider.name})`);
+      this.logger.warn('GENERATION_WORKER_ENABLED=false: generation jobs will not be processed by this instance');
       return;
     }
     this.rearm(BOOT_DELAY_MS);
@@ -172,7 +176,6 @@ export class GenerationsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async create(userId: string, dto: CreateGenerationDto): Promise<GenerationView> {
-    this.provider.assertReady();
     const idempotencyKey = dto.idempotencyKey?.trim() || randomUUID();
     const existing = await this.prisma.generationJob.findUnique({
       where: { userId_idempotencyKey: { userId, idempotencyKey } },
@@ -194,16 +197,31 @@ export class GenerationsService implements OnModuleInit, OnModuleDestroy {
       });
     }
     const prompt = buildGenerationPrompt(dto.kind, stored.analysis, dto.brief);
+    const id = randomUUID();
+    let handle: MediaGenerationHandle | null = null;
+    if (dto.kind === 'VIDEO') {
+      if (!dto.linkId) throw new BadRequestException({ message: VIDEO_NEEDS_LINK_MESSAGE, insightId: insight.id });
+      handle = await this.provider.startVideo({
+        jobId: id,
+        userId,
+        prompt,
+        analysis: stored.analysis,
+        linkId: dto.linkId,
+        brief: dto.brief?.trim() || null,
+      });
+    }
     const job = await this.prisma.generationJob.upsert({
       where: { userId_idempotencyKey: { userId, idempotencyKey } },
       create: {
+        id,
         userId,
         idempotencyKey,
         kind: dto.kind,
         status: 'QUEUED',
         prompt,
         insightId: insight.id,
-        provider: this.provider.name,
+        provider: handle?.provider ?? this.provider.name,
+        providerJobId: handle?.providerJobId ?? null,
       },
       update: {},
       include: { asset: true },
@@ -251,17 +269,27 @@ export class GenerationsService implements OnModuleInit, OnModuleDestroy {
 
   async process(job: GenerationJob): Promise<GenerationJob | null> {
     try {
-      const providerJobId = job.providerJobId ?? (await this.submit(job));
-      const status = await this.awaitTerminal(job, providerJobId);
-      if (status.state === 'CANCELED') return this.markCanceled(job.id);
-      if (status.state !== 'SUCCEEDED' || !status.fileUrl) {
-        return this.fail(job.id, status.error ?? 'o provedor não devolveu o arquivo final');
+      if (job.kind === 'IMAGE') {
+        const file = await this.provider.composeImage({
+          jobId: job.id,
+          userId: job.userId,
+          prompt: job.prompt,
+          analysis: await this.analysisFor(job),
+        });
+        if (await this.isCanceled(job.id)) return this.markCanceled(job.id);
+        return await this.deliver(job, file);
       }
-      const file = await this.provider.download(status.fileUrl, job.kind);
+      if (!job.providerJobId) return this.fail(job.id, VIDEO_WITHOUT_RENDER);
+      const status = await this.awaitTerminal(job, job.providerJobId);
+      if (status.state === 'CANCELED') return this.markCanceled(job.id);
+      if (status.state !== 'SUCCEEDED' || !status.fileRef) {
+        return this.fail(job.id, status.error ?? 'o render não devolveu o arquivo final');
+      }
+      const file = await this.provider.download(status.fileRef, job.kind);
       return await this.deliver(job, file);
     } catch (error) {
       if (error instanceof MediaProviderException) {
-        this.logger.warn(`Generation ${job.id} failed talking to ${error.provider} at ${error.endpoint}`);
+        this.logger.warn(`Generation ${job.id} failed on ${error.provider} during ${error.stage}`);
       }
       return this.fail(job.id, (error as Error).message);
     }
@@ -272,7 +300,15 @@ export class GenerationsService implements OnModuleInit, OnModuleDestroy {
     const key = buildMediaKey(job.userId, job.kind, file.extension);
     const checksum = sha256(file.data);
     await this.storage.put(key, file.data, { contentType: file.contentType, checksum });
-    const upload: DeliveredUpload = { key, checksum, contentType: file.contentType, bytes: file.bytes };
+    const upload: DeliveredUpload = {
+      key,
+      checksum,
+      contentType: file.contentType,
+      bytes: file.bytes,
+      width: file.width,
+      height: file.height,
+      durationMs: file.durationMs,
+    };
     try {
       return await this.commit(job, upload);
     } catch (error) {
@@ -372,6 +408,9 @@ export class GenerationsService implements OnModuleInit, OnModuleDestroy {
           mimeType: upload.contentType,
           bytes: upload.bytes,
           checksum: upload.checksum,
+          width: upload.width,
+          height: upload.height,
+          durationMs: upload.durationMs,
         },
       });
       const marked = await tx.generationJob.updateMany({
@@ -398,28 +437,27 @@ export class GenerationsService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  private async submit(job: GenerationJob): Promise<string> {
-    const request = { jobId: job.id, userId: job.userId, prompt: job.prompt };
-    const handle = job.kind === 'VIDEO' ? await this.provider.generateVideo(request) : await this.provider.generateImage(request);
-    await this.prisma.generationJob.update({
-      where: { id: job.id },
-      data: { provider: handle.provider, providerJobId: handle.providerJobId },
+  private async analysisFor(job: GenerationJob): Promise<ProfileAnalysis | null> {
+    if (!job.insightId) return null;
+    const insight = await this.prisma.profileInsight.findUnique({
+      where: { id: job.insightId },
+      select: { raw: true, summary: true },
     });
-    return handle.providerJobId;
+    return insight ? readInsight(insight).analysis : null;
   }
 
   private async awaitTerminal(job: GenerationJob, providerJobId: string): Promise<MediaGenerationStatus> {
-    const budget = job.kind === 'VIDEO' ? this.config.videoDeadlineMs : this.config.imageDeadlineMs;
+    const budget = this.config.videoDeadlineMs;
     const deadline = Date.now() + budget;
     for (;;) {
       const status = await this.provider.status(providerJobId);
       if (TERMINAL_MEDIA_STATES.includes(status.state)) return status;
       if (await this.isCanceled(job.id)) {
         await this.provider.cancel(providerJobId);
-        return { state: 'CANCELED', fileUrl: null, error: null };
+        return { state: 'CANCELED', fileRef: null, error: null };
       }
       if (Date.now() + this.config.pollIntervalMs >= deadline) {
-        throw new Error(`o provedor não concluiu a geração em ${Math.round(budget / 1000)}s`);
+        throw new Error(`o render não concluiu o vídeo em ${Math.round(budget / 1000)}s`);
       }
       await this.delay(this.config.pollIntervalMs);
     }

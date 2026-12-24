@@ -1,8 +1,10 @@
-import { BadRequestException, ForbiddenException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   GENERIC_FAILURE_MESSAGE,
   GenerationsService,
+  VIDEO_NEEDS_LINK_MESSAGE,
+  VIDEO_WITHOUT_RENDER,
   MAX_AI_GENERATIONS,
   MAX_FAILURE_REASON_CHARS,
   MAX_GENERATION_ATTEMPTS,
@@ -12,12 +14,12 @@ import {
   RETRY_BASE_MS,
 } from './generations.service.js';
 import {
-  MediaProviderNotConfiguredException,
   type MediaGenerationFile,
   type MediaGenerationHandle,
   type MediaGenerationProvider,
   type MediaGenerationStatus,
 } from './media-provider.js';
+import { MediaProviderException } from './media-provider.js';
 import type { MediaProviderConfig } from './media-provider.config.js';
 import type { ProfileInsightService } from './profile-insight.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -28,6 +30,7 @@ import type { ProfileAnalysis } from './profile-insight.schema.js';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const OTHER_USER = '22222222-2222-4222-8222-222222222222';
+const LINK = '33333333-3333-4333-8333-333333333333';
 const NOW = new Date('2026-12-22T12:00:00.000Z');
 
 function analysis(overrides: Partial<ProfileAnalysis> = {}): ProfileAnalysis {
@@ -85,7 +88,7 @@ function job(overrides: Partial<GenerationJob> = {}): GenerationJob {
     status: 'QUEUED' as GenerationStatus,
     prompt: 'prompt',
     insightId: 'insight-1',
-    provider: 'replicate',
+    provider: 'claude-composition',
     providerJobId: null,
     attempts: 1,
     nextAttemptAt: NOW,
@@ -102,8 +105,31 @@ function job(overrides: Partial<GenerationJob> = {}): GenerationJob {
 }
 
 function file(overrides: Partial<MediaGenerationFile> = {}): MediaGenerationFile {
-  const data = Buffer.from('fake-image-bytes');
-  return { data, contentType: 'image/png', extension: 'png', bytes: data.byteLength, ...overrides };
+  const data = Buffer.from('fake-composition-bytes');
+  return {
+    data,
+    contentType: 'image/webp',
+    extension: 'webp',
+    bytes: data.byteLength,
+    width: 1080,
+    height: 1350,
+    durationMs: null,
+    ...overrides,
+  };
+}
+
+function videoFile(overrides: Partial<MediaGenerationFile> = {}): MediaGenerationFile {
+  const data = Buffer.from('fake-mp4-bytes');
+  return {
+    data,
+    contentType: 'video/mp4',
+    extension: 'mp4',
+    bytes: data.byteLength,
+    width: 1080,
+    height: 1920,
+    durationMs: 15_000,
+    ...overrides,
+  };
 }
 
 interface Store {
@@ -223,6 +249,9 @@ function buildPrisma(store: Store) {
         },
       ),
     },
+    profileInsight: {
+      findUnique: vi.fn(async () => ({ raw: insight().raw, summary: insight().summary })),
+    },
     $queryRaw: vi.fn(async (..._args: unknown[]) => [] as unknown[]),
     $transaction: vi.fn(async (fn: (client: ReturnType<typeof buildTx>) => Promise<unknown>) => {
       const journal: Journal = { jobs: new Map(), assets: [], used: new Map() };
@@ -244,30 +273,27 @@ function buildPrisma(store: Store) {
 
 function buildProvider() {
   return {
-    name: 'replicate',
-    ready: true,
-    assertReady: vi.fn(),
-    generateImage: vi.fn(async (): Promise<MediaGenerationHandle> => ({ provider: 'replicate', providerJobId: 'pred-1', state: 'PENDING' })),
-    generateVideo: vi.fn(async (): Promise<MediaGenerationHandle> => ({ provider: 'replicate', providerJobId: 'pred-2', state: 'PENDING' })),
-    status: vi.fn(async (): Promise<MediaGenerationStatus> => ({ state: 'SUCCEEDED', fileUrl: 'https://cdn.exemplo/img.png', error: null })),
+    name: 'claude-composition',
+    composeImage: vi.fn(async (): Promise<MediaGenerationFile> => file()),
+    startVideo: vi.fn(
+      async (): Promise<MediaGenerationHandle> => ({ provider: 'claude-composition', providerJobId: 'render-1', state: 'PENDING' }),
+    ),
+    status: vi.fn(async (): Promise<MediaGenerationStatus> => ({ state: 'SUCCEEDED', fileRef: 'render-1', error: null })),
     cancel: vi.fn(async () => undefined),
-    download: vi.fn(async (): Promise<MediaGenerationFile> => file()),
+    download: vi.fn(async (): Promise<MediaGenerationFile> => videoFile()),
   };
 }
 
 function config(overrides: Partial<MediaProviderConfig> = {}): MediaProviderConfig {
   return {
-    provider: 'replicate',
-    apiKey: 'test-key',
-    baseUrl: 'https://api.replicate.com',
-    imageModel: 'black-forest-labs/flux-1.1-pro',
-    videoModel: 'minimax/video-01',
-    requestTimeoutMs: 1000,
-    pollIntervalMs: 1,
-    imageDeadlineMs: 10_000,
-    videoDeadlineMs: 10_000,
+    imageWidth: 1080,
+    imageHeight: 1350,
+    imageQuality: 90,
+    fontFamily: 'Noto Sans, sans-serif',
     maxImageBytes: 5 * 1024 * 1024,
     maxVideoBytes: 50 * 1024 * 1024,
+    pollIntervalMs: 1,
+    videoDeadlineMs: 10_000,
     workerEnabled: false,
     workerBatchSize: 2,
     ...overrides,
@@ -362,13 +388,35 @@ describe('GenerationsService', () => {
       expect(store.jobs.size).toBe(0);
     });
 
-    it('fails with a clear error when the provider has no key', async () => {
-      provider.assertReady.mockImplementation(() => {
-        throw new MediaProviderNotConfiguredException(['MEDIA_PROVIDER_API_KEY']);
+    it('asks which network the video is about before queueing it', async () => {
+      await expect(
+        build().create(USER, { kind: 'VIDEO' as MediaKind, url: 'https://exemplo.com.br' }),
+      ).rejects.toThrow(expect.objectContaining({ message: expect.anything() }));
+      expect(provider.startVideo).not.toHaveBeenCalled();
+      expect(store.jobs.size).toBe(0);
+    });
+
+    it('explains in the error why the video needs a network', async () => {
+      await build()
+        .create(USER, { kind: 'VIDEO' as MediaKind, url: 'https://exemplo.com.br' })
+        .catch((error: BadRequestException) => {
+          expect(JSON.stringify(error.getResponse())).toContain(VIDEO_NEEDS_LINK_MESSAGE);
+        });
+      expect.assertions(1);
+    });
+
+    it('enqueues the render for a video and remembers it on the job', async () => {
+      const view = await build().create(USER, {
+        kind: 'VIDEO' as MediaKind,
+        linkId: LINK,
+        url: 'https://exemplo.com.br',
       });
-      await expect(build().create(USER, { kind: 'IMAGE' as MediaKind, url: 'https://exemplo.com.br' })).rejects.toBeInstanceOf(
-        ServiceUnavailableException,
+      expect(provider.startVideo).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: USER, linkId: LINK, analysis: expect.objectContaining({ niche: 'confeitaria artesanal' }) }),
       );
+      expect(view.status).toBe('QUEUED');
+      expect(store.jobs.get(view.id)?.providerJobId).toBe('render-1');
+      expect(store.used.get(USER) ?? 0).toBe(0);
     });
 
     it('rejects an insight that belongs to another user', async () => {
@@ -446,8 +494,28 @@ describe('GenerationsService', () => {
       expect(store.used.get(USER) ?? 0).toBe(0);
     });
 
-    it('does not consume a generation when the provider reports a failure', async () => {
-      provider.status.mockResolvedValue({ state: 'FAILED', fileUrl: null, error: 'NSFW' });
+    it('does not consume a generation when the render reports a failure', async () => {
+      provider.status.mockResolvedValue({ state: 'FAILED', fileRef: null, error: 'o roteiro sumiu' });
+      const row = job({ id: 'job-1', kind: 'VIDEO' as MediaKind, providerJobId: 'render-1', attempts: MAX_GENERATION_ATTEMPTS });
+      store.jobs.set(row.id, row);
+      const result = await build().process(row);
+      expect(result?.status).toBe('FAILED');
+      expect(result?.error).toContain('o roteiro sumiu');
+      expect(store.used.get(USER) ?? 0).toBe(0);
+      expect(storage.put).not.toHaveBeenCalled();
+    });
+
+    it('fails a video job that lost its render instead of guessing one', async () => {
+      const row = job({ id: 'job-1', kind: 'VIDEO' as MediaKind, providerJobId: null, attempts: MAX_GENERATION_ATTEMPTS });
+      store.jobs.set(row.id, row);
+      const result = await build().process(row);
+      expect(result?.status).toBe('FAILED');
+      expect(result?.error).toContain(VIDEO_WITHOUT_RENDER);
+      expect(provider.status).not.toHaveBeenCalled();
+    });
+
+    it('does not consume a generation when the composition is not the expected media type', async () => {
+      provider.composeImage.mockResolvedValue(file({ contentType: 'text/html', extension: 'html' }));
       const row = job({ id: 'job-1', attempts: MAX_GENERATION_ATTEMPTS });
       store.jobs.set(row.id, row);
       const result = await build().process(row);
@@ -456,14 +524,14 @@ describe('GenerationsService', () => {
       expect(storage.put).not.toHaveBeenCalled();
     });
 
-    it('does not consume a generation when the download is not the expected media type', async () => {
-      provider.download.mockResolvedValue(file({ contentType: 'text/html', extension: 'html' }));
+    it('turns a renderer error into an observable state on the job', async () => {
+      provider.composeImage.mockRejectedValue(new MediaProviderException('claude-composition', 'rasterizacao', 'libvips caiu'));
       const row = job({ id: 'job-1', attempts: MAX_GENERATION_ATTEMPTS });
       store.jobs.set(row.id, row);
       const result = await build().process(row);
       expect(result?.status).toBe('FAILED');
-      expect(store.used.get(USER) ?? 0).toBe(0);
-      expect(storage.put).not.toHaveBeenCalled();
+      expect(store.jobs.get('job-1')?.error).toContain('libvips caiu');
+      expect(store.jobs.get('job-1')?.countedAt ?? null).toBeNull();
     });
 
     it('spaces the retries exponentially', () => {
@@ -533,7 +601,7 @@ describe('GenerationsService', () => {
 
     it('never leaks a provider endpoint or a signed file url', () => {
       const reason = publicFailureReason(
-        'O provedor de mídia replicate falhou: download respondeu 403 de https://replicate.delivery/pbxt/a.png?token=r8_segredo',
+        'A composição de claude-composition falhou em download: o bucket respondeu 403 em https://bucket.exemplo/renders/a.mp4?token=r8_segredo',
       );
       expect(reason).not.toContain('https://');
       expect(reason).not.toContain('r8_segredo');
@@ -560,7 +628,7 @@ describe('GenerationsService', () => {
     });
 
     it('falls back to a generic reason when nothing survives the redaction', () => {
-      expect(publicFailureReason('https://api.replicate.com/v1/predictions/abc')).toBe(GENERIC_FAILURE_MESSAGE);
+      expect(publicFailureReason('https://bucket.exemplo/renders/abc/meta.mp4')).toBe(GENERIC_FAILURE_MESSAGE);
       expect(publicFailureReason('   ')).toBe(GENERIC_FAILURE_MESSAGE);
       expect(publicFailureReason(undefined)).toBe(GENERIC_FAILURE_MESSAGE);
     });
@@ -572,9 +640,9 @@ describe('GenerationsService', () => {
     it('stores only the sanitized reason on the job', async () => {
       const row = job({ id: 'job-1', attempts: 1 });
       store.jobs.set(row.id, row);
-      const result = await build().fail(row.id, 'falhou em https://api.replicate.com/v1/predictions/abc: timeout');
+      const result = await build().fail(row.id, 'falhou em https://bucket.exemplo/renders/abc/meta.mp4: timeout');
       expect(result?.error).not.toContain('https://');
-      expect(store.jobs.get('job-1')?.error).not.toContain('replicate.com');
+      expect(store.jobs.get('job-1')?.error).not.toContain('bucket.exemplo');
     });
 
     it('stores only the sanitized reason when it gives up', async () => {
@@ -611,6 +679,52 @@ describe('GenerationsService', () => {
       expect(prisma.generationJob.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({ where: { id: 'job-1', userId: USER } }),
       );
+    });
+  });
+
+  describe('video jobs riding the render queue', () => {
+    it('follows the render until it is ready and stores the mp4 as the asset', async () => {
+      const row = job({ id: 'job-1', kind: 'VIDEO' as MediaKind, providerJobId: 'render-1' });
+      store.jobs.set(row.id, row);
+      provider.status
+        .mockResolvedValueOnce({ state: 'PENDING', fileRef: null, error: null })
+        .mockResolvedValueOnce({ state: 'RUNNING', fileRef: null, error: null })
+        .mockResolvedValueOnce({ state: 'SUCCEEDED', fileRef: 'render-1', error: null });
+
+      const result = await build().process(row);
+
+      expect(provider.status).toHaveBeenCalledTimes(3);
+      expect(provider.download).toHaveBeenCalledWith('render-1', 'VIDEO');
+      expect(result?.status).toBe('COMPLETED');
+      const asset = [...store.assets.values()][0]!;
+      expect(asset.mimeType).toBe('video/mp4');
+      expect(asset.durationMs).toBe(15_000);
+      expect(asset.source).toBe('AI');
+      expect(store.used.get(USER)).toBe(1);
+    });
+
+    it('stops following the render when the user cancels in the middle', async () => {
+      const row = job({ id: 'job-1', kind: 'VIDEO' as MediaKind, status: 'PROCESSING' as GenerationStatus, providerJobId: 'render-1' });
+      store.jobs.set(row.id, row);
+      const service = build();
+      provider.status.mockImplementation(async () => {
+        await service.cancel(USER, row.id);
+        return { state: 'RUNNING', fileRef: null, error: null };
+      });
+
+      const result = await service.process(row);
+
+      expect(result?.status).toBe('CANCELED');
+      expect(provider.download).not.toHaveBeenCalled();
+      expect(store.used.get(USER) ?? 0).toBe(0);
+      expect(store.assets.size).toBe(0);
+    });
+
+    it('never asks the composer for pixels when the job is a video', async () => {
+      const row = job({ id: 'job-1', kind: 'VIDEO' as MediaKind, providerJobId: 'render-1' });
+      store.jobs.set(row.id, row);
+      await build().process(row);
+      expect(provider.composeImage).not.toHaveBeenCalled();
     });
   });
 

@@ -13,7 +13,7 @@ RUN npm run build && npm prune --omit=dev
 FROM node:24-alpine AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
-RUN apk add --no-cache ffmpeg su-exec && addgroup -S app && adduser -S app -G app
+RUN apk add --no-cache ffmpeg su-exec fontconfig font-noto && addgroup -S app && adduser -S app -G app
 COPY --from=build --chown=app:app /app/node_modules ./node_modules
 COPY --from=build --chown=app:app /app/dist ./dist
 COPY --from=build --chown=app:app /app/prisma ./prisma

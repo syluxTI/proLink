@@ -1,10 +1,8 @@
-import { BadGatewayException, HttpException, ServiceUnavailableException } from '@nestjs/common';
+import { BadGatewayException } from '@nestjs/common';
 import type { MediaKind } from '../generated/prisma/enums.js';
+import type { ProfileAnalysis } from './profile-insight.schema.js';
 
 export const MEDIA_GENERATION_PROVIDER = Symbol('MEDIA_GENERATION_PROVIDER');
-
-export const MEDIA_PROVIDER_BLOCKED_MESSAGE =
-  'A geração por IA ainda não está liberada: falta configurar MEDIA_PROVIDER_API_KEY (e MEDIA_PROVIDER / MEDIA_PROVIDER_BASE_URL) no ambiente da API.';
 
 export type MediaJobState = 'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'CANCELED';
 
@@ -14,6 +12,12 @@ export interface MediaGenerationRequest {
   jobId: string;
   userId: string;
   prompt: string;
+  analysis: ProfileAnalysis | null;
+}
+
+export interface MediaVideoRequest extends MediaGenerationRequest {
+  linkId: string;
+  brief: string | null;
 }
 
 export interface MediaGenerationHandle {
@@ -24,7 +28,7 @@ export interface MediaGenerationHandle {
 
 export interface MediaGenerationStatus {
   state: MediaJobState;
-  fileUrl: string | null;
+  fileRef: string | null;
   error: string | null;
 }
 
@@ -33,36 +37,27 @@ export interface MediaGenerationFile {
   contentType: string;
   extension: string;
   bytes: number;
+  width: number | null;
+  height: number | null;
+  durationMs: number | null;
 }
 
 export interface MediaGenerationProvider {
   readonly name: string;
-  readonly ready: boolean;
-  assertReady(): void;
-  generateImage(request: MediaGenerationRequest): Promise<MediaGenerationHandle>;
-  generateVideo(request: MediaGenerationRequest): Promise<MediaGenerationHandle>;
+  composeImage(request: MediaGenerationRequest): Promise<MediaGenerationFile>;
+  startVideo(request: MediaVideoRequest): Promise<MediaGenerationHandle>;
   status(providerJobId: string): Promise<MediaGenerationStatus>;
   cancel(providerJobId: string): Promise<void>;
-  download(fileUrl: string, kind: MediaKind): Promise<MediaGenerationFile>;
-}
-
-export class MediaProviderNotConfiguredException extends ServiceUnavailableException {
-  constructor(missing: string[] = []) {
-    super({ message: MEDIA_PROVIDER_BLOCKED_MESSAGE, missing });
-  }
+  download(fileRef: string, kind: MediaKind): Promise<MediaGenerationFile>;
 }
 
 export class MediaProviderException extends BadGatewayException {
   readonly provider: string;
-  readonly endpoint: string;
+  readonly stage: string;
 
-  constructor(provider: string, endpoint: string, reason: string) {
-    super(`O provedor de mídia ${provider} falhou: ${reason}`);
+  constructor(provider: string, stage: string, reason: string) {
+    super(`A composição de ${provider} falhou em ${stage}: ${reason}`);
     this.provider = provider;
-    this.endpoint = endpoint;
+    this.stage = stage;
   }
-}
-
-export function isMediaProviderConfigError(error: unknown): error is HttpException {
-  return error instanceof MediaProviderNotConfiguredException;
 }

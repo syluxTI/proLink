@@ -24,6 +24,10 @@ export class CreateGenerationDto {
   insightId?: string;
 
   @IsOptional()
+  @IsUUID()
+  linkId?: string;
+
+  @IsOptional()
   @IsEnum(Platform)
   platform?: Platform;
 
