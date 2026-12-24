@@ -40,6 +40,34 @@ export interface CaptureSummary {
   bytes: number;
 }
 
+export function chromiumArgs(config: Pick<WorkerConfig, 'chromiumSandbox'>, profileDir: string): string[] {
+  const args = [
+    '--disable-gpu',
+    '--disable-software-rasterizer',
+    '--disable-dev-shm-usage',
+    '--hide-scrollbars',
+    '--mute-audio',
+    '--force-color-profile=srgb',
+    '--disable-lcd-text',
+    '--font-render-hinting=none',
+    '--disable-background-timer-throttling',
+    '--disable-backgrounding-occluded-windows',
+    '--disable-renderer-backgrounding',
+    '--disable-ipc-flooding-protection',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-crash-reporter',
+    '--disable-breakpad',
+  ];
+  if (!config.chromiumSandbox) args.push('--no-sandbox', '--disable-setuid-sandbox');
+  args.push(
+    `--user-data-dir=${join(profileDir, 'profile')}`,
+    `--crash-dumps-dir=${join(profileDir, 'crash')}`,
+    `--disk-cache-dir=${join(profileDir, 'cache')}`,
+  );
+  return args;
+}
+
 export class TrailerCapturer {
   private readonly logger = new Logger(TrailerCapturer.name);
   private browser: Browser | null = null;
@@ -73,26 +101,9 @@ export class TrailerCapturer {
   private async browser_(): Promise<Browser> {
     if (this.browser?.connected) return this.browser;
     this.browser = null;
-    const args = [
-      '--disable-gpu',
-      '--hide-scrollbars',
-      '--mute-audio',
-      '--force-color-profile=srgb',
-      '--disable-lcd-text',
-      '--font-render-hinting=none',
-      '--disable-background-timer-throttling',
-      '--disable-backgrounding-occluded-windows',
-      '--disable-renderer-backgrounding',
-      '--disable-ipc-flooding-protection',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-crash-reporter',
-      '--disable-breakpad',
-    ];
-    if (!this.config.chromiumSandbox) args.push('--no-sandbox', '--disable-setuid-sandbox');
     const profileDir = await mkdtemp(join(tmpdir(), 'loopgate-chromium-'));
     this.profileDir = profileDir;
-    args.push(`--user-data-dir=${join(profileDir, 'profile')}`, `--crash-dumps-dir=${join(profileDir, 'crash')}`);
+    const args = chromiumArgs(this.config, profileDir);
     const browser = await puppeteer.launch({
       executablePath: this.config.chromiumPath,
       headless: true,

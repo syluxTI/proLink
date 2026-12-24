@@ -19,4 +19,5 @@ export interface RenderQueuePort {
   claim(workerId: string): Promise<RenderJob | null>;
   complete(id: string, result: RenderResult): Promise<unknown>;
   fail(id: string, error: string): Promise<unknown>;
+  release?(id: string, workerId: string): Promise<boolean>;
 }

@@ -79,6 +79,7 @@ export class WorkerRunner {
       inflight.controller.abort();
     }, this.config.jobTimeoutMs);
     const startedAt = Date.now();
+    this.logger.log(`Render ${job.id} (${job.format}, ${job.targetDurationMs}ms) pego na tentativa ${job.attempts}`);
     try {
       const artifacts = await this.pipeline.run(job, inflight.controller.signal);
       if (inflight.controller.signal.aborted) {
@@ -92,15 +93,31 @@ export class WorkerRunner {
       );
     } catch (error) {
       const message = inflight.reason ? this.abortMessage(inflight.reason) : (error as Error).message;
-      this.logger.error(`Render ${job.id} falhou na tentativa ${job.attempts}: ${message}`);
-      await this.queue
-        .fail(job.id, message.slice(0, 1000))
-        .catch((failure: Error) =>
-          this.logger.error(`Render ${job.id} ficou preso em RENDERING: nao consegui marcar a falha (${failure.message})`),
-        );
+      if (inflight.reason === 'shutdown' && (await this.release(job))) {
+        this.logger.warn(`Render ${job.id} devolvido para a fila sem queimar a tentativa ${job.attempts}: ${message}`);
+      } else {
+        this.logger.error(`Render ${job.id} falhou na tentativa ${job.attempts}: ${message}`);
+        await this.queue
+          .fail(job.id, message.slice(0, 1000))
+          .catch((failure: Error) =>
+            this.logger.error(
+              `Render ${job.id} ficou preso em RENDERING: nao consegui marcar a falha (${failure.message})`,
+            ),
+          );
+      }
     } finally {
       clearTimeout(timer);
       this.inflight = null;
+    }
+  }
+
+  private async release(job: RenderJob): Promise<boolean> {
+    if (!this.queue.release) return false;
+    try {
+      return await this.queue.release(job.id, this.config.workerId);
+    } catch (error) {
+      this.logger.error(`Render ${job.id} nao teve o lease liberado: ${(error as Error).message}`);
+      return false;
     }
   }
 

@@ -305,7 +305,7 @@ export class BillingService {
       this.logger.warn(`Referral reward for order ${order.reference} failed: ${error.message}`);
     });
     this.welcomeTask = this.sendWelcome(order, payment, plan, base).catch((error: Error) => {
-      this.logger.warn(`Welcome e-mail for order ${order.reference} failed: ${error.message}`);
+      this.logger.error(`Welcome e-mail for order ${order.reference} failed: ${error.message}`);
     });
   }
 
@@ -326,8 +326,8 @@ export class BillingService {
       select: { email: true, name: true, profile: { select: { username: true } } },
     });
     if (!user) return;
-    const sent = await this.mail.send(
-      buildWelcomeMail({
+    const sent = await this.mail.send({
+      ...buildWelcomeMail({
         to: user.email,
         firstName: user.name?.trim().split(/\s+/)[0] ?? null,
         planName: plan.name,
@@ -344,8 +344,9 @@ export class BillingService {
           document: payment.payerDocument,
         },
       }),
-    );
-    if (!sent) this.logger.warn(`Welcome e-mail for order ${order.reference} was not delivered`);
+      reference: order.reference,
+    });
+    if (!sent) this.logger.error(`Welcome e-mail for order ${order.reference} was not delivered`);
   }
 
   private async settle(subscription: Subscription): Promise<Subscription> {

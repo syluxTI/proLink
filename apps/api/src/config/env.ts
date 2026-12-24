@@ -249,7 +249,7 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
     },
     mail: {
       driver: mailDriver as AppEnv['mail']['driver'],
-      from: str(raw, 'MAIL_FROM', 'Sylux <nao-responda@sylux.com.br>'),
+      from: str(raw, 'MAIL_FROM', 'LoopGate <no-reply@sylux.com.br>'),
       replyTo: raw.MAIL_REPLY_TO?.trim() || undefined,
       resendApiKey: raw.RESEND_API_KEY?.trim() || undefined,
       smtp: {

@@ -25,6 +25,7 @@ RUN apt-get update \
     fonts-liberation2 \
     ca-certificates \
     gosu \
+    tini \
   && rm -rf /var/lib/apt/lists/* \
   && groupadd --system app \
   && useradd --system --gid app --home-dir /app --shell /usr/sbin/nologin app
@@ -33,4 +34,4 @@ COPY --from=build --chown=app:app /app/dist ./dist
 COPY --from=build --chown=app:app /app/prisma ./prisma
 COPY --from=build --chown=app:app /app/package.json ./
 RUN mkdir -p /app/uploads && chown app:app /app/uploads
-CMD ["sh", "-c", "set -e; mkdir -p \"$UPLOADS_DIR\"; owner=$(stat -c '%u:%g' \"$UPLOADS_DIR\"); if [ \"$owner\" = '0:0' ]; then chown app:app \"$UPLOADS_DIR\"; owner=$(stat -c '%u:%g' \"$UPLOADS_DIR\"); fi; exec gosu \"$owner\" node dist/worker/main.js"]
+CMD ["sh", "-c", "set -e; mkdir -p \"$UPLOADS_DIR\"; owner=$(stat -c '%u:%g' \"$UPLOADS_DIR\"); if [ \"$owner\" = '0:0' ]; then chown app:app \"$UPLOADS_DIR\"; owner=$(stat -c '%u:%g' \"$UPLOADS_DIR\"); fi; exec /usr/bin/tini -- gosu \"$owner\" node dist/worker/main.js"]

@@ -193,7 +193,6 @@ services:
       dockerfile: Dockerfile.worker
     restart: unless-stopped
     init: true
-    shm_size: 1gb
     mem_limit: 2g
     memswap_limit: 2g
     cpus: 2.0
@@ -232,7 +231,7 @@ services:
       RENDER_OUTPUT_SUBDIR: ${RENDER_OUTPUT_SUBDIR:-renders}
       RENDER_CAPTURE_FORMAT: ${RENDER_CAPTURE_FORMAT:-jpeg}
       RENDER_CAPTURE_QUALITY: ${RENDER_CAPTURE_QUALITY:-95}
-      RENDER_ENCODE_THREADS: ${RENDER_ENCODE_THREADS:-1}
+      RENDER_ENCODE_THREADS: ${RENDER_ENCODE_THREADS:-}
       RENDER_YOUTUBE_CRF: ${RENDER_YOUTUBE_CRF:-18}
       RENDER_META_CRF: ${RENDER_META_CRF:-20}
     volumes:

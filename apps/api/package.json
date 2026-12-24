@@ -25,6 +25,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "prisma:studio": "prisma studio",
+    "mail:test": "node scripts/send-test-mail.mjs",
+    "mail:test:build": "nest build && node scripts/send-test-mail.mjs",
     "prebuild": "prisma generate"
   },
   "dependencies": {
