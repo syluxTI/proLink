@@ -1,4 +1,8 @@
-import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable, Logger } from '@nestjs/common';
+import { APP_ENV } from '../config/config.module.js';
+import type { AppEnv } from '../config/env.js';
+import { MailService } from '../mail/mail.service.js';
+import { buildAccountWelcomeMail } from '../mail/templates/account-welcome.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ReferralsService } from '../referrals/referrals.service.js';
 import { TokenService, type ClientMeta, type IssuedRefreshToken } from './token.service.js';
@@ -26,10 +30,14 @@ export interface SessionUser {
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
 
+  welcomeTask: Promise<void> = Promise.resolve();
+
   constructor(
+    @Inject(APP_ENV) private readonly env: AppEnv,
     private readonly prisma: PrismaService,
     private readonly tokens: TokenService,
     private readonly referrals: ReferralsService,
+    private readonly mail: MailService,
   ) {}
 
   async loginWithIdentity(identity: VerifiedIdentity, meta: ClientMeta, referralCode?: string): Promise<SessionResult> {
@@ -97,6 +105,11 @@ export class AuthService {
     });
 
     this.logger.log(`User ${user.id} signed in via ${identity.provider}`);
+    if (joined) {
+      this.welcomeTask = this.sendAccountWelcome(user.email, user.name).catch((error: Error) => {
+        this.logger.error(`Welcome e-mail for user ${user.id} failed: ${error.message}`);
+      });
+    }
     if (joined && referralCode) {
       await this.referrals
         .attachGuest(user.id, referralCode, { ip: meta.ip, userAgent: meta.userAgent })
@@ -147,6 +160,21 @@ export class AuthService {
 
   async logoutEverywhere(userId: string): Promise<void> {
     await this.tokens.revokeAllForUser(userId);
+  }
+
+  private async sendAccountWelcome(email: string | null, name: string | null): Promise<void> {
+    if (!email) return;
+    const base = this.env.publicUrl;
+    const sent = await this.mail.send(
+      buildAccountWelcomeMail({
+        to: email,
+        firstName: name?.trim().split(/\s+/)[0] ?? null,
+        onboardingUrl: `${base}/app/comecar`,
+        dashboardUrl: `${base}/app`,
+        plansUrl: `${base}/planos`,
+      }),
+    );
+    if (!sent) this.logger.error(`Welcome e-mail to ${email} was not delivered`);
   }
 
   private async buildSession(user: SessionUser, meta: ClientMeta): Promise<SessionResult> {

@@ -140,6 +140,38 @@ ${inner}
 </td></tr>`;
 }
 
+export interface StepItem {
+  title: string;
+  text: string;
+}
+
+export function stepsRow(items: StepItem[]): string {
+  const inner = items
+    .map((item, index) => {
+      const edge = index === items.length - 1 ? '' : `border-bottom:1px solid ${LIGHT.line};`;
+      const number = String(index + 1).padStart(2, '0');
+      return `<tr class="lg-row">
+<td valign="top" width="34" style="padding:14px 14px 14px 0;${edge}">
+<span class="lg-t3" style="font-family:${MONO};font-size:11px;line-height:20px;letter-spacing:0.14em;color:${LIGHT.t3};">${number}</span>
+</td>
+<td valign="top" style="padding:14px 0;${edge}">
+<span class="lg-t1" style="font-family:${SANS};font-size:14px;line-height:20px;font-weight:600;color:${LIGHT.t1};">${escapeHtml(item.title)}</span><br>
+<span class="lg-t2" style="font-family:${SANS};font-size:13.5px;line-height:21px;color:${LIGHT.t2};">${escapeHtml(item.text)}</span>
+</td>
+</tr>`;
+    })
+    .join('\n');
+  return `<tr><td>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+${inner}
+</table>
+</td></tr>`;
+}
+
+export function noteRow(html: string): string {
+  return `<tr><td class="lg-t3" style="font-family:${SANS};font-size:12.5px;line-height:20px;color:${LIGHT.t3};">${html}</td></tr>`;
+}
+
 export function card(inner: string): string {
   return `<tr><td class="lg-card lg-pad" bgcolor="${LIGHT.card}" style="background:${LIGHT.card};border:1px solid ${LIGHT.line};border-radius:24px;padding:30px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">

@@ -1,3 +1,4 @@
+import type { Ga4Service } from '../analytics/ga4.service.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BillingService } from './billing.service.js';
 import { EntitlementsService } from './entitlements.service.js';
@@ -90,6 +91,7 @@ describe('EntitlementsService', () => {
       { ping: vi.fn(async () => undefined) } as unknown as PaymentsPulse,
       { settlePaidOrder: vi.fn(async () => undefined) } as unknown as ReferralsService,
       { earn: vi.fn() } as unknown as CreditsService,
+      { enabled: false, purchase: vi.fn(async () => false) } as unknown as Ga4Service,
     );
     entitlements = new EntitlementsService(env(), prisma as unknown as PrismaService, billing);
   });

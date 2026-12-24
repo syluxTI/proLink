@@ -21,6 +21,7 @@ import { creditCatalog, findCreditPack, type CreditCatalog } from './credits.js'
 import { payerKey } from './payer-name.js';
 import { buildPixCode } from './pix-brcode.js';
 import { Ga4Service } from '../analytics/ga4.service.js';
+import { buildCreditMail } from '../mail/templates/credit.js';
 import type { CheckoutDto, CreditCheckoutDto } from './dto/billing.dto.js';
 import type { Order, Payment, Subscription } from '../generated/prisma/client.js';
 import type { PlanCode, SubscriptionStatus } from '../generated/prisma/enums.js';
@@ -324,6 +325,38 @@ export class BillingService {
       `Order ${order.reference} paid: ${formatBrl(order.creditCents)} of traffic credit, balance ${balance.availableLabel}`,
     );
     void this.reportPurchase(order, 'TRAFFIC_CREDIT', 'Credito de trafego');
+    this.welcomeTask = this.sendCreditReceipt(order, payment, balance.availableLabel).catch((error: Error) => {
+      this.logger.error(`Credit e-mail for order ${order.reference} failed: ${error.message}`);
+    });
+  }
+
+  private async sendCreditReceipt(order: Order, payment: Payment, balanceLabel: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: order.userId },
+      select: { email: true, name: true },
+    });
+    if (!user?.email) return;
+    const reach = Math.round((order.creditCents / 100) * this.env.trafficReachPerBrl);
+    const sent = await this.mail.send({
+      ...buildCreditMail({
+        to: user.email,
+        firstName: user.name?.trim().split(/\s+/)[0] ?? null,
+        creditCents: order.creditCents,
+        balanceLabel,
+        reachPeople: reach > 0 ? reach : null,
+        dashboardUrl: `${this.env.publicUrl}/app`,
+        campaignsUrl: `${this.env.publicUrl}/app/campanhas`,
+        receipt: {
+          reference: order.reference,
+          payerName: payment.payerName ?? order.payerName,
+          bank: this.env.pix.bank,
+          paidAt: payment.receivedAt,
+          document: payment.payerDocument,
+        },
+      }),
+      reference: order.reference,
+    });
+    if (!sent) this.logger.error(`Credit e-mail for order ${order.reference} was not delivered`);
   }
 
   private async reportPurchase(order: Order, itemId: string, itemName: string): Promise<void> {

@@ -1,3 +1,4 @@
+import type { Ga4Service } from '../analytics/ga4.service.js';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { createHash } from 'node:crypto';
 import { BillingService } from './billing.service.js';
@@ -34,6 +35,7 @@ describe('trial ancorado no e-mail', () => {
       { nudge: vi.fn() } as never,
       { convert: vi.fn(async () => undefined) } as never,
       { purchase: vi.fn(async () => undefined) } as never,
+      { enabled: false, purchase: vi.fn(async () => false) } as never,
     );
   });
 

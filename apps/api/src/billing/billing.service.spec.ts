@@ -1,3 +1,4 @@
+import type { Ga4Service } from '../analytics/ga4.service.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BillingService } from './billing.service.js';
 import type { AppEnv } from '../config/env.js';
@@ -117,6 +118,7 @@ describe('BillingService', () => {
       pulse as unknown as PaymentsPulse,
       referrals as unknown as ReferralsService,
       ledger as unknown as CreditsService,
+      { enabled: false, purchase: async () => false } as unknown as Ga4Service,
     );
   });
 

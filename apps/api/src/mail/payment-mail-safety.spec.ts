@@ -1,3 +1,4 @@
+import type { Ga4Service } from '../analytics/ga4.service.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BillingService } from '../billing/billing.service.js';
 import type { AppEnv } from '../config/env.js';
@@ -70,6 +71,7 @@ describe('paid plan release never depends on the welcome e-mail', () => {
       { ping: vi.fn(async () => undefined) } as unknown as PaymentsPulse,
       { settlePaidOrder: vi.fn(async () => undefined) } as unknown as ReferralsService,
       { earn: vi.fn() } as unknown as CreditsService,
+      { enabled: false, purchase: vi.fn(async () => false) } as unknown as Ga4Service,
     );
   });
 
