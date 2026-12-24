@@ -20,6 +20,7 @@ import { formatBrl, planCatalog, type PlanDefinition, type PlanEntitlements } fr
 import { creditCatalog, findCreditPack, type CreditCatalog } from './credits.js';
 import { payerKey } from './payer-name.js';
 import { buildPixCode } from './pix-brcode.js';
+import { Ga4Service } from '../analytics/ga4.service.js';
 import type { CheckoutDto, CreditCheckoutDto } from './dto/billing.dto.js';
 import type { Order, Payment, Subscription } from '../generated/prisma/client.js';
 import type { PlanCode, SubscriptionStatus } from '../generated/prisma/enums.js';
@@ -67,6 +68,7 @@ export class BillingService {
     private readonly pulse: PaymentsPulse,
     private readonly referrals: ReferralsService,
     private readonly ledger: CreditsService,
+    private readonly ga4: Ga4Service,
   ) {}
 
   get plans(): PlanDefinition[] {
@@ -178,6 +180,7 @@ export class BillingService {
         payerName: dto.payerName,
         payerKey: payerKey(dto.payerName),
         status: 'AWAITING_PAYMENT',
+        gaClientId: dto.gaClientId ?? null,
         expiresAt: new Date(Date.now() + this.env.payments.matchWindowMinutes * 60_000),
       },
     });
@@ -211,6 +214,7 @@ export class BillingService {
         payerName: dto.payerName,
         payerKey: payerKey(dto.payerName),
         status: 'AWAITING_PAYMENT',
+        gaClientId: dto.gaClientId ?? null,
         expiresAt: new Date(Date.now() + this.env.payments.matchWindowMinutes * 60_000),
       },
     });
@@ -307,6 +311,7 @@ export class BillingService {
     this.welcomeTask = this.sendWelcome(order, payment, plan, base).catch((error: Error) => {
       this.logger.error(`Welcome e-mail for order ${order.reference} failed: ${error.message}`);
     });
+    void this.reportPurchase(order, plan.code, plan.name);
   }
 
   private async creditTraffic(order: Order, payment: Payment): Promise<void> {
@@ -318,6 +323,23 @@ export class BillingService {
     this.logger.log(
       `Order ${order.reference} paid: ${formatBrl(order.creditCents)} of traffic credit, balance ${balance.availableLabel}`,
     );
+    void this.reportPurchase(order, 'TRAFFIC_CREDIT', 'Credito de trafego');
+  }
+
+  private async reportPurchase(order: Order, itemId: string, itemName: string): Promise<void> {
+    if (!order.gaClientId) return;
+    await this.ga4
+      .purchase({
+        clientId: order.gaClientId,
+        transactionId: order.reference,
+        valueCents: order.amountCents,
+        itemId,
+        itemName,
+      })
+      .catch((error: Error) => {
+        this.logger.warn(`GA4 purchase for order ${order.reference} failed: ${error.message}`);
+        return false;
+      });
   }
 
   private async sendWelcome(order: Order, payment: Payment, plan: PlanDefinition, renewsAt: Date): Promise<void> {

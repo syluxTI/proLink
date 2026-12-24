@@ -613,6 +613,7 @@ model Order {
   payerName   String
   payerKey    String
   status      OrderStatus @default(AWAITING_PAYMENT)
+  gaClientId  String?     @db.VarChar(64)
   expiresAt   DateTime
   paidAt      DateTime?
   payment     Payment?

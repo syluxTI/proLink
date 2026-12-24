@@ -1,4 +1,5 @@
 <app-top-nav>
+  <a [routerLink]="urls.campaigns()" class="btn btn-ghost btn-sm">{{ t('nav.campaigns') }}</a>
   <a [routerLink]="urls.billing()" class="btn btn-ghost btn-sm">{{ t('nav.subscription') }}</a>
   @if (profile()) {
     <a [href]="pageUrl()" target="_blank" rel="noopener" class="btn btn-secondary btn-sm desktop-only">{{ t('nav.viewPage') }}</a>

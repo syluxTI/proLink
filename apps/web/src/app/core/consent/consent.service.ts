@@ -86,16 +86,28 @@ export class ConsentService {
     this.apply(choice);
   }
 
+  gaClientId(): string | null {
+    const raw = this.document.cookie ?? '';
+    const match = /(?:^|;\s*)_ga=GA\d+\.\d+\.([\d]+\.[\d]+)/.exec(raw);
+    return match?.[1] ?? null;
+  }
+
   reportPurchase(purchase: { amountCents: number; reference: string }): void {
+    const value = purchase.amountCents / 100;
     this.gtag('event', 'conversion', {
       send_to: ADS_CONVERSION,
-      value: purchase.amountCents / 100,
+      value,
       currency: 'BRL',
       transaction_id: purchase.reference,
     });
+    this.view?.fbq?.('track', 'Purchase', {
+      value,
+      currency: 'BRL',
+      content_type: 'product',
+    });
     this.push({
       event: 'loopgate_purchase',
-      value: purchase.amountCents / 100,
+      value,
       currency: 'BRL',
       transaction_id: purchase.reference,
     });

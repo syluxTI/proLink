@@ -50,6 +50,12 @@ const PAGES: Page[] = [
     data: { titleKey: 'seo.dashboard.title', descriptionKey: 'seo.dashboard.description', robots: 'noindex' },
   },
   {
+    key: 'campaigns',
+    canActivate: [onboardingGuard],
+    loadComponent: () => import('./features/campaigns/campaigns').then((m) => m.Campaigns),
+    data: { titleKey: 'seo.campaigns.title', descriptionKey: 'seo.campaigns.description', robots: 'noindex' },
+  },
+  {
     key: 'admin',
     canActivate: [adminGuard],
     loadComponent: () => import('./features/admin/admin').then((m) => m.Admin),

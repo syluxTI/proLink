@@ -35,6 +35,7 @@ export class LocalizedRoutes {
   readonly dashboard = computed(() => this.path('dashboard'));
   readonly billing = computed(() => this.path('billing'));
   readonly onboarding = computed(() => this.path('onboarding'));
+  readonly campaigns = computed(() => this.path('campaigns'));
   readonly admin = computed(() => this.path('admin'));
 
   constructor() {

@@ -8,7 +8,15 @@ peça esses primeiro, o resto do software pode ser construído enquanto espera.
 
 Prazos são de experiência típica no Brasil, não promessa das plataformas.
 
-## Estado apurado em 23/12/2026
+## Estado apurado em 24/12/2026
+
+> Esta leva fechou: worker e mail-gateway no ar, uploads no Cloudflare R2, e-mail saindo pelo Brevo
+> com o domínio autenticado, conversão do Google Ads criada e disparando, GA4 server-side pelo
+> Measurement Protocol, tela `/app/campanhas` e `npm run admin` no lugar do SQL manual.
+> Os gargalos que restam são de aprovação externa: App Review da Meta e a conta operacional do
+> Google Ads ainda em rascunho.
+
+## Estado anterior, apurado em 23/12/2026
 
 O produto **já está no ar em produção**, o que muda a leitura de boa parte deste checklist: o que
 falta não é subir o sistema, é habilitar as contas de anúncio e fechar as lacunas de infraestrutura
@@ -25,9 +33,9 @@ listadas em **INFRA**.
 | Pix                                    | Configurado (`PIX_KEY`, `PIX_RECEIVER_NAME`, `PIX_CITY`, `PIX_POSTAL_CODE`, `PIX_BANK=Nubank`) |
 | Conciliação de Pix por e-mail          | **Ativa em produção** — `PAYMENTS_ENABLED=true`, Gmail API configurada      |
 | `GET /api/billing/plans`               | Devolve `payment.configured: true`                                          |
-| Trailers com o Claude                  | **Inativos em produção**: `ANTHROPIC_API_KEY` não está setada               |
-| Render de MP4                          | **Não roda em produção**: serviço `worker` não implantado                   |
-| Armazenamento de uploads               | Disco (`UPLOADS_DIR=/app/uploads`, volume do Railway) — migração em curso    |
+| Trailers com o Claude                  | **Ativos**: `ANTHROPIC_API_KEY` setada e validada em 24/12/2026              |
+| Render de MP4                          | **Roda**: `worker` no ar desde 24/12/2026, driver de artefatos `s3` (R2)     |
+| Armazenamento de uploads               | **Cloudflare R2**, bucket privado `loopgate`, servido por URL assinada       |
 | Suíte de testes                        | 408 testes da API e 28 do web passando; build da API e do web OK; lint com 2 warnings em arquivos de teste |
 
 ---
@@ -106,9 +114,15 @@ listadas em **INFRA**.
       Conta `Sylux` (`421799780`) em `sylux@sylux.com.br`, propriedade `LoopGate` (`571316704`),
       fluxo web `16605380822` para `loopgate.sylux.com.br`. `G-2WGDTMD01F` no `.env` e a tag no
       `apps/web/src/index.html`.
-- [ ] **API Secret do Measurement Protocol** · você · 1 dia
+- [x] **API Secret do Measurement Protocol** — entregue (24/12/2026)
+      Chave `LoopGate API (servidor)` criada no fluxo `G-2WGDTMD01F` e consumida pelo `Ga4Service`,
+      que envia `purchase` com o `client_id` lido do cookie `_ga` no checkout.
       Necessário para mandar eventos pelo servidor em vez de depender do navegador do visitante.
-- [ ] **Conversão no Google Ads: ID e label** · você · 1 dia
+- [x] **Conversão no Google Ads: ID e label** — entregue (24/12/2026)
+      `LoopGate - Assinatura paga` criada na MCC 562-819-3164: `AW-18648562903` /
+      `ldoACInDhNQdENf5qbxF`. A tag e o disparo estão no site, e a CSP do nginx foi liberada para
+      `www.googleadservices.com`.
+      ⚠ A conta operacional 609-053-1954 segue em rascunho; até sair disso, ela não veicula.
       GA4 e Google Ads já estão vinculados (publicidade personalizada e acesso do Ads ativados),
       então a conversão pode vir importada do GA4. Falta criar a conversão e anotar ID e label.
 - [x] **Consentimento na página pública** — entregue
@@ -194,7 +208,8 @@ listadas em **INFRA**.
       `NotificationType`, com o motivo da reprovação nos params. Descoberto no caminho: o sino de
       notificações só renderizava convidados de indicação, então a notificação seria gravada e
       nunca apareceria — foi preciso ensiná-lo a renderizar qualquer item por `titleKey`/`bodyKey`.
-      ⚠ Promover o primeiro admin ainda é manual: `UPDATE "User" SET role='ADMIN' WHERE email=...`.
+      Promover admin é `npm --prefix apps/api run admin -- alguem@exemplo.com` (`--demote` devolve
+      para USER, `--list` mostra quem já é, `--dry` simula). Não precisa mais de SQL na mão.
 - [x] **Render do trailer em MP4** — validado localmente; ⚠ não roda em produção
       ⚠⚠ **Em produção não há render nenhum**: o serviço `worker` não está implantado no Railway
       (ver INFRA). Tudo o que está descrito abaixo foi validado no Docker Compose local.
@@ -284,7 +299,9 @@ listadas em **INFRA**.
 - [ ] **Fila com retry e idempotência** · eu · 1 semana
       As duas APIs são assíncronas, com rate limit e falha parcial. Sem worker, uma campanha duplica
       ou some.
-- [ ] **Relatório de campanha para o usuário** · eu · 1 semana
+- [x] **Relatório de campanha para o usuário** — entregue (24/12/2026)
+      Rota `/app/campanhas` com números por canal, barra de orçamento e botões de pausar e retomar,
+      traduzida nos dez catálogos.
       Impressões, alcance, cliques, CPM, CPC, gasto e saldo restante.
 - [x] **Campos que faltam no briefing** — entregue
       `city`, `region`, `radiusKm`, `language`, `ageMin`, `ageMax`, `adCopy`, `aiCopyAllowed` no
@@ -338,18 +355,18 @@ Apurado em 23/12/2026 direto no ambiente de produção.
       `GET /api/billing/plans` confirma `payment.configured: true`. Ou seja, **o watcher de Pix
       roda em produção hoje**, com as lacunas de falso-positivo já descritas no README (casamento
       por valor + janela de tempo).
-- [ ] **Serviço `worker` de render no Railway** · eu · ⚠ gargalo
+- [x] **Serviço `worker` de render no Railway** — entregue (24/12/2026)
       **Nenhum MP4 é renderizado em produção hoje.** O código está pronto e o serviço existe no
       `docker-compose.yml`, mas **não há serviço `worker` implantado no Railway** — só `api`, `web`
       e `Postgres`. O efeito é silencioso: a aprovação da campanha enfileira o render em
       `CreativeRender` e o job fica parado, sem ninguém para consumi-lo. É a lacuna de
       infraestrutura mais importante da lista, porque é ela que separa "campanha aprovada" de
       "criativo existente".
-- [ ] **`ANTHROPIC_API_KEY` em produção** · você · 1 dia
+- [x] **`ANTHROPIC_API_KEY` em produção** — entregue (24/12/2026)
       A chave **não está setada em produção**, então os trailers gerados lá caem no **roteiro local
       de fallback**, não no Claude. O `CLAUDE_MODEL` de produção já é `claude-opus-5`; falta só a
       chave. (Em andamento: a chave será setada.)
-- [ ] **Migração dos uploads para o bucket do Railway** · eu
+- [x] **Migração dos uploads para o Cloudflare R2** — entregue (24/12/2026)
       **Decisão de arquitetura:** os uploads saem do disco e vão para o **bucket nativo do Railway**
       chamado `files`, S3-compatível, região `sjc`, endpoint `https://t3.storageapi.dev`, url-style
       **virtual-host**. O bucket já foi criado no projeto `lync`. Hoje produção ainda grava em
@@ -362,7 +379,7 @@ Apurado em 23/12/2026 direto no ambiente de produção.
       já está no volume.
       ⚠ `S3_FORCE_PATH_STYLE` tem padrão `true` no `docker-compose.yml`, e o bucket `files` é
       **virtual-host**: o valor precisa ser `false` em produção, senão as URLs saem erradas.
-- [ ] **Sair do Resend e entregar por `no-reply@sylux.com.br`** · eu
+- [x] **Sair do Resend e entregar por `no-reply@sylux.com.br`** — entregue (24/12/2026)
       **Decisão de arquitetura:** o e-mail transacional deixa de sair pelo **Resend**. Passa a sair
       de `no-reply@sylux.com.br` por um microserviço **`mail-gateway`** no mesmo projeto Railway.
       O gateway escuta **SMTP só na rede privada interna** (`mail-gateway.railway.internal`, IPv6)

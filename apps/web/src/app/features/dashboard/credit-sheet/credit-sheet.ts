@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { animate, spring } from 'animejs';
 import { ApiErrorService } from '../../../core/api/api-errors';
 import { BillingService } from '../../../core/api/billing.service';
+import { ConsentService } from '../../../core/consent/consent.service';
 import type { CreditPack, Order, PixInstructions } from '../../../core/api/billing.types';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { MotionService } from '../../../core/motion/motion';
@@ -153,6 +154,7 @@ export class CreditSheet {
   readonly credited = output<void>();
 
   private readonly billing = inject(BillingService);
+  private readonly consent = inject(ConsentService);
   private readonly errors = inject(ApiErrorService);
   private readonly motion = inject(MotionService);
   private readonly document = inject(DOCUMENT);
@@ -220,7 +222,7 @@ export class CreditSheet {
     this.busy.set(true);
     this.error.set(null);
     try {
-      const response = await this.billing.checkoutCredit(packId, name);
+      const response = await this.billing.checkoutCredit(packId, name, this.consent.gaClientId());
       this.order.set(response.order);
       this.instructions.set(response.instructions);
       this.stage.set('paying');
@@ -266,6 +268,10 @@ export class CreditSheet {
     this.order.set(result.order);
     if (result.order.status === 'PAID') {
       this.stopTimers();
+      this.consent.reportPurchase({
+        amountCents: result.order.amountCents,
+        reference: result.order.reference,
+      });
       this.stage.set('done');
       this.credited.emit();
     } else if (result.order.status !== 'AWAITING_PAYMENT') {

@@ -22,12 +22,14 @@ export class BillingService {
     return data;
   }
 
-  checkout(plan: 'MONTHLY' | 'ANNUAL', payerName: string): Promise<CheckoutResponse> {
-    return firstValueFrom(this.http.post<CheckoutResponse>(`${this.base}/checkout`, { plan, payerName }));
+  checkout(plan: 'MONTHLY' | 'ANNUAL', payerName: string, gaClientId?: string | null): Promise<CheckoutResponse> {
+    const body = gaClientId ? { plan, payerName, gaClientId } : { plan, payerName };
+    return firstValueFrom(this.http.post<CheckoutResponse>(`${this.base}/checkout`, body));
   }
 
-  checkoutCredit(packId: string, payerName: string): Promise<CheckoutResponse> {
-    return firstValueFrom(this.http.post<CheckoutResponse>(`${this.base}/credits/checkout`, { packId, payerName }));
+  checkoutCredit(packId: string, payerName: string, gaClientId?: string | null): Promise<CheckoutResponse> {
+    const body = gaClientId ? { packId, payerName, gaClientId } : { packId, payerName };
+    return firstValueFrom(this.http.post<CheckoutResponse>(`${this.base}/credits/checkout`, body));
   }
 
   orderStatus(id: string): Promise<{ order: Order; subscription: Subscription }> {

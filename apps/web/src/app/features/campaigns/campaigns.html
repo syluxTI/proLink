@@ -1,0 +1,125 @@
+<app-top-nav>
+  <a [routerLink]="urls.dashboard()" class="btn btn-ghost btn-sm">{{ t('nav.panel') }}</a>
+</app-top-nav>
+
+<app-texture />
+
+<main class="container page">
+  @if (loading()) {
+    <div class="loading" [attr.aria-busy]="true" [attr.aria-label]="t('common.loading')"><span class="spinner"></span></div>
+  } @else if (error(); as message) {
+    <div class="card error-card">
+      <h2>{{ t('common.oops') }}</h2>
+      <p class="muted">{{ message }}</p>
+      <a [routerLink]="urls.dashboard()" class="btn btn-secondary">{{ t('billing.backToDashboard') }}</a>
+    </div>
+  } @else {
+    <header class="head">
+      <div>
+        <p class="eyebrow">{{ t('campaigns.eyebrow') }}</p>
+        <h1>{{ t('campaigns.title') }}</h1>
+      </div>
+    </header>
+
+    @if (empty()) {
+      <section class="card empty">
+        <h2>{{ t('campaigns.empty.title') }}</h2>
+        <p class="muted">{{ t('campaigns.empty.text') }}</p>
+        <a [routerLink]="urls.dashboard()" class="btn btn-primary" appMagnetic>{{ t('campaigns.empty.cta') }}</a>
+      </section>
+    } @else {
+      <nav class="tabs" [attr.aria-label]="t('campaigns.listAria')">
+        @for (campaign of listed(); track campaign.id) {
+          <button
+            type="button"
+            class="tab"
+            [class.on]="selectedId() === campaign.id"
+            [attr.aria-current]="selectedId() === campaign.id"
+            (click)="open(campaign.id)"
+          >
+            <strong>{{ date(campaign.startsAt) }}</strong>
+            <span class="micro">{{ statusLabel(campaign.status) }}</span>
+          </button>
+        }
+      </nav>
+
+      @if (loadingReport()) {
+        <div class="loading" [attr.aria-busy]="true" [attr.aria-label]="t('common.loading')"><span class="spinner"></span></div>
+      } @else if (report(); as data) {
+        <section class="card summary">
+          <header class="summary-head">
+            <div>
+              <p class="eyebrow">{{ statusLabel(data.status) }}</p>
+              <h2>{{ period(data) }}</h2>
+              <p class="note soft">{{ t('campaigns.timezone', { zone: data.timezone }) }}</p>
+            </div>
+            <div class="controls">
+              @if (canPause()) {
+                <button type="button" class="btn btn-secondary btn-sm" (click)="pause()" [disabled]="busy()">
+                  {{ t('campaigns.action.pause') }}
+                </button>
+              }
+              @if (canResume()) {
+                <button type="button" class="btn btn-primary btn-sm" (click)="resume()" [disabled]="busy()" appMagnetic>
+                  {{ t('campaigns.action.resume') }}
+                </button>
+              }
+            </div>
+          </header>
+
+          <dl class="figures">
+            <div><dt>{{ t('campaigns.metric.impressions') }}</dt><dd>{{ number(data.impressions) }}</dd></div>
+            <div><dt>{{ t('campaigns.metric.reach') }}</dt><dd>{{ number(data.reach) }}</dd></div>
+            <div><dt>{{ t('campaigns.metric.clicks') }}</dt><dd>{{ number(data.clicks) }}</dd></div>
+            <div><dt>{{ t('campaigns.metric.ctr') }}</dt><dd>{{ percent(data.ctr) }}</dd></div>
+            <div><dt>{{ t('campaigns.metric.cpm') }}</dt><dd>{{ data.cpmLabel }}</dd></div>
+            <div><dt>{{ t('campaigns.metric.cpc') }}</dt><dd>{{ data.cpcLabel }}</dd></div>
+          </dl>
+
+          <div class="budget">
+            <div class="bar" [attr.aria-label]="t('campaigns.budget.aria')">
+              <span class="fill" [style.width.%]="data.budgetCents ? (data.spentCents / data.budgetCents) * 100 : 0"></span>
+            </div>
+            <ul class="budget-legend micro">
+              <li>{{ t('campaigns.budget.spent', { value: data.spentLabel }) }}</li>
+              <li>{{ t('campaigns.budget.held', { value: data.heldLabel }) }}</li>
+              <li>{{ t('campaigns.budget.remaining', { value: data.remainingLabel }) }}</li>
+            </ul>
+          </div>
+
+          <p class="note soft sync">{{ t('campaigns.lastSync', { when: dateTime(data.lastSyncedAt) }) }}</p>
+        </section>
+
+        <section class="channels">
+          <h2 class="section-title">{{ t('campaigns.channels.title') }}</h2>
+          @for (channel of activeChannels(); track channel.channel) {
+            <article class="card channel">
+              <header>
+                <div>
+                  <h3>{{ channelName(channel.channel) }}</h3>
+                  <p class="note soft">{{ t('ads.objective.' + channel.objective) }}</p>
+                </div>
+                <span class="pill" [class.live]="channel.launchStatus === 'LIVE'" [class.failed]="channel.launchStatus === 'FAILED'">
+                  {{ launchLabel(channel) }}
+                </span>
+              </header>
+
+              @if (channel.launchError; as failure) {
+                <p class="warn" role="alert">{{ failure }}</p>
+              }
+
+              <dl class="figures compact">
+                <div><dt>{{ t('campaigns.metric.impressions') }}</dt><dd>{{ number(channel.impressions) }}</dd></div>
+                <div><dt>{{ t('campaigns.metric.clicks') }}</dt><dd>{{ number(channel.clicks) }}</dd></div>
+                <div><dt>{{ t('campaigns.metric.ctr') }}</dt><dd>{{ percent(channel.ctr) }}</dd></div>
+                <div><dt>{{ t('campaigns.metric.spent') }}</dt><dd>{{ channel.spentLabel }}</dd></div>
+              </dl>
+            </article>
+          } @empty {
+            <p class="muted">{{ t('campaigns.channels.none') }}</p>
+          }
+        </section>
+      }
+    }
+  }
+</main>

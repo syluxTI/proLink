@@ -89,3 +89,51 @@ export interface CreditStatement {
   totalLabel: string;
   entries: CreditEntry[];
 }
+
+export interface ReportFigures {
+  impressions: number;
+  reach: number;
+  clicks: number;
+  spentCents: number;
+  spentLabel: string;
+  cpmCents: number;
+  cpmLabel: string;
+  cpcCents: number;
+  cpcLabel: string;
+  ctr: number;
+}
+
+export type ChannelLaunchStatus = 'PENDING' | 'LAUNCHING' | 'LIVE' | 'PAUSED' | 'FAILED' | 'FINISHED';
+
+export interface ChannelReport extends ReportFigures {
+  channel: AdChannel;
+  platform: string;
+  active: boolean;
+  objective: AdObjective;
+  launchStatus: ChannelLaunchStatus;
+  externalStatus: string | null;
+  externalCampaignId: string | null;
+  externalAdSetId: string | null;
+  externalCreativeId: string | null;
+  externalAdId: string | null;
+  launchError: string | null;
+  launchedAt: string | null;
+  lastSyncedAt: string | null;
+}
+
+export interface CampaignReport extends ReportFigures {
+  campaignId: string;
+  status: CampaignStatus;
+  budgetCents: number;
+  budgetLabel: string;
+  heldCents: number;
+  heldLabel: string;
+  remainingCents: number;
+  remainingLabel: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  timezone: string;
+  launchedAt: string | null;
+  lastSyncedAt: string | null;
+  channels: ChannelReport[];
+}

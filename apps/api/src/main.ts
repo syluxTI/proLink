@@ -26,18 +26,20 @@ async function bootstrap(): Promise<void> {
     }),
   );
   app.use(cookieParser());
-  app.useStaticAssets(resolve(env.uploadsDir), {
-    prefix: `/${env.apiPrefix}/uploads/`,
-    index: false,
-    dotfiles: 'deny',
-    maxAge: '365d',
-    immutable: true,
-    setHeaders: (res) => {
-      res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
-      res.setHeader('X-Content-Type-Options', 'nosniff');
-      res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-    },
-  });
+  if (env.storage.driver === 'local') {
+    app.useStaticAssets(resolve(env.uploadsDir), {
+      prefix: `/${env.apiPrefix}/uploads/`,
+      index: false,
+      dotfiles: 'deny',
+      maxAge: '365d',
+      immutable: true,
+      setHeaders: (res) => {
+        res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+      },
+    });
+  }
   app.useBodyParser('json', { limit: '64kb' });
   app.enableCors({
     origin: env.webOrigins,

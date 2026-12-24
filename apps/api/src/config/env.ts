@@ -37,6 +37,7 @@ export interface AppEnv {
       publicBaseUrl?: string;
     };
   };
+  ga4: { measurementId?: string; apiSecret?: string; enabled: boolean };
   pix: { key?: string; receiver?: string; bank: string; city: string; postalCode?: string };
   geo: { providerUrl?: string; providerToken?: string; cacheTtlMinutes: number };
   referral: { rewardCents: number; rewardPlan: 'MONTHLY' };
@@ -153,6 +154,9 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
   const paymentsEnabled =
     bool(raw, 'PAYMENTS_ENABLED', true) && Boolean(refreshToken && oauthClientId && oauthClientSecret);
 
+  const ga4MeasurementId = raw.GA4_MEASUREMENT_ID?.trim() || undefined;
+  const ga4ApiSecret = raw.GA4_API_SECRET?.trim() || undefined;
+
   const s3Bucket = raw.S3_BUCKET?.trim() || '';
   const s3AccessKeyId = raw.S3_ACCESS_KEY_ID?.trim() || undefined;
   const s3SecretAccessKey = raw.S3_SECRET_ACCESS_KEY?.trim() || undefined;
@@ -216,6 +220,11 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
         forcePathStyle,
         publicBaseUrl: s3PublicBaseUrl,
       },
+    },
+    ga4: {
+      measurementId: ga4MeasurementId,
+      apiSecret: ga4ApiSecret,
+      enabled: Boolean(ga4MeasurementId && ga4ApiSecret),
     },
     pix: {
       key: raw.PIX_KEY?.trim() || undefined,

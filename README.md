@@ -41,7 +41,7 @@ loopgate/
 - **Upload de imagens** (foto de perfil, imagem de fundo e capa de cada telinha): `POST /api/me/uploads?kind=avatar|background|cover` (multipart, até 5 MB). O servidor valida o conteúdo real com `sharp`, redimensiona, remove metadados e converte para WebP; os arquivos ficam em `UPLOADS_DIR` (volume `uploads_data` no Docker) e são servidos em `/api/uploads/...` com cache longo e CSP restritiva. URLs https externas continuam aceitas. **Em migração para o bucket do Railway** — veja [Armazenamento de arquivos](#armazenamento-de-arquivos).
 - **Modo de edição** no painel: botão "Editar layout" ativa o arraste direto no aparelho (CDK drag-drop + Flip), com badges para remover, mudar o tamanho (⤢) e gerar o trailer (✦).
 - **Trailer**: a pessoa descreve o que posta naquela rede (e, no perfil, o próprio gosto). O backend monta o contexto (perfil, rede, handle, Open Graph, notas) e pede ao Claude um roteiro de 4 a 6 cenas em JSON validado (saída estruturada com Zod, `claude-opus-5` por padrão). O frontend renderiza as cenas com anime.js (título, declaração, lista, estatística, citação, chamada), com paleta e humor definidos pelo roteiro.
-- Sem `ANTHROPIC_API_KEY` o sistema gera um roteiro padrão local a partir dos mesmos dados, para a funcionalidade continuar operando em desenvolvimento. **⚠ Em produção a chave não está setada hoje (23/12/2026)**, então os trailers gerados no ar caem nesse roteiro local, não no Claude. O `CLAUDE_MODEL` de produção já é `claude-opus-5`; falta só a chave.
+- Sem `ANTHROPIC_API_KEY` o sistema gera um roteiro padrão local a partir dos mesmos dados, para a funcionalidade continuar operando em desenvolvimento. Em produção a chave **está setada e validada** (24/12/2026), e o `CLAUDE_MODEL` é `claude-opus-5`.
 - Limites: 12 gerações por hora por IP, textos com tamanho máximo, URLs de preview só em hosts públicos (proteção contra SSRF: IPs privados bloqueados, redirecionamentos limitados, 512 kB e 6 s por requisição).
 
 ### Mobile
@@ -62,6 +62,7 @@ loopgate/
 | `/app/comecar` | Onboarding: escolha do endereço e nome               |
 | `/app`         | Painel: redes, perfil, tema, cor, prévia ao vivo     |
 | `/app/assinatura` | Assinatura: plano atual, checkout Pix e histórico |
+| `/app/campanhas`  | Relatório das campanhas: números por canal, orçamento, pausar e retomar |
 | `/:username`   | Página pública ("telas dentro de uma tela")          |
 
 ### Endpoints da API
@@ -96,6 +97,9 @@ loopgate/
 | POST   | `/api/billing/checkout`             | bearer | Abre a cobrança e devolve os dados do Pix   |
 | GET    | `/api/billing/orders/:id`           | bearer | Consulta a cobrança enquanto concilia       |
 | POST   | `/api/billing/orders/:id/cancel`    | bearer | Desiste da cobrança aberta                  |
+| GET    | `/api/campaigns/:id/report`         | bearer | Impressões, cliques, CPM, CPC, gasto e saldo |
+| POST   | `/api/campaigns/:id/pause`          | bearer | Pausa a campanha nas plataformas            |
+| POST   | `/api/campaigns/:id/resume`         | bearer | Retoma a campanha nas plataformas           |
 | POST   | `/api/payments/sync`                | admin  | Força a varredura da caixa de entrada       |
 | GET    | `/api/payments`                     | admin  | Últimas transferências lidas (`?unmatched=true`) |
 | GET    | `/api/geo`                          | não    | País/região aproximados do visitante (i18n) |
@@ -211,48 +215,55 @@ Ao mexer na zona do domínio, lembre que o LoopGate vive só no subdomínio.
 
 ### O que ainda falta em produção
 
-- **Serviço `worker` de render não implantado.** O código está pronto e o serviço existe no
-  `docker-compose.yml`, mas no Railway só há `api`, `web` e `Postgres`. Consequência prática:
-  **nenhum MP4 é renderizado em produção hoje** — a aprovação da campanha enfileira o job em
-  `CreativeRender` e ele fica parado, sem consumidor.
-- **`ANTHROPIC_API_KEY` não está setada.** Os trailers gerados em produção caem no roteiro local de
-  fallback, não no Claude. O `CLAUDE_MODEL` de produção já é `claude-opus-5`.
+> Atualizado em 24/12/2026. Os cinco serviços (`api`, `web`, `worker`, `mail-gateway`, `Postgres`)
+> estão no ar e saudáveis; `ANTHROPIC_API_KEY` está setada e validada contra a API da Anthropic.
+
+- **`META_SYSTEM_USER_TOKEN` ausente.** A integração com a Meta fica desligada até concluir o App
+  Review e criar o System User. O worker avisa no boot, e o upload de criativo para a Meta não roda.
+- **Conta operacional do Google Ads (`609-053-1954`) em rascunho.** O cadastro nunca foi concluído,
+  então ela não veicula. A ação de conversão vive na MCC `562-819-3164`; quando a conta sair do
+  rascunho, precisa ser apontada para o rastreamento de conversões do gerente.
 
 ### Armazenamento de arquivos
 
-Hoje os uploads de produção vão para **disco**: `UPLOADS_DIR=/app/uploads`, sobre um volume do
-Railway.
+Os uploads de produção vão para o **Cloudflare R2** desde 24/12/2026. O volume do Railway ainda
+existe no serviço `api`, mas está vazio e não é mais lido.
 
-**Decisão de arquitetura: migrar para o bucket nativo do Railway.** O bucket já foi criado no
-projeto `lync`:
+| Propriedade | Valor                                                            |
+| ----------- | ---------------------------------------------------------------- |
+| Bucket      | `loopgate` (privado)                                              |
+| Protocolo   | S3-compatível                                                     |
+| Região      | `auto`, com dica de localização **WNAM** (os serviços rodam em `sfo`) |
+| Endpoint    | `https://f59efedb0e6efd9d10706f381334d7a1.r2.cloudflarestorage.com` |
+| URL style   | path                                                              |
+| Credencial  | Account API token escopado só a esse bucket, permissão Object Read & Write |
 
-| Propriedade | Valor                       |
-| ----------- | --------------------------- |
-| Nome        | `files`                     |
-| Protocolo   | S3-compatível               |
-| Região      | `sjc`                       |
-| Endpoint    | `https://t3.storageapi.dev` |
-| URL style   | virtual-host                |
-
-O código já tem os dois drivers em `apps/api/src/storage/` (`local-storage.service.ts` e
+O código tem os dois drivers em `apps/api/src/storage/` (`local-storage.service.ts` e
 `s3-storage.service.ts`), escolhidos por `STORAGE_DRIVER` (`disk` ou `s3`):
 
-| Variável                 | O que é                                                        |
-| ------------------------ | -------------------------------------------------------------- |
-| `STORAGE_DRIVER`         | `disk` (padrão) ou `s3`                                         |
-| `S3_ENDPOINT`            | Endpoint do bucket (`https://t3.storageapi.dev`)                 |
-| `S3_REGION`              | Região (`sjc`)                                                  |
-| `S3_BUCKET`              | Nome do bucket (`files`)                                        |
-| `S3_ACCESS_KEY_ID`       | Credencial de acesso                                            |
-| `S3_SECRET_ACCESS_KEY`   | Segredo da credencial                                           |
-| `S3_FORCE_PATH_STYLE`    | **`false`** para o bucket do Railway, que é virtual-host         |
-| `S3_PUBLIC_BASE_URL`     | Base pública dos arquivos servidos                              |
-| `STORAGE_SIGNED_URL_TTL` | Validade da URL assinada, em segundos (padrão 300)              |
+| Variável                 | O que é                                                         |
+| ------------------------ | --------------------------------------------------------------- |
+| `STORAGE_DRIVER`         | `disk` ou `s3`. Sem valor explícito, cai em `s3` quando bucket e chaves existem |
+| `S3_ENDPOINT`            | Endpoint do R2                                                   |
+| `S3_REGION`              | `auto`                                                           |
+| `S3_BUCKET`              | `loopgate`                                                       |
+| `S3_ACCESS_KEY_ID`       | Credencial de acesso                                             |
+| `S3_SECRET_ACCESS_KEY`   | Segredo da credencial                                            |
+| `S3_URL_STYLE`           | `path` no R2 (tem precedência sobre `S3_FORCE_PATH_STYLE`)       |
+| `S3_PUBLIC_BASE_URL`     | **Deixe vazio.** É o que mantém o bucket privado                 |
+| `STORAGE_SIGNED_URL_TTL` | Validade da URL assinada, em segundos (padrão 300)               |
 
-⚠ `S3_FORCE_PATH_STYLE` tem padrão `true` no `docker-compose.yml`. Como o bucket `files` é
-virtual-host, em produção o valor precisa ser `false`, senão as URLs saem erradas.
+**Como o arquivo chega ao navegador sem bucket público:** `PublicUploadsController` confere se a
+chave existe, gera uma URL assinada e devolve um `302` para ela. Por isso `S3_PUBLIC_BASE_URL` fica
+vazio — não há domínio público nem `r2.dev` envolvido.
 
-A virada ainda não aconteceu, e o que já está no volume precisa ser migrado junto.
+⚠ Cada visualização custa **duas operações Classe B** no R2: o `HeadObject` do `exists()` e o
+`GetObject` que o navegador faz na URL assinada. O free tier dá 10 milhões por mês, e o redirect
+carrega `Cache-Control: max-age=60`. Se um dia apertar, dá para cortar metade dispensando o
+`exists()`.
+
+⚠ `useStaticAssets` só é registrado quando o driver é `local` (`apps/api/src/main.ts`). Antes disso
+ele era incondicional, e qualquer arquivo presente no volume sombreava o objeto do bucket.
 
 ### Envio de e-mail (`mail-gateway` + Brevo)
 
@@ -268,10 +279,18 @@ A virada ainda não aconteceu, e o que já está no volume precisa ser migrado j
 externo simplesmente não conecta de dentro do projeto. O gateway resolve trocando o transporte de
 saída para HTTPS — que passa — sem obrigar a API a abandonar o SMTP.
 
-⚠ **Em construção nesta leva.** O diretório `apps/mail-gateway/` está sendo criado agora e o serviço
-ainda não está implantado no Railway, então o envio em produção continua pelo driver descrito em
-[E-mail transacional](#e-mail-transacional) até a virada. Trate como arquitetura decidida e em
-implementação, não como entregue.
+**No ar desde 24/12/2026.** A API roda com `MAIL_DRIVER=smtp` apontando para
+`mail-gateway.railway.internal:2525`, e o `RESEND_API_KEY` foi removido do serviço — não há mais
+fallback para o Resend.
+
+O domínio `sylux.com.br` está **autenticado no Brevo** (código de verificação, dois CNAMEs de DKIM,
+`rua` no DMARC e os três CNAMEs de marca, todos na zona da Hostinger). Domínio autenticado libera
+qualquer endereço nele como remetente, então `no-reply@sylux.com.br` não precisa de cadastro
+individual.
+
+⚠ Enquanto o domínio não estava autenticado, o Brevo **recusava** as mensagens saindo de
+`no-reply@`. Se o painel de logs do Brevo mostrar `Erro` em alguma data anterior a 24/12/2026, foi
+isso.
 
 ## Credenciais de login
 
@@ -312,8 +331,25 @@ O escopo do refresh token é `https://www.googleapis.com/auth/adwords`.
 
 Propriedade e fluxo web de `loopgate.sylux.com.br`: `GA4_MEASUREMENT_ID` é o ID de métrica `G-2WGDTMD01F` (o mesmo que
 está na tag do `index.html`), com `GA4_PROPERTY_ID` e `GA4_STREAM_ID` identificando a propriedade e o fluxo.
-`GA4_API_SECRET` só é necessário para o Measurement Protocol (eventos enviados pelo servidor) e é a única dessas quatro
-que é segredo.
+`GA4_API_SECRET` é a única dessas quatro que é segredo. Ela alimenta o `Ga4Service`
+(`apps/api/src/analytics/`), que manda o evento `purchase` pelo Measurement Protocol quando o Pix é
+confirmado — o envio pelo servidor sobrevive a bloqueador de anúncios e a quem fecha a aba antes do
+redirect.
+
+Para o GA4 não contar um usuário novo a cada compra, o evento precisa do `client_id` do visitante.
+O front lê o cookie `_ga` no checkout (`ConsentService.gaClientId()`), manda junto no `POST
+/api/billing/checkout`, e a API grava em `Order.gaClientId`. Sem esse valor o evento simplesmente
+não é enviado, em vez de ir com um id inventado.
+
+### Conversão no Google Ads
+
+A ação de conversão `LoopGate - Assinatura paga` vive na MCC `562-819-3164`. O site carrega a tag
+com `gtag('config', 'AW-18648562903')` no `consent-bootstrap.js`, e `ConsentService.reportPurchase()`
+dispara `send_to: AW-18648562903/ldoACInDhNQdENf5qbxF` com valor, moeda e `transaction_id` no momento
+em que o pedido vira `PAID` — o mesmo ponto que dispara o `Purchase` do pixel da Meta.
+
+⚠ A CSP do nginx precisa liberar `www.googleadservices.com` e `googleads.g.doubleclick.net` em
+`script-src` e `connect-src`. Sem isso a tag é bloqueada em silêncio e a conversão nunca registra.
 
 ### YouTube
 

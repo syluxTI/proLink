@@ -162,7 +162,7 @@ export class Billing {
     this.busy.set(true);
     this.formError.set(null);
     try {
-      const response = await this.billing.checkout(plan, name);
+      const response = await this.billing.checkout(plan, name, this.consent.gaClientId());
       this.order.set(response.order);
       this.instructions.set(response.instructions);
       this.stage.set('pix');
