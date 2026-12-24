@@ -147,6 +147,13 @@ export class SaveCampaignDto {
   @IsOptional()
   @Transform(emptyToNull)
   @IsString()
+  @MaxLength(64)
+  @Matches(/^[A-Za-z]+\/[A-Za-z0-9_+-]+(?:\/[A-Za-z0-9_+-]+)?$/, { message: 'timezone must be an IANA name such as America/Sao_Paulo' })
+  timezone?: string | null;
+
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
   @MaxLength(AD_COPY_MAX)
   adCopy?: string | null;
 

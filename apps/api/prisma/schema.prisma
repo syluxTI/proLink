@@ -129,6 +129,16 @@ enum AdObjective {
   VIEWS
 }
 
+enum ChannelLaunchStatus {
+  PENDING
+  QUEUED
+  LAUNCHING
+  LIVE
+  PAUSED
+  FAILED
+  SKIPPED
+}
+
 enum PaymentKind {
   CREDIT
   DEBIT
@@ -150,6 +160,10 @@ enum NotificationType {
   CAMPAIGN_REJECTED
   CAMPAIGN_VIDEO_READY
   CAMPAIGN_VIDEO_FAILED
+  CAMPAIGN_LIVE
+  CAMPAIGN_LAUNCH_FAILED
+  CAMPAIGN_PAUSED
+  CAMPAIGN_FINISHED
 }
 
 enum Platform {
@@ -441,6 +455,9 @@ model Campaign {
   authorizationVersion String?
   startsAt             DateTime?
   endsAt               DateTime?
+  timezone             String?
+  launchedAt           DateTime?
+  lastSyncedAt         DateTime?
   reviewNote           String?
   submittedAt          DateTime?
   reviewedAt           DateTime?
@@ -458,20 +475,41 @@ model Campaign {
 }
 
 model CampaignChannel {
-  id          String      @id @default(uuid()) @db.Uuid
-  campaignId  String      @db.Uuid
-  campaign    Campaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  channel     AdChannel
-  active      Boolean     @default(false)
-  objective   AdObjective @default(TRAFFIC)
-  interests   String[]
-  utm         Boolean     @default(true)
-  utmCampaign String?
-  ga4Id       String?
-  googleAdsId String?
-  metaPixelId String?
+  id                 String              @id @default(uuid()) @db.Uuid
+  campaignId         String              @db.Uuid
+  campaign           Campaign            @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  channel            AdChannel
+  active             Boolean             @default(false)
+  objective          AdObjective         @default(TRAFFIC)
+  interests          String[]
+  utm                Boolean             @default(true)
+  utmCampaign        String?
+  ga4Id              String?
+  googleAdsId        String?
+  metaPixelId        String?
+  launchStatus       ChannelLaunchStatus @default(PENDING)
+  attempts           Int                 @default(0)
+  nextAttemptAt      DateTime            @default(now())
+  lockedAt           DateTime?
+  lockedBy           String?
+  externalAccountId  String?
+  externalBudgetId   String?
+  externalCampaignId String?
+  externalAdSetId    String?
+  externalCreativeId String?
+  externalAdId       String?
+  externalStatus     String?
+  launchedAt         DateTime?
+  launchError        String?
+  spentCents         Int                 @default(0)
+  impressions        Int                 @default(0)
+  reach              Int                 @default(0)
+  clicks             Int                 @default(0)
+  lastSyncedAt       DateTime?
 
   @@unique([campaignId, channel])
+  @@index([launchStatus, nextAttemptAt])
+  @@index([launchStatus, lockedAt])
 }
 
 model ProfileInsight {

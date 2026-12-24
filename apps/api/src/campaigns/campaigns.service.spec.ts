@@ -3,6 +3,8 @@ import { CampaignsService } from './campaigns.service.js';
 import type { CreditsService } from '../credits/credits.service.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
 import type { RendersService } from '../renders/renders.service.js';
+import type { CampaignLauncherService } from './launcher/campaign-launcher.service.js';
+import type { CampaignReportService } from './launcher/campaign-report.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { AppEnv } from '../config/env.js';
 
@@ -65,6 +67,7 @@ describe('CampaignsService review', () => {
   let credits: { release: ReturnType<typeof vi.fn>; hold: ReturnType<typeof vi.fn>; balance: ReturnType<typeof vi.fn> };
   let notifications: { push: ReturnType<typeof vi.fn> };
   let renders: { enqueueForCampaign: ReturnType<typeof vi.fn> };
+  let launcher: { enqueueForCampaign: ReturnType<typeof vi.fn>; dequeueForCampaign: ReturnType<typeof vi.fn> };
   let service: CampaignsService;
 
   beforeEach(() => {
@@ -85,11 +88,14 @@ describe('CampaignsService review', () => {
     };
     notifications = { push: vi.fn(async () => undefined) };
     renders = { enqueueForCampaign: vi.fn(async () => []) };
+    launcher = { enqueueForCampaign: vi.fn(async () => 1), dequeueForCampaign: vi.fn(async () => 1) };
     service = new CampaignsService(
       prisma as unknown as PrismaService,
       credits as unknown as CreditsService,
       notifications as unknown as NotificationsService,
       renders as unknown as RendersService,
+      launcher as unknown as CampaignLauncherService,
+      { forOwner: vi.fn() } as unknown as CampaignReportService,
       { trafficMinCampaignCents: 5000 } as AppEnv,
     );
   });
@@ -115,6 +121,15 @@ describe('CampaignsService review', () => {
       data: { status: 'SCHEDULED', reviewedById: 'admin-1' },
     });
     expect(credits.release).not.toHaveBeenCalled();
+  });
+
+  it('puts the approved campaign in the render queue and in the launch queue', async () => {
+    prisma.campaign.findUniqueOrThrow.mockResolvedValue(campaignRow({ status: 'SCHEDULED' }));
+
+    await service.approve('admin-1', 'camp-1');
+
+    expect(renders.enqueueForCampaign).toHaveBeenCalledWith('camp-1');
+    expect(launcher.enqueueForCampaign).toHaveBeenCalledWith('camp-1');
   });
 
   it('tells the advertiser when the campaign is approved', async () => {

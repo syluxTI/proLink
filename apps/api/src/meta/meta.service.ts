@@ -53,6 +53,7 @@ const INSIGHT_FIELDS = [
   'action_values',
 ];
 
+const DEFAULT_CITY_RADIUS_KM = 15;
 const RAW_INSIGHT_LIMIT = 500;
 const MAX_INSIGHT_PAGES = 20;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -588,11 +589,16 @@ export class MetaService implements OnModuleInit {
   }
 
   private targeting(input: MetaTargetingInput): GraphParams {
-    const countries = input.countries && input.countries.length > 0 ? input.countries : this.client.defaultCountries;
+    const explicit = (input.regionKeys?.length ?? 0) > 0 || (input.cityKeys?.length ?? 0) > 0 || (input.cityTargets?.length ?? 0) > 0;
+    const countries = input.countries && input.countries.length > 0 ? input.countries : explicit ? undefined : this.client.defaultCountries;
+    const cities =
+      input.cityTargets && input.cityTargets.length > 0
+        ? input.cityTargets.map((city) => ({ key: city.key, radius: city.radiusKm ?? DEFAULT_CITY_RADIUS_KM, distance_unit: 'kilometer' }))
+        : input.cityKeys?.map((key) => ({ key, radius: DEFAULT_CITY_RADIUS_KM, distance_unit: 'kilometer' }));
     const geo = compact({
       countries,
       regions: input.regionKeys?.map((key) => ({ key })),
-      cities: input.cityKeys?.map((key) => ({ key, radius: 15, distance_unit: 'kilometer' })),
+      cities,
     });
     const interests = input.interestIds?.map((id) => ({ id }));
     return compact({

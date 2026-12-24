@@ -25,6 +25,13 @@ export class CampaignsAdminController {
     return this.campaigns.approve(admin.id, id);
   }
 
+  @Post(':id/relaunch')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Requeue the launch of a scheduled campaign whose channels failed, keeping the credit on hold' })
+  relaunch(@CurrentUser() admin: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.campaigns.relaunch(admin.id, id);
+  }
+
   @Post(':id/reject')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Reject a campaign in review, store the reason and give the held credit back' })

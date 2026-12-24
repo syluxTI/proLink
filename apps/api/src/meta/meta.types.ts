@@ -51,10 +51,16 @@ export type MetaPublisherPlatform = (typeof META_PUBLISHER_PLATFORMS)[number];
 
 export type MetaEntityStatus = 'ACTIVE' | 'PAUSED' | 'DELETED' | 'ARCHIVED';
 
+export interface MetaCityTarget {
+  key: string;
+  radiusKm?: number;
+}
+
 export interface MetaTargetingInput {
   countries?: string[];
   regionKeys?: string[];
   cityKeys?: string[];
+  cityTargets?: MetaCityTarget[];
   ageMin?: number;
   ageMax?: number;
   genders?: number[];

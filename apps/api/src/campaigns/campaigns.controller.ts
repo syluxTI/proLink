@@ -45,6 +45,26 @@ export class CampaignsController {
     return this.campaigns.withdraw(user.id, id);
   }
 
+  @Post(':id/pause')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Pause a running campaign and the ad objects behind it' })
+  pause(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.campaigns.pause(user.id, id);
+  }
+
+  @Post(':id/resume')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Resume a paused campaign while there is reserved credit left' })
+  resume(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.campaigns.resume(user.id, id);
+  }
+
+  @Get(':id/report')
+  @ApiOperation({ summary: 'Impressions, reach, clicks, CPM, CPC, spend and remaining credit per campaign and channel' })
+  report(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.campaigns.report(user.id, id);
+  }
+
   @Get()
   @ApiOperation({ summary: 'Campaigns that already left the draft stage' })
   history(@CurrentUser() user: AuthenticatedUser) {

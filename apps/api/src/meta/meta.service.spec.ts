@@ -238,6 +238,40 @@ describe('Graph API request protocol', () => {
     expect(json(init, 'promoted_object')).toEqual({ pixel_id: PIXEL, custom_event_type: 'PURCHASE' });
   });
 
+  it('targets the city with the radius the briefing asked for, dropping the country fallback', async () => {
+    const fetchMock = answer({ id: ADSET });
+    await service(live).createAdSet({
+      name: 'LoopGate trafego',
+      campaignId: CAMPAIGN,
+      objective: 'OUTCOME_TRAFFIC',
+      optimizationGoal: 'LINK_CLICKS',
+      billingEvent: 'IMPRESSIONS',
+      dailyBudgetCents: 3000,
+      targeting: { cityTargets: [{ key: '2420379', radiusKm: 25 }], ageMin: 25, ageMax: 45 },
+    });
+
+    const [, init] = call(fetchMock);
+    const targeting = json(init, 'targeting');
+    expect(targeting['geo_locations']).toEqual({ cities: [{ key: '2420379', radius: 25, distance_unit: 'kilometer' }] });
+  });
+
+  it('keeps the 15km default when the city comes without a radius', async () => {
+    const fetchMock = answer({ id: ADSET });
+    await service(live).createAdSet({
+      name: 'LoopGate trafego',
+      campaignId: CAMPAIGN,
+      objective: 'OUTCOME_TRAFFIC',
+      optimizationGoal: 'LINK_CLICKS',
+      billingEvent: 'IMPRESSIONS',
+      dailyBudgetCents: 3000,
+      targeting: { cityKeys: ['2420379'] },
+    });
+
+    const [, init] = call(fetchMock);
+    const targeting = json(init, 'targeting');
+    expect(targeting['geo_locations']).toEqual({ cities: [{ key: '2420379', radius: 15, distance_unit: 'kilometer' }] });
+  });
+
   it('uses the configured Page and Instagram identity on the creative object_story_spec', async () => {
     const fetchMock = answer({ id: CREATIVE });
     await service({ ...live, META_IG_USER_ID: '17841400000000000' }).createVideoCreative({

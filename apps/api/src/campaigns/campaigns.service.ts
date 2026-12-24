@@ -6,6 +6,9 @@ import type { AppEnv } from '../config/env.js';
 import { formatBrl } from '../billing/plans.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { RendersService } from '../renders/renders.service.js';
+import { CampaignLauncherService } from './launcher/campaign-launcher.service.js';
+import { CampaignReportService } from './launcher/campaign-report.service.js';
+import { normalizeTimezone } from './launcher/timezone.js';
 import { AdChannel, CampaignStatus } from '../generated/prisma/enums.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { AD_AUTHORIZATION_VERSION, authorizationAccepted } from './authorization.js';
@@ -34,6 +37,9 @@ const campaignSelect = {
   authorizationVersion: true,
   startsAt: true,
   endsAt: true,
+  timezone: true,
+  launchedAt: true,
+  lastSyncedAt: true,
   reviewNote: true,
   submittedAt: true,
   reviewedAt: true,
@@ -50,6 +56,15 @@ const campaignSelect = {
       ga4Id: true,
       googleAdsId: true,
       metaPixelId: true,
+      launchStatus: true,
+      externalStatus: true,
+      launchError: true,
+      launchedAt: true,
+      spentCents: true,
+      impressions: true,
+      reach: true,
+      clicks: true,
+      lastSyncedAt: true,
     },
   },
 } as const;
@@ -95,6 +110,8 @@ export class CampaignsService {
     private readonly credits: CreditsService,
     private readonly notifications: NotificationsService,
     private readonly renders: RendersService,
+    private readonly launcher: CampaignLauncherService,
+    private readonly reports: CampaignReportService,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -148,6 +165,7 @@ export class CampaignsService {
           aiCopyAllowed: dto.aiCopyAllowed,
           startsAt,
           endsAt,
+          timezone: normalizeTimezone(dto.timezone),
           reviewNote: null,
         },
       });
@@ -224,6 +242,7 @@ export class CampaignsService {
     if (campaign.status !== 'REVIEW' && campaign.status !== 'SCHEDULED') {
       throw new BadRequestException('Só dá para retirar uma campanha que ainda não entrou no ar.');
     }
+    await this.launcher.dequeueForCampaign(campaign.id);
     if (campaign.heldCents > 0) {
       await this.credits.release(userId, campaign.heldCents, { campaignId: campaign.id, note: 'campaign withdrawn' });
     }
@@ -239,6 +258,31 @@ export class CampaignsService {
       select: campaignSelect,
     });
     return campaigns.map((campaign) => this.view(campaign));
+  }
+
+  report(userId: string, id: string) {
+    return this.reports.forOwner(userId, id);
+  }
+
+  async pause(userId: string, id: string) {
+    await this.launcher.pause(id, 'advertiser', userId);
+    return this.byId(id);
+  }
+
+  async resume(userId: string, id: string) {
+    await this.launcher.resume(id, userId);
+    return this.byId(id);
+  }
+
+  async relaunch(adminId: string, id: string) {
+    const campaign = await this.prisma.campaign.findUnique({ where: { id }, select: { status: true } });
+    if (!campaign) throw new NotFoundException('Campanha não encontrada.');
+    if (campaign.status !== 'SCHEDULED' && campaign.status !== 'RUNNING') {
+      throw new BadRequestException('Só dá para reprocessar o lançamento de uma campanha agendada ou no ar.');
+    }
+    const queued = await this.launcher.enqueueForCampaign(id);
+    this.logger.log(`Campaign ${id} relaunch requested by admin ${adminId}, ${queued} channel(s) requeued`);
+    return this.reviewById(id);
   }
 
   async pendingReview() {
@@ -266,6 +310,7 @@ export class CampaignsService {
       campaignId: id,
     });
     await this.renders.enqueueForCampaign(id);
+    await this.launcher.enqueueForCampaign(id);
     this.logger.log(`Campaign ${id} approved by admin ${adminId}`);
     return this.reviewById(id);
   }
@@ -391,6 +436,15 @@ export class CampaignsService {
         ga4Id: null,
         googleAdsId: null,
         metaPixelId: null,
+        launchStatus: 'PENDING' as const,
+        externalStatus: null,
+        launchError: null,
+        launchedAt: null,
+        spentCents: 0,
+        impressions: 0,
+        reach: 0,
+        clicks: 0,
+        lastSyncedAt: null,
       })),
     ].sort((a, b) => CHANNELS.indexOf(a.channel) - CHANNELS.indexOf(b.channel));
     return {
