@@ -295,6 +295,7 @@ model Profile {
   isPublished Boolean  @default(true)
   views       Int      @default(0)
   links       Link[]
+  adVisits    AdVisit[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -652,4 +653,19 @@ model Payment {
 
   @@index([receivedAt])
   @@index([amountCents, receivedAt])
+}
+
+model AdVisit {
+  id          String    @id @default(uuid()) @db.Uuid
+  profileId   String    @db.Uuid
+  profile     Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  username    String
+  gclid       String    @db.VarChar(512)
+  reference   String    @unique
+  visitedAt   DateTime  @default(now())
+  uploadedAt  DateTime?
+  uploadError String?
+
+  @@index([gclid])
+  @@index([uploadedAt, visitedAt])
 }

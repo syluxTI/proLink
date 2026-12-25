@@ -1,5 +1,6 @@
 import { BadRequestException, Inject, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ADS_ENV, normalizeCustomerId, type GoogleAdsEnv } from './ads.config.js';
+import type { GoogleRpcStatus } from './google-ads.errors.js';
 import {
   googleAdsException,
   hasFatalAuthError,
@@ -39,6 +40,41 @@ export interface MutateOptions {
   partialFailure?: boolean;
   validateOnly?: boolean;
   responseContentType?: GoogleAdsResponseContentType;
+}
+
+export interface ClickConversion {
+  gclid?: string;
+  conversionAction: string;
+  conversionDateTime: string;
+  conversionValue?: number;
+  currencyCode?: string;
+  orderId?: string;
+}
+
+export interface ClickConversionResult {
+  gclid?: string;
+  conversionAction?: string;
+  conversionDateTime?: string;
+  orderId?: string;
+}
+
+export interface UploadClickConversionsRequest {
+  conversions: ClickConversion[];
+  partialFailure: boolean;
+  validateOnly: boolean;
+  debugEnabled?: boolean;
+}
+
+export interface UploadClickConversionsResponse {
+  results?: ClickConversionResult[];
+  partialFailureError?: GoogleRpcStatus;
+  jobId?: string;
+}
+
+export interface UploadConversionsOptions {
+  partialFailure?: boolean;
+  validateOnly?: boolean;
+  debugEnabled?: boolean;
 }
 
 export interface SearchOptions {
@@ -194,6 +230,27 @@ export class GoogleAdsClient {
     options: MutateOptions = {},
   ): Promise<GoogleAdsMutateResponse> {
     return this.mutate(customerId, 'campaignConversionGoals', operations, options);
+  }
+
+  uploadClickConversions(
+    customerId: string | null | undefined,
+    conversions: ClickConversion[],
+    options: UploadConversionsOptions = {},
+  ): Promise<UploadClickConversionsResponse> {
+    const id = this.resolveCustomerId(customerId);
+    const body: UploadClickConversionsRequest = {
+      conversions,
+      partialFailure: options.partialFailure ?? true,
+      validateOnly: options.validateOnly ?? false,
+      ...(options.debugEnabled ? { debugEnabled: true } : {}),
+    };
+    return this.request<UploadClickConversionsResponse>({
+      method: 'POST',
+      path: `/customers/${id}:uploadClickConversions`,
+      operation: 'conversionUploads:uploadClickConversions',
+      body,
+      loginCustomerId: this.loginCustomerId,
+    });
   }
 
   async mutate<TOperation>(

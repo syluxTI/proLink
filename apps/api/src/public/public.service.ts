@@ -1,7 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SocialCoverService } from '../social/social-cover.service.js';
 import { USERNAME_PATTERN } from '../common/utils/username.js';
+import { normalizeGclid } from './gclid.js';
+
+export interface VisitRegistration {
+  reference: string | null;
+}
 
 @Injectable()
 export class PublicService {
@@ -61,6 +67,25 @@ export class PublicService {
       ...page,
       links: links.map(({ trailer, autoCoverAt: _at, ...link }) => ({ ...link, trailer: trailer?.status === 'READY' ? trailer.script : null })),
     };
+  }
+
+  async registerVisit(rawUsername: string, rawGclid: unknown): Promise<VisitRegistration> {
+    const gclid = normalizeGclid(rawGclid);
+    if (!gclid) return { reference: null };
+    const username = rawUsername.trim().toLowerCase();
+    if (!USERNAME_PATTERN.test(username)) {
+      throw new NotFoundException('Page not found');
+    }
+    const profile = await this.prisma.profile.findFirst({
+      where: { username, isPublished: true },
+      select: { id: true },
+    });
+    if (!profile) {
+      throw new NotFoundException('Page not found');
+    }
+    const reference = `av_${randomUUID()}`;
+    await this.prisma.adVisit.create({ data: { profileId: profile.id, username, gclid, reference } });
+    return { reference };
   }
 
   async registerClick(rawUsername: string, linkId: string, meta: { referrer?: string; userAgent?: string }): Promise<void> {

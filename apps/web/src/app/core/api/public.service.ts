@@ -4,6 +4,10 @@ import { firstValueFrom } from 'rxjs';
 import { API_URL } from './api.config';
 import type { PublicPage } from './api.types';
 
+export interface VisitRegistration {
+  reference: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class PublicService {
   private readonly http = inject(HttpClient);
@@ -11,6 +15,12 @@ export class PublicService {
 
   getPage(username: string): Promise<PublicPage> {
     return firstValueFrom(this.http.get<PublicPage>(`${this.base}/${encodeURIComponent(username)}`));
+  }
+
+  registerVisit(username: string, gclid: string): Promise<VisitRegistration> {
+    return firstValueFrom(
+      this.http.post<VisitRegistration>(`${this.base}/${encodeURIComponent(username)}/visit`, { gclid }),
+    );
   }
 
   registerClick(username: string, linkId: string): void {

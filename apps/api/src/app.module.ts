@@ -17,6 +17,7 @@ import { MailModule } from './mail/mail.module.js';
 import { BillingModule } from './billing/billing.module.js';
 import { CampaignsModule } from './campaigns/campaigns.module.js';
 import { AdsModule } from './ads/ads.module.js';
+import { ConversionsModule } from './conversions/conversions.module.js';
 import { MetaModule } from './meta/meta.module.js';
 import { CreditsModule } from './credits/credits.module.js';
 import { RendersModule } from './renders/renders.module.js';
@@ -55,6 +56,7 @@ import { TokenService } from './auth/token.service.js';
     CampaignsModule,
     RendersModule,
     AdsModule,
+    ConversionsModule,
     MetaModule,
     PublishModule,
     PaymentsModule,

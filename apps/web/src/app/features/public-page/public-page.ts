@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { animate, spring, stagger, utils } from 'animejs';
 import type { PublicLink, PublicPage as PublicPageData } from '../../core/api/api.types';
 import { PublicService } from '../../core/api/public.service';
+import { ConsentService } from '../../core/consent/consent.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { SeoService } from '../../core/i18n/seo.service';
 import { PlatformTextService } from '../../core/platforms/platform-text';
@@ -47,6 +48,7 @@ export class PublicPage {
   readonly username = input.required<string>();
 
   private readonly service = inject(PublicService);
+  private readonly consent = inject(ConsentService);
   private readonly router = inject(Router);
   private readonly seo = inject(SeoService);
   readonly i18n = inject(I18nService);
@@ -179,11 +181,23 @@ export class PublicPage {
       this.page.set(data);
       this.status.set('ready');
       this.seo.setDocument('seo.public.title', 'seo.public.description', { name: data.displayName });
+      void this.reportAdVisit(data.username);
       afterNextRender(() => this.enter(), { injector: this.injector });
     } catch {
       this.status.set('missing');
       this.seo.clearDocument();
       await this.router.navigateByUrl('/404', { skipLocationChange: true });
+    }
+  }
+
+  private async reportAdVisit(username: string): Promise<void> {
+    const gclid = this.consent.readGclid();
+    if (!gclid) return;
+    try {
+      const { reference } = await this.service.registerVisit(username, gclid);
+      if (reference) this.consent.reportClientVisit({ username, reference });
+    } catch {
+      return;
     }
   }
 
