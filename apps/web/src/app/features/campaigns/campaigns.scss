@@ -192,3 +192,160 @@
     align-items: flex-start;
   }
 }
+
+.create {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(16px, 2.4vw, 24px);
+}
+
+.create-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+
+  h2 {
+    margin: 2px 0 4px;
+    font-size: clamp(1.15rem, 3vw, 1.45rem);
+  }
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.step-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+
+  h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+}
+
+.videos {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.video,
+.ai {
+  --lg-blur: 10px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px;
+  border-radius: 20px;
+  text-align: start;
+  width: 100%;
+  color: inherit;
+  cursor: pointer;
+  transition: box-shadow 0.35s ease, transform 0.35s ease;
+
+  &:hover {
+    transform: translateY(-3px);
+  }
+
+  &:active {
+    transform: translateY(-1px) scale(0.995);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+    transform: none;
+  }
+}
+
+.video.on {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 42%, transparent) inset;
+}
+
+.video .thumb {
+  flex: 0 0 auto;
+  display: block;
+  width: 124px;
+  height: 70px;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.ai .ai-spark {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 17px;
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+
+.opt-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+
+  strong {
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+}
+
+.credit-step {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: 20px;
+
+  .bar {
+    width: 100%;
+  }
+}
+
+.credit-value {
+  margin: 0;
+  font-family: var(--font-mark);
+  font-size: clamp(1.4rem, 4.4vw, 1.9rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.create-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 900px) {
+  .create-head {
+    flex-direction: column;
+  }
+
+  .video .thumb {
+    width: 104px;
+    height: 60px;
+  }
+
+  .create-foot {
+    flex-wrap: nowrap;
+
+    .btn {
+      flex: 1;
+    }
+  }
+}

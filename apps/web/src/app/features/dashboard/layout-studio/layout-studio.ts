@@ -24,6 +24,8 @@ import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
 
 const POP_W = 236;
 const POP_H = 300;
+const GLASS_BG = 'rgba(255,255,255,0.1)';
+const SOLID_BG = '#FFFFFF';
 
 @Component({
   selector: 'app-layout-studio',
@@ -129,7 +131,7 @@ const POP_H = 300;
                 (ngModelChange)="patchTitle({ text: $event })"
               />
             </div>
-            <div class="duo-colors">
+            <div class="duo-colors title-colors">
               <label class="color-chip">
                 <span class="dot" [style.background]="layout().title.color"></span>
                 <span>{{ t('layout.title.color') }}</span>
@@ -340,26 +342,42 @@ const POP_H = 300;
                 <input type="color" [value]="layout().icons.fill" (input)="patchIcons({ fill: upper($any($event.target).value) })" />
               </label>
             </div>
-            <div class="chips shape-chips" role="radiogroup" [attr.aria-label]="t('layout.icons.shape')">
-              @for (shape of shapes; track shape) {
+            @if (layout().icons.items.length > 0) {
+              <div class="chips shape-chips" role="radiogroup" [attr.aria-label]="t('layout.icons.shape')">
+                @for (shape of shapes; track shape) {
+                  <button
+                    type="button"
+                    role="radio"
+                    class="chip"
+                    [class.on]="layout().icons.shape === shape"
+                    [attr.aria-checked]="layout().icons.shape === shape"
+                    (click)="patchIcons({ shape })"
+                  >
+                    {{ t('layout.shape.' + shape) }}
+                  </button>
+                }
+              </div>
+              <div class="chips extra-chips">
                 <button
                   type="button"
-                  role="radio"
-                  class="chip"
-                  [class.on]="layout().icons.shape === shape"
-                  [attr.aria-checked]="layout().icons.shape === shape"
-                  (click)="patchIcons({ shape })"
+                  class="chip toggle"
+                  [class.on]="layout().icons.outline"
+                  [attr.aria-pressed]="layout().icons.outline"
+                  (click)="toggleOutline()"
                 >
-                  {{ t('layout.shape.' + shape) }}
+                  {{ t('layout.icons.outline') }}
                 </button>
-              }
-            </div>
-            <div class="chips extra-chips">
-              <button type="button" class="chip toggle" [class.on]="layout().icons.outline" [attr.aria-pressed]="layout().icons.outline" (click)="patchIcons({ outline: !layout().icons.outline })">
-                {{ t('layout.icons.outline') }}
-              </button>
-              <button type="button" class="chip ghost" (click)="patchIcons({ background: 'rgba(255,255,255,0.1)' })">{{ t('layout.icons.glass') }}</button>
-            </div>
+                <button
+                  type="button"
+                  class="chip toggle"
+                  [class.on]="glassOn()"
+                  [attr.aria-pressed]="glassOn()"
+                  (click)="toggleGlass()"
+                >
+                  {{ t('layout.icons.glass') }}
+                </button>
+              </div>
+            }
           </section>
           }
         </div>
@@ -423,6 +441,7 @@ export class LayoutStudio {
     if (shape === 'ROUND') return '999px';
     return shape === 'SQUARE' ? '8px' : '30%';
   });
+  readonly glassOn = computed(() => this.layout().icons.background.replace(/\s+/g, '').toLowerCase() === GLASS_BG);
   readonly iconBgHex = computed(() => {
     const value = this.layout().icons.background;
     return /^#[0-9a-f]{6}$/i.test(value) ? value : '#FFFFFF';
@@ -464,6 +483,14 @@ export class LayoutStudio {
 
   patchIcons(part: Partial<PageLayout['icons']>): void {
     this.layoutChange.emit({ ...this.layout(), icons: { ...this.layout().icons, ...part } });
+  }
+
+  toggleOutline(): void {
+    this.patchIcons({ outline: !this.layout().icons.outline });
+  }
+
+  toggleGlass(): void {
+    this.patchIcons({ background: this.glassOn() ? SOLID_BG : GLASS_BG });
   }
 
   toggleSlot(id: string): void {

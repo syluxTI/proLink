@@ -172,7 +172,11 @@ export function isVideoUrl(url: string | null | undefined): boolean {
         color: var(--text);
       }
 
-      .sub,
+      .sub {
+        font-size: 12px;
+        color: #000;
+      }
+
       .broken {
         font-size: 12px;
       }

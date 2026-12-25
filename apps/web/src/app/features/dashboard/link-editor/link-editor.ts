@@ -1,18 +1,34 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, afterRenderEffect, computed, inject, input, output, signal, untracked } from '@angular/core';
-import { animate, spring, stagger, utils } from 'animejs';
+import { animate, stagger, utils } from 'animejs';
 import { closeSheet, openSheet } from '../../../shared/motion/sheet-anim';
-
-const OPEN_SPRING = { stiffness: 128, damping: 24, mass: 1.08 };
+import { SheetDrag } from '../../../shared/motion/sheet-drag';
 import { MotionService } from '../../../core/motion/motion';
 import { FormsModule } from '@angular/forms';
 import type { CreateLinkPayload, Link, Platform } from '../../../core/api/api.types';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { PlatformTextService } from '../../../core/platforms/platform-text';
-import { PLATFORM_LIST, platformMeta } from '../../../core/platforms/platforms';
+import { PLATFORM_LIST, platformMeta, type PlatformMeta } from '../../../core/platforms/platforms';
 import { MAX_VIDEO_SECONDS } from '../../../core/api/uploads.service';
 import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
 import { ImagePicker } from '../../../shared/image-picker/image-picker';
 import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
+
+function bareUrl(value: string): string {
+  return value.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '');
+}
+
+function handleFromUrl(meta: PlatformMeta, url: string): string {
+  const template = meta.urlTemplate;
+  if (!template || !template.includes('{handle}') || !url.trim()) return '';
+  const parts = template.split('{handle}');
+  const head = bareUrl(parts[0] ?? '');
+  const tail = parts[1] ?? '';
+  const bare = bareUrl(url);
+  if (head && !bare.toLowerCase().startsWith(head.toLowerCase())) return '';
+  let value = bare.slice(head.length);
+  if (tail && value.toLowerCase().endsWith(tail.toLowerCase())) value = value.slice(0, value.length - tail.length);
+  return value.replace(/^@/, '').replace(/^\/+/, '').replace(/\/+$/, '');
+}
 
 export interface LinkEditorResult {
   payload: CreateLinkPayload;
@@ -31,9 +47,11 @@ export interface LinkEditorResult {
   template: `
     <div class="scrim" (click)="dismiss()"></div>
     <div class="sheet" role="dialog" aria-modal="true" [attr.aria-label]="t(link() ? 'linkEditor.aria.edit' : 'linkEditor.aria.add')">
-      <span class="grabber" aria-hidden="true"></span>
+      <header class="handle" (pointerdown)="drag.down($event)" (pointermove)="drag.move($event)" (pointerup)="drag.up($event)" (pointercancel)="drag.up($event)">
+        <span class="grabber" aria-hidden="true"></span>
+      </header>
       @if (!platform()) {
-        <h2>{{ t('linkEditor.chooseTitle') }}</h2>
+        <h2 class="drag-zone" (pointerdown)="drag.down($event)" (pointermove)="drag.move($event)" (pointerup)="drag.up($event)" (pointercancel)="drag.up($event)">{{ t('linkEditor.chooseTitle') }}</h2>
         <div class="platform-grid">
           @for (item of platforms; track item.key) {
             <button type="button" class="platform" (click)="choose(item.key)">
@@ -44,7 +62,7 @@ export interface LinkEditorResult {
         </div>
       } @else {
         <form (ngSubmit)="submit()" class="form">
-          <div class="head">
+          <div class="head drag-zone" (pointerdown)="drag.down($event)" (pointermove)="drag.move($event)" (pointerup)="drag.up($event)" (pointercancel)="drag.up($event)">
             @if (!link()) {
               <button type="button" class="back" (click)="platform.set(null)" [attr.aria-label]="t('linkEditor.backToList')">‹</button>
             }
@@ -68,11 +86,9 @@ export interface LinkEditorResult {
                 <span class="hint">{{ t('linkEditor.handleHint') }}</span>
               }
             </div>
-          }
-
-          @if (platform() !== 'EMAIL') {
+          } @else {
             <div class="field">
-              <label for="le-url">{{ t('linkEditor.url') }} {{ meta().acceptsHandle ? t('linkEditor.urlOptional') : '' }}</label>
+              <label for="le-url">{{ t('linkEditor.url') }}</label>
               <input id="le-url" name="url" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" [ngModel]="url()" (ngModelChange)="url.set($event)" [placeholder]="platformText.urlPlaceholder(meta())" />
             </div>
           }
@@ -154,10 +170,18 @@ export class LinkEditor {
     const platform = this.platform();
     if (!platform) return false;
     if (platform === 'EMAIL') return this.handle().trim().length > 3;
-    return this.handle().trim().length > 0 || this.url().trim().length > 0;
+    if (this.meta().acceptsHandle) return this.handle().trim().length > 0 || this.url().trim().length > 0;
+    return this.url().trim().length > 0;
   });
 
   private fechando = false;
+
+  readonly drag = new SheetDrag({
+    sheet: () => this.host.nativeElement.querySelector('.sheet'),
+    scrim: () => this.host.nativeElement.querySelector('.scrim'),
+    close: () => this.dismiss(),
+    reducedMotion: () => this.motion.reducedMotion(),
+  });
 
   dismiss(): void {
     if (this.fechando) return;
@@ -204,9 +228,11 @@ export class LinkEditor {
   ngOnInit(): void {
     const existing = this.link();
     if (existing) {
+      const meta = platformMeta(existing.platform);
+      const handle = existing.handle ?? (meta.acceptsHandle ? handleFromUrl(meta, existing.url) : '');
       this.platform.set(existing.platform);
-      this.handle.set(existing.handle ?? '');
-      this.url.set(existing.handle ? '' : existing.url);
+      this.handle.set(handle);
+      this.url.set(handle ? '' : existing.url);
       this.label.set(existing.label ?? '');
       this.cover.set(existing.coverUrl ?? null);
       this.coverMuted.set(existing.coverMuted ?? true);
@@ -227,7 +253,7 @@ export class LinkEditor {
     const url = this.url().trim();
     const label = this.label().trim();
     if (handle) payload.handle = handle;
-    if (url && platform !== 'EMAIL') payload.url = url;
+    if (url && platform !== 'EMAIL' && (!this.meta().acceptsHandle || !handle)) payload.url = url;
     if (label) payload.label = label;
     payload.coverUrl = this.cover();
     payload.coverType = this.cover() && /\.(mp4|webm|mov)(\?|#|$)/i.test(this.cover()!) ? 'VIDEO' : 'IMAGE';

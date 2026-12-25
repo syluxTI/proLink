@@ -3,10 +3,10 @@
 <div class="sheet liquid-glass rich" role="dialog" aria-modal="true" [attr.aria-label]="t('settings.title')">
   <header
     class="handle"
-    (pointerdown)="onPointerDown($event)"
-    (pointermove)="onPointerMove($event)"
-    (pointerup)="onPointerUp()"
-    (pointercancel)="onPointerUp()"
+    (pointerdown)="drag.down($event)"
+    (pointermove)="drag.move($event)"
+    (pointerup)="drag.up($event)"
+    (pointercancel)="drag.up($event)"
   >
     <span class="grabber" aria-hidden="true"></span>
     <div class="handle-row">

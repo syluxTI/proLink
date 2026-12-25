@@ -17,7 +17,7 @@ import {
   type AdChannel,
   type ChannelSettings,
 } from '../../../core/ads/campaign';
-import type { Link, Platform, PublicLink } from '../../../core/api/api.types';
+import type { Link, Platform } from '../../../core/api/api.types';
 import { ApiErrorService } from '../../../core/api/api-errors';
 import { BillingService } from '../../../core/api/billing.service';
 import { CampaignsService } from '../../../core/api/campaigns.service';
@@ -29,24 +29,13 @@ import type { ReferralOverview } from '../../../core/api/referrals.types';
 import { AuthService } from '../../../core/auth/auth.service';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { LocalizedRoutes } from '../../../core/i18n/localized-routes';
-import { PlatformTextService } from '../../../core/platforms/platform-text';
-import { MagneticDirective } from '../../../shared/motion/magnetic.directive';
 import { LiquidRange } from '../../../shared/liquid-range/liquid-range';
-import { MiniScreen } from '../../../shared/mini-screen/mini-screen';
 import { ChannelCard } from '../channel-card/channel-card';
-import { CreditSheet } from '../credit-sheet/credit-sheet';
 
 interface ChannelOption {
   key: AdChannel;
   name: string;
   platform: Platform | null;
-}
-
-interface VideoOption {
-  link: Link;
-  tile: PublicLink;
-  name: string;
-  headline: string;
 }
 
 const FALLBACK_REWARD_CENTS = 2000;
@@ -61,7 +50,7 @@ function estimatedReach(cents: number): number {
 @Component({
   selector: 'app-profile-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, MagneticDirective, LiquidRange, MiniScreen, ChannelCard, CreditSheet],
+  imports: [FormsModule, RouterLink, LiquidRange, ChannelCard],
   template: `
     <div class="stack" [class.split]="!loading() && onFreePlan()">
       @if (loading()) {
@@ -104,17 +93,6 @@ function estimatedReach(cents: number): number {
                 }
               </p>
 
-              <div class="credit-invite">
-                <span class="ref-url">{{ inviteUrl() || '—' }}</span>
-                <div class="ref-actions">
-                  <button type="button" class="btn btn-glass btn-sm" [disabled]="!referral()" (click)="copyReferral()">
-                    {{ copied() ? t('common.copied') : t('account.referral.title') }}
-                  </button>
-                  @if (canShare()) {
-                    <button type="button" class="btn btn-primary btn-sm" [disabled]="!referral()" (click)="shareReferral()">{{ t('common.share') }}</button>
-                  }
-                </div>
-              </div>
             </section>
           }
         </div>
@@ -137,48 +115,13 @@ function estimatedReach(cents: number): number {
                 <div class="reach-bar" aria-hidden="true"><i [style.width.%]="minimumProgress()"></i></div>
                 <p class="micro soft">{{ t('account.reach.progress', { current: creditLabel(), target: minimumLabel() }) }}</p>
                 <div class="reach-actions">
-                  <button type="button" class="btn btn-primary btn-sm" (click)="openCredits()">{{ t('account.reach.buy') }}</button>
-                  <button type="button" class="btn btn-glass btn-sm" [disabled]="!referral()" (click)="copyReferral()">
+                  <button type="button" class="btn btn-primary btn-sm" [disabled]="!referral()" (click)="copyReferral()">
                     {{ copied() ? t('common.copied') : t('account.reach.cta') }}
                   </button>
                 </div>
               </div>
             </div>
           </section>
-        }
-
-        @if (onFreePlan()) {
-        <section class="group referral">
-          <div class="group-head">
-            <h3>{{ t('account.referral.title') }}</h3>
-            <span class="muted small">{{ t('account.referral.hint', { amount: rewardLabel(), price: targetLabel() }) }}</span>
-          </div>
-          <div class="ref-link liquid-glass">
-            <span class="ref-url">{{ inviteUrl() || '—' }}</span>
-            <div class="ref-actions">
-              <button type="button" class="btn btn-glass btn-sm" [disabled]="!referral()" (click)="copyReferral()">
-                {{ copied() ? t('common.copied') : t('common.copy') }}
-              </button>
-              @if (canShare()) {
-                <button type="button" class="btn btn-primary btn-sm" [disabled]="!referral()" (click)="shareReferral()">{{ t('common.share') }}</button>
-              }
-            </div>
-          </div>
-          <div class="ref-stats">
-            <div class="stat">
-              <strong>{{ referral()?.counts?.visits ?? 0 }}</strong>
-              <span class="micro soft">{{ t('account.referral.visits') }}</span>
-            </div>
-            <div class="stat">
-              <strong>{{ referral()?.counts?.joined ?? 0 }}</strong>
-              <span class="micro soft">{{ t('account.referral.joined') }}</span>
-            </div>
-            <div class="stat on">
-              <strong>{{ referral()?.counts?.converted ?? 0 }}</strong>
-              <span class="micro soft">{{ t('account.referral.converted') }}</span>
-            </div>
-          </div>
-        </section>
         }
 
         @if (canBroadcast()) {
@@ -432,38 +375,6 @@ function estimatedReach(cents: number): number {
           </section>
         }
 
-        <section class="group">
-          <div class="group-head">
-            <h3>{{ t('account.video.title') }}</h3>
-            <span class="muted small">
-              @if (videos().length > 0) {
-                {{ t('account.video.hintReady') }}
-              } @else {
-                {{ t('account.video.hintEmpty') }}
-              }
-            </span>
-          </div>
-          @if (videos().length > 0) {
-            <div class="videos">
-              @for (video of videos(); track video.link.id) {
-                <button type="button" class="video liquid-glass" [class.on]="videoLinkId() === video.link.id" [attr.aria-pressed]="videoLinkId() === video.link.id" (click)="pickVideo(video.link.id)">
-                  <span class="thumb"><app-mini-screen [link]="video.tile" [playing]="videoLinkId() === video.link.id" /></span>
-                  <span class="opt-text">
-                    <strong>{{ video.name }}</strong>
-                    <span class="micro soft">{{ video.headline }}</span>
-                  </span>
-                </button>
-              }
-            </div>
-          }
-          <button type="button" class="ai liquid-glass" (click)="createVideo.emit()" appMagnetic [magneticStrength]="0.14">
-            <span class="ai-spark" aria-hidden="true">✦</span>
-            <span class="opt-text">
-              <strong>{{ t('account.video.ai') }}</strong>
-              <span class="micro soft">{{ t('account.video.aiHint') }}</span>
-            </span>
-          </button>
-        </section>
       }
 
       <section class="card publish-card">
@@ -475,16 +386,6 @@ function estimatedReach(cents: number): number {
         <button type="button" class="btn btn-danger" (click)="auth.logout()">{{ t('account.logout') }}</button>
       </div>
     </div>
-
-    @if (creditsOpen()) {
-      <app-credit-sheet
-        [packs]="creditPacks()"
-        [reachPerBrl]="reachPerBrl()"
-        [channels]="creditChannels()"
-        (close)="creditsOpen.set(false)"
-        (credited)="refreshCredit()"
-      />
-    }
   `,
   styleUrl: './profile-section.scss',
 })
@@ -493,13 +394,11 @@ export class ProfileSection {
   readonly pageUrl = input.required<string>();
   readonly displayName = input('');
   readonly back = output<void>();
-  readonly createVideo = output<void>();
 
   readonly auth = inject(AuthService);
   private readonly billing = inject(BillingService);
   private readonly document = inject(DOCUMENT);
   private readonly errors = inject(ApiErrorService);
-  private readonly platformText = inject(PlatformTextService);
   private readonly planText = inject(PlanTextService);
   private readonly referrals = inject(ReferralsService);
   private readonly campaigns = inject(CampaignsService);
@@ -603,10 +502,6 @@ export class ProfileSection {
   readonly reachLabel = computed(() => this.i18n.formatNumber(estimatedReach(this.minimumCents())));
   readonly rewardPlanName = computed(() => this.planText.name(REWARD_PLAN, 'Mensal'));
   readonly onFreePlan = computed(() => this.subscription()?.plan === 'FREE_TRIAL');
-  readonly creditsOpen = signal(false);
-  readonly creditPacks = computed(() => this.overview()?.credits?.packs ?? []);
-  readonly creditChannels = computed(() => this.overview()?.credits?.channels ?? []);
-  readonly reachPerBrl = computed(() => this.overview()?.credits?.reachPerBrl ?? 150);
 
   readonly campaignStatus = computed(() => this.campaign()?.status ?? 'DRAFT');
   readonly editableCampaign = computed(() => this.campaignStatus() === 'DRAFT' || this.campaignStatus() === 'REJECTED');
@@ -649,26 +544,6 @@ export class ProfileSection {
       this.authorized(),
   );
 
-  readonly videos = computed<VideoOption[]>(() =>
-    this.links()
-      .filter((link) => link.trailer?.status === 'READY' && link.trailer.script)
-      .map((link) => ({
-        link,
-        name: link.label?.trim() || this.platformText.name(link.platform),
-        headline: link.trailer!.script!.headline,
-        tile: {
-          id: link.id,
-          platform: link.platform,
-          label: link.label,
-          handle: link.handle,
-          url: link.url,
-          tileSize: 'W' as const,
-          preview: link.preview,
-          trailer: link.trailer!.script,
-        },
-      })),
-  );
-
   constructor() {
     void this.load();
   }
@@ -688,10 +563,6 @@ export class ProfileSection {
     } finally {
       this.loading.set(false);
     }
-  }
-
-  openCredits(): void {
-    this.creditsOpen.set(true);
   }
 
   async refreshCredit(): Promise<void> {
@@ -739,11 +610,6 @@ export class ProfileSection {
 
   updateSettings(key: AdChannel, settings: ChannelSettings): void {
     this.channelSettings.update((current) => ({ ...current, [key]: normalizeSettings(settings) }));
-    this.persist();
-  }
-
-  pickVideo(id: string): void {
-    this.videoLinkId.update((current) => (current === id ? null : id));
     this.persist();
   }
 

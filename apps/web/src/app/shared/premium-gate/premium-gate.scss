@@ -1,6 +1,7 @@
 :host {
   --gate-radius: 22px;
   --gate-blur: 7px;
+  --gate-content-blur: 4px;
   --gate-inset: 14px;
   position: relative;
   display: block;
@@ -13,6 +14,11 @@
 
 :host(.locked) .vault {
   user-select: none;
+  filter: blur(var(--gate-content-blur)) saturate(82%);
+  opacity: 0.72;
+  transform: scale(0.995);
+  transform-origin: 50% 0;
+  transition: filter 0.4s var(--ease), opacity 0.4s var(--ease);
 }
 
 .veil {
@@ -88,12 +94,16 @@
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :host(.locked) .vault {
+    --gate-content-blur: 7px;
+  }
+
   .veil {
-    background: rgba(var(--shadow-rgb), 0.62);
+    background: rgba(var(--shadow-rgb), 0.44);
   }
 
   :host-context([data-theme='light']) .veil {
-    background: rgba(255, 255, 255, 0.78);
+    background: rgba(255, 255, 255, 0.6);
   }
 }
 
@@ -121,5 +131,10 @@
   .veil,
   .note {
     animation: none;
+  }
+
+  :host(.locked) .vault {
+    transition: none;
+    transform: none;
   }
 }

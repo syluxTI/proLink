@@ -305,3 +305,53 @@
     padding: 18px;
   }
 }
+
+.name-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  svg {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 auto;
+    color: var(--text-3);
+    opacity: 0;
+    transition: opacity 0.3s var(--ease);
+  }
+
+  &:hover svg,
+  &:focus-visible svg {
+    opacity: 1;
+  }
+}
+
+.name-input {
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border-strong);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font-family: inherit;
+  font-size: clamp(22px, 3vw, 28px);
+  font-weight: 300;
+  letter-spacing: -0.03em;
+
+  &:focus,
+  &:focus-visible {
+    outline: none;
+    border-bottom-color: var(--accent);
+  }
+}
+
+.avatar-hint {
+  color: #000;
+}

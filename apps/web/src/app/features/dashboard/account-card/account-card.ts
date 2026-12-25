@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { AuthService } from '../../../core/auth/auth.service';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { ImagePicker } from '../../../shared/image-picker/image-picker';
@@ -37,7 +37,27 @@ import { ImagePicker } from '../../../shared/image-picker/image-picker';
 
       <div class="identity-text">
         <p class="eyebrow">{{ t('account.eyebrow') }}</p>
-        <h2>{{ displayName() || t('account.fallbackName') }}</h2>
+        @if (editingName()) {
+          <input
+            #nameInput
+            class="name-input"
+            type="text"
+            maxlength="60"
+            autocomplete="name"
+            [value]="displayName()"
+            [attr.aria-label]="t('dashboard.profile.name')"
+            (input)="nameChange.emit($any($event.target).value)"
+            (keydown.enter)="stopEditName()"
+            (blur)="stopEditName()"
+          />
+        } @else {
+          <button type="button" class="name-btn" (click)="startEditName()" [attr.aria-label]="t('account.editName')">
+            <h2>{{ displayName() || t('account.fallbackName') }}</h2>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17v3z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+            </svg>
+          </button>
+        }
         <span class="muted">{{ email() }}</span>
       </div>
     </section>
@@ -75,7 +95,7 @@ import { ImagePicker } from '../../../shared/image-picker/image-picker';
             [value]="avatarUrl()"
             (valueChange)="avatarChange.emit($event)"
           />
-          <p class="micro soft">{{ t('account.avatar.hint') }}</p>
+          <p class="micro avatar-hint">{{ t('account.avatar.hint') }}</p>
           <button type="button" class="btn btn-primary wide" (click)="editorOpen.set(false)">{{ t('common.done') }}</button>
         </div>
       </div>
@@ -87,12 +107,16 @@ export class AccountCard {
   readonly displayName = input('');
   readonly avatarUrl = input<string | null>(null);
   readonly avatarChange = output<string | null>();
+  readonly nameChange = output<string>();
 
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nService);
   readonly t = this.i18n.t;
 
   readonly menuOpen = signal(false);
+  readonly editingName = signal(false);
+  private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
+  private readonly injector = inject(Injector);
   readonly viewerOpen = signal(false);
   readonly editorOpen = signal(false);
 
@@ -104,6 +128,15 @@ export class AccountCard {
       .filter(Boolean);
     return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '·';
   });
+
+  startEditName(): void {
+    this.editingName.set(true);
+    afterNextRender(() => this.nameInput()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  stopEditName(): void {
+    this.editingName.set(false);
+  }
 
   openViewer(): void {
     this.menuOpen.set(false);

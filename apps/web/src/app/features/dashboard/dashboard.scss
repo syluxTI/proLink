@@ -62,7 +62,7 @@
   min-width: 0;
 }
 
-.editor > .swap {
+.editor .swap {
   min-width: 0;
 }
 
@@ -1102,7 +1102,6 @@
   margin: calc(var(--edge-gap) * -1);
 
   > .card {
-    border-top-left-radius: 0;
     box-shadow: 0 6px 16px rgba(var(--shadow-rgb), var(--shadow-a-05, 0.14));
   }
 }
@@ -1596,7 +1595,7 @@
     padding: 0;
   }
 
-  .tab-telas .deck .deck-body {
+  .tab-telas .deck-body {
     display: none;
   }
 

@@ -218,6 +218,7 @@ export interface BioData {
         </nav>
       }
 
+      @if (!bare()) {
       <footer class="dock">
         <button type="button" class="dock-btn" (click)="share.emit(); bounce($event)" [attr.aria-label]="i18n.t('bio.shareAria')">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l4 4h-3v8h-2V7H8l4-4zm-7 9h2v7h10v-7h2v9H5v-9z"/></svg>
@@ -227,6 +228,7 @@ export interface BioData {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7V5a2 2 0 012-2h9a2 2 0 012 2v9a2 2 0 01-2 2h-2v-2h2V5h-9v2H8zm-3 2h9a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2v-9a2 2 0 012-2zm0 2v9h9v-9H5z"/></svg>
         </button>
       </footer>
+      }
     </div>
 
     @if (opened(); as link) {
@@ -266,6 +268,34 @@ export class BioScreen {
   readonly data = input.required<BioData>();
   readonly editable = input(false);
   readonly bare = input(false);
+  private flipTiles(): void {
+    const tiles = this.host.nativeElement.querySelectorAll<HTMLElement>('.tile[data-id]');
+    const reduzido = this.motion.reducedMotion();
+    tiles.forEach((el) => {
+      const id = el.dataset['id'];
+      if (!id) return;
+      const agora = el.getBoundingClientRect();
+      const antes = this.tileRects.get(id);
+      this.tileRects.set(id, agora);
+      if (reduzido || !antes || agora.width === 0 || agora.height === 0) return;
+      const dx = antes.left - agora.left;
+      const dy = antes.top - agora.top;
+      const sx = antes.width / agora.width;
+      const sy = antes.height / agora.height;
+      if (Math.abs(dx) < 1.5 && Math.abs(dy) < 1.5 && Math.abs(sx - 1) < 0.02 && Math.abs(sy - 1) < 0.02) return;
+      animate(el, {
+        translateX: [dx, 0],
+        translateY: [dy, 0],
+        scaleX: [sx, 1],
+        scaleY: [sy, 1],
+        duration: 520,
+        ease: spring({ stiffness: 190, damping: 24, mass: 1 }),
+      });
+    });
+  }
+
+  private readonly tileRects = new Map<string, DOMRect>();
+  private lastTileSizes = '';
   readonly lockScroll = input(false);
   readonly dragDelay = { touch: 180, mouse: 0 };
   readonly linkOpen = output<PublicLink>();
@@ -344,6 +374,18 @@ export class BioScreen {
       const link = this.opened();
       untracked(() => {
         if (link) this.animateOpen();
+      });
+    });
+
+    afterRenderEffect(() => {
+      const sizes = this.data().links.map((l) => l.id + ':' + l.tileSize).join('|');
+      untracked(() => {
+        if (sizes === this.lastTileSizes) {
+          this.flipTiles();
+          return;
+        }
+        this.lastTileSizes = sizes;
+        this.flipTiles();
       });
     });
   }

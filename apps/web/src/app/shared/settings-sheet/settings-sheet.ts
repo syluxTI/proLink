@@ -1,8 +1,8 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, output } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { animate, spring } from 'animejs';
 import { closeSheet, openSheet } from '../motion/sheet-anim';
+import { SheetDrag } from '../motion/sheet-drag';
 import { ReferralsService } from '../../core/api/referrals.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { ConsentService } from '../../core/consent/consent.service';
@@ -10,9 +10,6 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { LocalizedRoutes } from '../../core/i18n/localized-routes';
 import { MotionService } from '../../core/motion/motion';
 import { ProfileViewIntent } from '../../core/ui/profile-view.intent';
-
-const DISMISS_RATIO = 0.28;
-const FLICK_VELOCITY = 0.55;
 
 @Component({
   selector: 'app-settings-sheet',
@@ -45,11 +42,14 @@ export class SettingsSheet {
   private readonly document = inject(DOCUMENT);
   private readonly motion = inject(MotionService);
 
-  private dragging = false;
-  private pointer = 0;
-  private offset = 0;
-  private startedAt = 0;
   private closing = false;
+
+  readonly drag = new SheetDrag({
+    sheet: () => this.sheet,
+    scrim: () => this.scrim,
+    close: () => this.dismiss(),
+    reducedMotion: () => this.motion.reducedMotion(),
+  });
 
   constructor() {
     afterNextRender(() => {
@@ -92,48 +92,6 @@ export class SettingsSheet {
       return;
     }
     closeSheet(scrim, sheet, done);
-  }
-
-  onPointerDown(event: PointerEvent): void {
-    if (this.closing || event.button !== 0) return;
-    const sheet = this.sheet;
-    if (!sheet) return;
-    this.dragging = true;
-    this.pointer = event.clientY;
-    this.offset = 0;
-    this.startedAt = performance.now();
-    sheet.style.transition = 'none';
-    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
-  }
-
-  onPointerMove(event: PointerEvent): void {
-    if (!this.dragging) return;
-    const sheet = this.sheet;
-    if (!sheet) return;
-    const delta = event.clientY - this.pointer;
-    this.offset = delta > 0 ? delta : delta * 0.22;
-    sheet.style.transform = `translateY(${this.offset}px)`;
-  }
-
-  onPointerUp(): void {
-    if (!this.dragging) return;
-    this.dragging = false;
-    const sheet = this.sheet;
-    if (!sheet) return;
-    const elapsed = Math.max(1, performance.now() - this.startedAt);
-    const velocity = this.offset / elapsed;
-    const threshold = sheet.getBoundingClientRect().height * DISMISS_RATIO;
-
-    if (this.offset > threshold || velocity > FLICK_VELOCITY) {
-      this.dismiss();
-      return;
-    }
-    animate(sheet, {
-      translateY: '0%',
-      duration: 620,
-      ease: spring({ stiffness: 160, damping: 22, mass: 1 }),
-    });
-    this.offset = 0;
   }
 
   openCredit(): void {

@@ -138,6 +138,10 @@ app-premium-gate {
   gap: 8px;
 }
 
+.duo-colors.title-colors {
+  margin-bottom: 16px;
+}
+
 .color-chip {
   position: relative;
   display: flex;
@@ -173,33 +177,10 @@ app-premium-gate {
   gap: 7px;
 }
 
-.shape-chips {
-  padding: 4px;
-  border-radius: 999px;
-  background: rgba(var(--fg-rgb), 0.05);
-  box-shadow: var(--edge-soft);
-
-  .chip {
-    flex: 1 1 0;
-    min-width: 0;
-    background: none;
-    box-shadow: none;
-  }
-}
-
-.extra-chips {
-  margin-top: 8px;
-
-  .chip.toggle.on {
-    color: var(--text);
-    background: none;
-    box-shadow: 0 0 0 1px var(--border-strong), var(--edge-soft);
-  }
-}
-
 .chip {
   font-size: 12px;
   padding: 8px 13px;
+  border: 1px solid transparent;
   border-radius: 999px;
   color: var(--text-2);
   background: rgba(var(--fg-rgb), 0.05);
@@ -210,7 +191,74 @@ app-premium-gate {
   &.on {
     color: var(--accent-contrast);
     background: var(--text);
+    border-color: var(--text);
     box-shadow: 0 0 0 1px transparent, var(--edge-soft);
+  }
+}
+
+.shape-chips {
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(var(--fg-rgb), 0.05);
+  box-shadow: var(--edge-soft);
+
+  .chip {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 8px 12px;
+    text-align: center;
+  }
+
+  .chip:not(.on) {
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  .chip.on {
+    color: var(--accent-contrast);
+    background: var(--text);
+    border-color: var(--text);
+    box-shadow: 0 0 0 1px rgba(var(--bg-rgb), 0.55), var(--edge-soft);
+    font-weight: 600;
+  }
+}
+
+.extra-chips {
+  margin-top: 8px;
+
+  .chip.toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding-inline-start: 10px;
+    color: var(--text-2);
+    background: rgba(var(--fg-rgb), 0.05);
+    border-color: transparent;
+
+    &::before {
+      content: '';
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      border: 1.5px solid var(--text-3);
+      background: transparent;
+      flex: 0 0 auto;
+      transition: background 0.3s var(--ease), border-color 0.3s var(--ease);
+    }
+  }
+
+  .chip.toggle.on {
+    color: var(--text);
+    background: rgba(var(--fg-rgb), 0.14);
+    border-color: var(--border-strong);
+    box-shadow: 0 0 0 1px var(--border-strong), var(--edge-soft);
+    font-weight: 600;
+
+    &::before {
+      background: var(--text);
+      border-color: var(--text);
+    }
   }
 }
 

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { animate, spring } from 'animejs';
 import { closeSheet, openSheet } from '../../../shared/motion/sheet-anim';
+import { SheetDrag } from '../../../shared/motion/sheet-drag';
 import type { Link } from '../../../core/api/api.types';
 import { EntitlementsService } from '../../../core/entitlements/entitlements.service';
 import { I18nService } from '../../../core/i18n/i18n.service';
@@ -23,8 +23,10 @@ import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
   template: `
     <div class="scrim" (click)="dismiss()"></div>
     <div class="sheet" role="dialog" aria-modal="true" [attr.aria-label]="t('trailer.aria')">
-      <span class="grabber" aria-hidden="true"></span>
-      <div class="head">
+      <header class="handle" (pointerdown)="drag.down($event)" (pointermove)="drag.move($event)" (pointerup)="drag.up($event)" (pointercancel)="drag.up($event)">
+        <span class="grabber" aria-hidden="true"></span>
+      </header>
+      <div class="head drag-zone" (pointerdown)="drag.down($event)" (pointermove)="drag.move($event)" (pointerup)="drag.up($event)" (pointercancel)="drag.up($event)">
         <app-platform-icon [platform]="link().platform" [size]="44" />
         <div>
           <h2>{{ t('trailer.title', { platform: platformText.name(meta()) }) }}</h2>
@@ -135,6 +137,13 @@ export class TrailerSheet {
   });
 
   private fechando = false;
+
+  readonly drag = new SheetDrag({
+    sheet: () => this.host.nativeElement.querySelector('.sheet'),
+    scrim: () => this.host.nativeElement.querySelector('.scrim'),
+    close: () => this.dismiss(),
+    reducedMotion: () => this.motion.reducedMotion(),
+  });
 
   dismiss(): void {
     if (this.fechando) return;

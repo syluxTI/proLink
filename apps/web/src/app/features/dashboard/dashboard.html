@@ -117,7 +117,7 @@
       </section>
 
       <app-account-card class="part-perfil" [displayName]="displayName()" [avatarUrl]="avatarUrl() || null"
-        (avatarChange)="avatarUrl.set($event ?? '')" />
+        (avatarChange)="avatarUrl.set($event ?? '')" (nameChange)="displayName.set($event)" />
 
       <form id="profileForm" class="card block part-perfil" (ngSubmit)="saveProfile()">
         <div class="block-head">
@@ -128,11 +128,6 @@
         </div>
 
         <div class="grid-2">
-          <div class="field">
-            <label for="displayName">{{ t('dashboard.profile.name') }}</label>
-            <input id="displayName" name="displayName" type="text" maxlength="60" required autocomplete="name"
-              [ngModel]="displayName()" (ngModelChange)="displayName.set($event)" />
-          </div>
           <div class="field">
             <label for="username">{{ t('dashboard.profile.url') }}</label>
             <div class="url-field" [class.copied]="urlCopied()">
@@ -178,7 +173,8 @@
 
       </form>
 
-      <div class="actions profile-actions part-perfil" [class.floating]="dirty()">
+      @if (dirty()) {
+      <div class="actions profile-actions part-perfil floating">
         <button type="button" class="btn btn-secondary" (click)="discard()" [disabled]="!dirty() || saving()">{{
           t('common.discard') }}</button>
         <button type="submit" form="profileForm" class="btn btn-primary" appMagnetic [magneticStrength]="0.2"
@@ -186,9 +182,10 @@
           {{ saving() ? t('common.saving') : t('dashboard.profile.save') }}
         </button>
       </div>
+      }
 
       <app-profile-section class="part-planos" [links]="links()" [pageUrl]="pageUrl()" [displayName]="displayName()"
-        (back)="toggleProfileView()" (createVideo)="startAiVideo()">
+        (back)="toggleProfileView()">
         <label class="publish-state" publishSlot [style.--switch-on]="accentColor()">
           <strong>{{ isPublished() ? t('dashboard.profile.publishedOn') : t('dashboard.profile.publishedOff')
             }}</strong>
@@ -210,7 +207,7 @@
           t('dashboard.stats.networks') }}</span></div>
     </div>
 
-    <div class="deck pane pane-redes pane-perfil swap">
+    <div class="deck pane pane-redes pane-perfil">
       <div class="deck-tabs" role="tablist" [attr.aria-label]="t('dashboard.tabs.aria')">
         <span class="deck-marker" [style.--index]="deckIndex()" aria-hidden="true"></span>
         @for (item of decks; track item.key) {
@@ -234,8 +231,7 @@
           </svg>
         </button>
       </div>
-
-      <div class="deck-body" #deckBody>
+      <div class="deck-body swap" #deckBody>
         @if (deck() === 'redes') {
         <ng-container [ngTemplateOutlet]="redesBlock" />
         }
@@ -263,6 +259,26 @@
 
             <div class="field bg-field">
               <label>{{ t('dashboard.profile.background') }}</label>
+              <div class="bg-preview" aria-hidden="true">
+                <app-bio-background [background]="background()" [accent]="accentColor()" [interactive]="false" />
+              </div>
+              <div class="bg-presets">
+                @for (preset of backgroundPresets; track preset.nameKey) {
+                <button type="button" class="preset" [title]="t(preset.nameKey)" [attr.aria-label]="t(preset.nameKey)"
+                  (click)="applyPreset(preset.colors)"
+                  [style.background]="'linear-gradient(135deg,' + preset.colors.join(',') + ')'"></button>
+                }
+              </div>
+              <div class="bg-colors">
+                @for (i of [0, 1, 2]; track i) {
+                <label class="color-chip" [class.muted-chip]="background().style === 'SOLID' && i > 0">
+                  <span class="dot" [style.background]="backgroundColor(i)"></span>
+                  <span>{{ t('dashboard.profile.backgroundColor', { index: i + 1 }) }}</span>
+                  <input type="color" [value]="backgroundColor(i)"
+                    (input)="setBackgroundColor(i, $any($event.target).value)" />
+                </label>
+                }
+              </div>
               <div class="bg-styles" role="radiogroup" [attr.aria-label]="t('dashboard.profile.backgroundStyle')">
                 @for (option of backgroundStyles; track option.value) {
                 <button type="button" role="radio" class="bg-style"
@@ -276,30 +292,10 @@
                 </button>
                 }
               </div>
-              <div class="bg-preview" aria-hidden="true">
-                <app-bio-background [background]="background()" [accent]="accentColor()" [interactive]="false" />
-              </div>
-              <div class="bg-presets">
-                @for (preset of backgroundPresets; track preset.nameKey) {
-                <button type="button" class="preset" [title]="t(preset.nameKey)" [attr.aria-label]="t(preset.nameKey)"
-                  (click)="applyPreset(preset.colors)"
-                  [style.background]="'linear-gradient(135deg,' + preset.colors.join(',') + ')'"></button>
-                }
-              </div>
               @if (background().style === 'IMAGE') {
               <app-image-picker kind="background" [placeholder]="t('dashboard.profile.backgroundImage')"
                 [value]="background().imageUrl" (valueChange)="setBackgroundImage($event ?? '')" />
               }
-              <div class="bg-colors">
-                @for (i of [0, 1, 2]; track i) {
-                <label class="color-chip" [class.muted-chip]="background().style === 'SOLID' && i > 0">
-                  <span class="dot" [style.background]="backgroundColor(i)"></span>
-                  <span>{{ t('dashboard.profile.backgroundColor', { index: i + 1 }) }}</span>
-                  <input type="color" [value]="backgroundColor(i)"
-                    (input)="setBackgroundColor(i, $any($event.target).value)" />
-                </label>
-                }
-              </div>
               <label class="range">
                 <span class="range-head">
                   <svg class="range-icon ang" viewBox="0 0 24 24" aria-hidden="true" [style.--lr-ang]="background().angle + 'deg'">

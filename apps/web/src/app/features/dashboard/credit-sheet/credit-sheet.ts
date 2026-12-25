@@ -1,8 +1,8 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { animate, spring } from 'animejs';
 import { closeSheet, openSheet } from '../../../shared/motion/sheet-anim';
+import { SheetDrag } from '../../../shared/motion/sheet-drag';
 import { ApiErrorService } from '../../../core/api/api-errors';
 import { BillingService } from '../../../core/api/billing.service';
 import { ConsentService } from '../../../core/consent/consent.service';
@@ -26,7 +26,9 @@ type Stage = 'picking' | 'paying' | 'done';
   template: `
     <div class="scrim" (click)="dismiss()"></div>
     <div class="sheet liquid-glass" role="dialog" aria-modal="true" [attr.aria-label]="t('credits.title')">
-      <span class="grabber" aria-hidden="true"></span>
+      <header class="handle" (pointerdown)="drag.down($event)" (pointermove)="drag.move($event)" (pointerup)="drag.up($event)" (pointercancel)="drag.up($event)">
+        <span class="grabber" aria-hidden="true"></span>
+      </header>
 
       @if (stage() === 'done') {
         <div class="done">
@@ -38,7 +40,7 @@ type Stage = 'picking' | 'paying' | 'done';
           <button type="button" class="btn btn-primary" (click)="dismiss()">{{ t('common.done') }}</button>
         </div>
       } @else if (stage() === 'paying' && instructions(); as pix) {
-        <header class="head">
+        <header class="head drag-zone" (pointerdown)="drag.down($event)" (pointermove)="drag.move($event)" (pointerup)="drag.up($event)" (pointercancel)="drag.up($event)">
           <div>
             <p class="eyebrow">{{ t('credits.pay.eyebrow') }}</p>
             <h2>{{ pix.amountLabel }}</h2>
@@ -77,7 +79,7 @@ type Stage = 'picking' | 'paying' | 'done';
           <span class="waiting note soft"><span class="dot"></span> {{ t('billing.pix.waiting') }}</span>
         </footer>
       } @else {
-        <header class="head">
+        <header class="head drag-zone" (pointerdown)="drag.down($event)" (pointermove)="drag.move($event)" (pointerup)="drag.up($event)" (pointercancel)="drag.up($event)">
           <div>
             <p class="eyebrow">{{ t('credits.eyebrow') }}</p>
             <h2>{{ t('credits.title') }}</h2>
@@ -193,6 +195,13 @@ export class CreditSheet {
   });
 
   private fechando = false;
+
+  readonly drag = new SheetDrag({
+    sheet: () => this.host.nativeElement.querySelector('.sheet'),
+    scrim: () => this.host.nativeElement.querySelector('.scrim'),
+    close: () => this.dismiss(),
+    reducedMotion: () => this.motion.reducedMotion(),
+  });
 
   dismiss(): void {
     if (this.fechando) return;

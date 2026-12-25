@@ -104,7 +104,7 @@ export const legalEn: LegalLibrary = {
         heading: 'Plans and prices',
         paragraphs: ['The current amounts are:'],
         bullets: [
-          'Trial: BRL 0.00 for 30 days, with the public page online for the whole period.',
+          'Trial: BRL 0.00 for 7 days, with the public page online for the whole period.',
           'Monthly: BRL 27.00 per month.',
           'Annual: BRL 270.00 per year, with extended customization. Paid traffic credit is not a fixed allowance: it is earned through the referral programme described on the pricing page and in the dashboard.',
         ],

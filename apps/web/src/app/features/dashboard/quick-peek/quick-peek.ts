@@ -7,8 +7,8 @@ import { BioScreen, type BioData } from '../../../shared/bio-screen/bio-screen';
 
 const HINT_KEY = 'loopgate.peekHint';
 const HINT_MS = 5200;
-const OPEN_SPRING = { stiffness: 150, damping: 20, mass: 1 };
-const CLOSE_MS = 240;
+const OPEN_SPRING = { stiffness: 230, damping: 23, mass: 0.9 };
+const CLOSE_MS = 190;
 
 @Component({
   selector: 'app-quick-peek',
@@ -82,7 +82,7 @@ export class QuickPeek {
         { translateY: '0%', scaleX: 1.12, scaleY: 0.88 },
         { translateY: '0%', scaleX: 1, scaleY: 1 },
       ],
-      duration: 880,
+      duration: 620,
       ease: 'outCubic',
     });
   }
@@ -120,7 +120,7 @@ export class QuickPeek {
         opacity: [0, 1],
         scale: [0.42, 1],
         translateY: [26, 0],
-        duration: 760,
+        duration: 430,
         ease: spring(OPEN_SPRING),
       });
     });

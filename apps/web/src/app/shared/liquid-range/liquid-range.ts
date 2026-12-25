@@ -14,13 +14,18 @@ import {
 } from '@angular/core';
 
 const BOUNCE_MS = 320;
+const THUMB_PX = 62;
 
 @Component({
   selector: 'app-liquid-range',
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
+  host: {
+    '[class.lr-glyph]': "glyph() === 'brightness'",
+    '[class.lr-angle]': "glyph() === 'angle'",
+  },
   template: `
-    <div class="slider" #slider [class.no-glyphs]="glyph() === 'none'" [class.is-angle]="glyph() === 'angle'" [style.--lr-ang]="glyphAngle()">
+    <div class="slider" #slider [style.--lr-ang]="glyphAngle()">
       @if (glyph() === 'angle') {
         <span class="glyph-angle" aria-hidden="true">
           <svg viewBox="0 0 34 32">
@@ -40,7 +45,7 @@ const BOUNCE_MS = 320;
           <path d="M12 2.25a.75.75 0 0 1 .75.75v2.25a.75.75 0 0 1-1.5 0V3a.75.75 0 0 1 .75-.75ZM7.5 12a4.5 4.5 0 1 1 9 0 4.5 4.5 0 0 1-9 0ZM18.894 6.166a.75.75 0 0 0-1.06-1.06l-1.591 1.59a.75.75 0 1 0 1.06 1.061l1.591-1.59ZM21.75 12a.75.75 0 0 1-.75.75h-2.25a.75.75 0 0 1 0-1.5H21a.75.75 0 0 1 .75.75ZM17.834 18.894a.75.75 0 0 0 1.06-1.06l-1.59-1.591a.75.75 0 1 0-1.061 1.06l1.59 1.591ZM12 18a.75.75 0 0 1 .75.75V21a.75.75 0 0 1-1.5 0v-2.25A.75.75 0 0 1 12 18ZM7.758 17.303a.75.75 0 0 0-1.061-1.06l-1.591 1.59a.75.75 0 0 0 1.06 1.061l1.591-1.59ZM6 12a.75.75 0 0 1-.75.75H3a.75.75 0 0 1 0-1.5h2.25A.75.75 0 0 1 6 12ZM6.697 7.757a.75.75 0 0 0 1.06-1.06l-1.59-1.591a.75.75 0 0 0-1.061 1.06l1.59 1.591Z" />
         </svg>
       }
-      <div class="knockout" style="touch-action: none;">
+      <div class="knockout" aria-hidden="true">
         <div class="slider__fill"></div>
         <div class="indicator indicator--masked">
           <div class="mask"></div>
@@ -60,7 +65,7 @@ const BOUNCE_MS = 320;
           (input)="onInput()"
           (pointerdown)="onPointerDown($event)"
         />
-        <div class="indicator__liquid">
+        <div class="indicator__liquid" aria-hidden="true">
           <div class="shadow"></div>
           <div class="wrapper">
             <div class="liquids liquids--track">
@@ -87,7 +92,7 @@ export class LiquidRange {
   readonly ariaLabel = input('');
   readonly inputId = input<string | null>(null);
   readonly disabled = input(false);
-  readonly glyph = input<'brightness' | 'angle' | 'none'>('brightness');
+  readonly glyph = input<'brightness' | 'angle' | 'none'>('none');
   readonly valueChange = output<number>();
 
   private readonly document = inject(DOCUMENT);
@@ -127,37 +132,74 @@ export class LiquidRange {
   }
 
   onPointerDown(event: PointerEvent): void {
+    if (this.disabled()) return;
     const slider = this.sliderRef().nativeElement;
     const input = this.inputRef().nativeElement;
-    slider.dataset['active'] = 'true';
-    if (!this.timelined()) this.jumpTo(event, input);
+    const pointerId = event.pointerId;
 
-    const body = this.document.body;
-    const move = (move: PointerEvent) => {
+    event.preventDefault();
+    input.focus({ preventScroll: true });
+    slider.dataset['active'] = 'true';
+    this.jumpTo(event, input);
+
+    try {
+      input.setPointerCapture(pointerId);
+    } catch {
+      /* no pointer capture available */
+    }
+
+    const move = (next: PointerEvent) => {
+      if (next.pointerId !== pointerId) return;
       slider.dataset['sliding'] = 'true';
-      slider.style.setProperty('--delta', String(Math.min(Math.abs(move.movementX), 5)));
+      slider.style.setProperty('--delta', String(Math.min(Math.abs(next.movementX || 0), 5)));
+      this.jumpTo(next, input);
     };
-    const release = () => {
+    const release = (next: PointerEvent) => {
+      if (next.pointerId !== pointerId) return;
       slider.style.setProperty('--delta', '0');
       slider.dataset['sliding'] = 'false';
       slider.dataset['active'] = 'false';
-      body.removeEventListener('pointermove', move);
-      body.removeEventListener('pointerup', release);
-      body.removeEventListener('pointercancel', release);
+      input.removeEventListener('pointermove', move);
+      input.removeEventListener('pointerup', release);
+      input.removeEventListener('pointercancel', release);
+      this.document.removeEventListener('pointerup', release);
+      this.document.removeEventListener('pointercancel', release);
+      try {
+        input.releasePointerCapture(pointerId);
+      } catch {
+        /* capture already released */
+      }
     };
-    body.addEventListener('pointermove', move);
-    body.addEventListener('pointerup', release);
-    body.addEventListener('pointercancel', release);
+
+    input.addEventListener('pointermove', move);
+    input.addEventListener('pointerup', release);
+    input.addEventListener('pointercancel', release);
+    this.document.addEventListener('pointerup', release);
+    this.document.addEventListener('pointercancel', release);
   }
 
   private jumpTo(event: PointerEvent, input: HTMLInputElement): void {
-    const { left, top, height, width } = input.getBoundingClientRect();
-    const vertical = height > width;
-    const range = Number(input.max) - Number(input.min);
-    const ratio = vertical ? (event.y - top) / height : (event.x - left) / width;
-    input.value = String(Number(input.min) + Math.floor(range * ratio));
+    const { left, width } = input.getBoundingClientRect();
+    if (width <= 0) return;
+    const min = Number(input.min);
+    const max = Number(input.max);
+    const step = Number(input.step) || 1;
+    const thumb = Math.min(THUMB_PX, width);
+    const span = width - thumb;
+    const ratio = span > 0 ? (event.clientX - left - thumb / 2) / span : 0;
+    const clamped = Math.min(1, Math.max(0, ratio));
+    const raw = min + (max - min) * clamped;
+    const decimals = (String(step).split('.')[1] ?? '').length;
+    const snapped = Math.min(max, Math.max(min, min + Math.round((raw - min) / step) * step));
+    const next = Number(snapped.toFixed(decimals));
+    if (input.value === String(next)) {
+      this.paint();
+      return;
+    }
+    input.value = String(next);
     this.paint();
-    this.valueChange.emit(Number(input.value));
+    this.bounce(input);
+    this.valueChange.emit(next);
   }
 
   private paint(): void {

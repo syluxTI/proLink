@@ -56,6 +56,7 @@ const DECK_ORDER: DeckKey[] = ['redes', 'perfil', 'galeria', 'visual'];
 
 const COPIED_MS = 1800;
 const STUDIO_SCROLL_OFFSET = 118;
+const ANGLE_STYLES: BackgroundStyle[] = ['GRADIENT', 'DUOTONE', 'WAVES', 'OPART', 'GLASS', 'GRAIN', 'HALFTONE', 'KRAFT', 'AURORA', 'GRID', 'LOWPOLY', 'ISOMETRIC'];
 
 @Component({
   selector: 'app-dashboard',
@@ -167,7 +168,14 @@ export class Dashboard {
   readonly focusSlot = signal<string | null>(null);
   readonly guideOpen = signal(false);
   readonly activeModel = signal<string | null>(null);
-  readonly backgroundStyles = BACKGROUND_STYLES;
+  readonly backgroundStyles = [...BACKGROUND_STYLES].sort((a, b) => {
+    const pesoA = ANGLE_STYLES.indexOf(a.value);
+    const pesoB = ANGLE_STYLES.indexOf(b.value);
+    if (pesoA === pesoB) return 0;
+    if (pesoA === -1) return 1;
+    if (pesoB === -1) return -1;
+    return pesoA - pesoB;
+  });
   readonly backgroundPresets = BACKGROUND_PRESETS;
   private layoutTimer: ReturnType<typeof setTimeout> | null = null;
   private openProfileOnLoad = false;
@@ -276,7 +284,7 @@ export class Dashboard {
     if (rows.length > 0) {
       animate(rows, { opacity: [0, 1], translateX: [-14, 0], delay: stagger(50, { start: 150 }), duration: 600, ease: 'outCubic' });
     }
-    const stack = root.querySelectorAll('.editor > .swap .stack > *');
+    const stack = root.querySelectorAll('.editor .swap .stack > *');
     if (stack.length > 0) {
       animate(stack, { opacity: [0, 1], translateY: [20, 0], delay: stagger(60, { start: 120 }), duration: 700, ease: 'outCubic' });
     }
@@ -346,7 +354,7 @@ export class Dashboard {
     const gsap = this.motion.gsap;
     const reduced = this.motion.reducedMotion();
     try {
-      const leaving = Array.from(root.querySelectorAll('.editor > .swap'));
+      const leaving = Array.from(root.querySelectorAll('.editor .swap'));
       if (!reduced && leaving.length > 0) {
         await gsap.to(leaving, {
           opacity: 0,
@@ -358,6 +366,10 @@ export class Dashboard {
         });
       }
       if (on) this.tab.set('perfil');
+      else {
+        this.deck.set('redes');
+        this.tab.set('telas');
+      }
       this.profileView.set(on);
       this.document.defaultView?.scrollTo({ top: 0, behavior: 'smooth' });
       afterNextRender(() => this.swapIn(on), { injector: this.injector });
@@ -369,7 +381,7 @@ export class Dashboard {
   private swapIn(forward: boolean): void {
     const root = this.host.nativeElement;
     const gsap = this.motion.gsap;
-    const entering = Array.from(root.querySelectorAll('.editor > .swap'));
+    const entering = Array.from(root.querySelectorAll('.editor .swap'));
     if (entering.length === 0) return;
     if (this.motion.reducedMotion()) {
       gsap.set(entering, { opacity: 1, clearProps: 'transform' });
@@ -380,7 +392,7 @@ export class Dashboard {
       { opacity: 0, y: forward ? 36 : -36, scale: 0.97 },
       { opacity: 1, y: 0, scale: 1, duration: 1, ease: 'power3.out', stagger: { each: 0.09 }, clearProps: 'transform' },
     );
-    const inner = Array.from(root.querySelectorAll('.editor > .swap .stack > *, .editor > .swap .stat'));
+    const inner = Array.from(root.querySelectorAll('.editor .swap .stack > *, .editor .swap .stat'));
     if (inner.length > 0) {
       gsap.fromTo(
         inner,
@@ -388,19 +400,6 @@ export class Dashboard {
         { opacity: 1, y: 0, duration: 0.8, delay: 0.14, ease: 'power3.out', stagger: 0.055, clearProps: 'transform' },
       );
     }
-  }
-
-  startAiVideo(): void {
-    const list = this.links();
-    if (list.length === 0) {
-      this.toast.show(this.t('dashboard.toast.addForAi'));
-      void this.setProfileView(false);
-      this.openEditor();
-      return;
-    }
-    const target = list.find((l) => l.trailer?.status !== 'READY') ?? list[0]!;
-    this.openTrailer(target);
-    void this.generateTrailer(target.trailer?.notes ?? '', 'hype');
   }
 
   openEditor(link: Link | null = null): void {

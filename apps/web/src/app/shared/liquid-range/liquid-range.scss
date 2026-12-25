@@ -1,24 +1,20 @@
 app-liquid-range {
   display: block;
   width: 100%;
+  min-width: 0;
   color-scheme: light dark;
+}
+
+app-liquid-range.lr-glyph {
   padding-inline: 52px 76px;
 }
 
-app-liquid-range .slider.no-glyphs {
-  margin-inline: -52px -76px;
+app-liquid-range.lr-angle {
+  padding-inline: 48px 0;
 }
 
 app-liquid-range.flush {
   padding-inline: 0;
-}
-
-app-liquid-range.flush .slider.no-glyphs {
-  margin-inline: 0;
-}
-
-app-liquid-range .slider.is-angle {
-  margin-inline: -8px -68px;
 }
 
 :root[data-theme='light'] app-liquid-range {
@@ -31,7 +27,8 @@ app-liquid-range .slider.is-angle {
 
 app-liquid-range {
   .slider {
-    --width: var(--lr-width, 300);
+    --width: var(--lr-width, 1000);
+    --thumb: 62px;
     --height: 2.625rem;
     --height: 50;
     --border: 0px;
@@ -45,8 +42,9 @@ app-liquid-range {
     display: flex;
     border-radius: 12px;
     color: white;
-    width: min(calc(var(--width) * 1px), 100%);
-    max-width: calc(100vw - 2rem);
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     align-items: center;
   }
 
@@ -144,19 +142,56 @@ app-liquid-range {
     translate: calc(var(--slider-complete) * 1cqi) 0%;
   }
 
-  .slider input {
-    width: 100%;
+  .slider input[type='range'] {
     position: absolute;
-    left: 50%;
-    translate: -50% 0;
-    opacity: 0;
-  }
-
-  .slider [type='range'] {
-    height: calc(var(--height) * 1px);
+    inset: 0;
+    left: 0;
+    translate: none;
+    width: 100%;
+    height: 100%;
+    min-height: calc(var(--height) * 1px);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
     outline: none;
     opacity: 0;
     z-index: 99999;
+    pointer-events: auto;
+    touch-action: pan-y;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .slider input[type='range']::-webkit-slider-runnable-track {
+    height: 100%;
+    border: 0;
+    background: transparent;
+  }
+
+  .slider input[type='range']::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: var(--thumb);
+    height: 100%;
+    border: 0;
+    border-radius: 100px;
+    background: transparent;
+  }
+
+  .slider input[type='range']::-moz-range-track {
+    height: 100%;
+    border: 0;
+    background: transparent;
+  }
+
+  .slider input[type='range']::-moz-range-thumb {
+    width: var(--thumb);
+    height: 100%;
+    border: 0;
+    border-radius: 100px;
+    background: transparent;
   }
 
   .slider:has(:focus-visible) {
@@ -170,7 +205,18 @@ app-liquid-range {
 
   .slider [type='range']:active {
     cursor: -webkit-grabbing;
-    cursor: none;
+  }
+
+  .slider > svg,
+  .glyph-angle,
+  .glyph-angle *,
+  .knockout,
+  .knockout *,
+  .indicator,
+  .indicator *,
+  .indicator__liquid,
+  .indicator__liquid * {
+    pointer-events: none;
   }
 
   .knockout {

@@ -7,9 +7,32 @@ import { PreviewService, type LinkPreview } from '../trailers/preview.service.js
 import { TrailerService } from '../trailers/trailer.service.js';
 import { Prisma as PrismaNs, type Prisma } from '../generated/prisma/client.js';
 import { BillingService } from '../billing/billing.service.js';
+import { EntitlementsService } from '../billing/entitlements.service.js';
 import { SocialCoverService } from '../social/social-cover.service.js';
 
 const MAX_LINKS = 50;
+
+const DEFAULT_TILE_SIZE = 'S';
+
+interface LinkVisuals {
+  tileSize: string;
+  coverUrl: string | null;
+  coverType: string | null;
+  coverMuted: boolean;
+}
+
+export function premiumLinkVisualChanges(
+  dto: Pick<UpdateLinkDto, 'tileSize' | 'coverUrl' | 'coverType' | 'coverMuted'>,
+  current: LinkVisuals,
+): string[] {
+  const changed: string[] = [];
+  if (dto.tileSize !== undefined && dto.tileSize !== current.tileSize) changed.push('tileSize');
+  const nextCover = dto.coverUrl === undefined ? current.coverUrl : (dto.coverUrl || null);
+  if (nextCover !== current.coverUrl && nextCover !== null) changed.push('coverUrl');
+  if (dto.coverType !== undefined && dto.coverType !== current.coverType && nextCover !== null) changed.push('coverType');
+  if (dto.coverMuted !== undefined && dto.coverMuted !== current.coverMuted && nextCover !== null) changed.push('coverMuted');
+  return changed;
+}
 
 @Injectable()
 export class LinksService {
@@ -18,6 +41,7 @@ export class LinksService {
     private readonly previews: PreviewService,
     private readonly trailers: TrailerService,
     private readonly billing: BillingService,
+    private readonly entitlements: EntitlementsService,
     private readonly covers: SocialCoverService,
   ) {}
 
@@ -33,6 +57,10 @@ export class LinksService {
   async create(userId: string, dto: CreateLinkDto) {
     const profile = await this.requireProfile(userId);
     await this.billing.assertCanAddLink(userId, await this.prisma.link.count({ where: { profileId: profile.id } }));
+    const blank: LinkVisuals = { tileSize: DEFAULT_TILE_SIZE, coverUrl: null, coverType: null, coverMuted: true };
+    if (premiumLinkVisualChanges(dto, blank).length > 0) {
+      await this.entitlements.assert(userId, 'VISUAL_EDITING');
+    }
     const resolved = this.resolve(dto.platform, dto);
     const preview = await this.previews.fetchPreview(resolved.url);
     const link = await this.prisma.$transaction(async (tx) => {
@@ -70,6 +98,9 @@ export class LinksService {
     const current = await this.prisma.link.findFirst({ where: { id: linkId, profileId: profile.id } });
     if (!current) {
       throw new NotFoundException('Link not found');
+    }
+    if (premiumLinkVisualChanges(dto, current).length > 0) {
+      await this.entitlements.assert(userId, 'VISUAL_EDITING');
     }
     const platform = dto.platform ?? current.platform;
     const needsResolve = dto.platform !== undefined || dto.url !== undefined || dto.handle !== undefined;
