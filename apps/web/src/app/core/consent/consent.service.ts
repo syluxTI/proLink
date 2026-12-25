@@ -31,6 +31,7 @@ const CONSENT_VERSION = 1;
 const PIXEL_ID = '1601100971820290';
 const PIXEL_SCRIPT = 'https://connect.facebook.net/en_US/fbevents.js';
 const ADS_CONVERSION = 'AW-18648562903/ldoACInDhNQdENf5qbxF';
+const ADS_VISIT_CONVERSION = 'AW-18648562903/XfdNCOPg5tQdENf5qbxF';
 
 const NONE: ConsentChoice = { analytics: false, ads: false };
 const ALL: ConsentChoice = { analytics: true, ads: true };
@@ -89,6 +90,30 @@ export class ConsentService {
   gaClientId(): string | null {
     const raw = this.document.cookie ?? '';
     const match = /(?:^|;\s*)_ga=GA\d+\.\d+\.([\d]+\.[\d]+)/.exec(raw);
+    return match?.[1] ?? null;
+  }
+
+  reportClientVisit(visit: { username: string; reference: string }): void {
+    this.gtag('event', 'conversion', {
+      send_to: ADS_VISIT_CONVERSION,
+      value: 1,
+      currency: 'BRL',
+      transaction_id: visit.reference,
+    });
+    this.push({
+      event: 'loopgate_client_visit',
+      username: visit.username,
+      transaction_id: visit.reference,
+    });
+  }
+
+  readGclid(): string | null {
+    const view = this.view;
+    if (!view) return null;
+    const fromUrl = new URL(view.location.href).searchParams.get('gclid');
+    if (fromUrl) return fromUrl;
+    const raw = this.document.cookie ?? '';
+    const match = /(?:^|;\s*)_gcl_aw=GCL\.\d+\.([^;]+)/.exec(raw);
     return match?.[1] ?? null;
   }
 

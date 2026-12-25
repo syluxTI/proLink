@@ -104,6 +104,8 @@ const REVIEW_LIMIT = 100;
 
 type ReviewCampaign = Prisma.CampaignGetPayload<{ select: typeof reviewSelect }>;
 
+type ViewCandidate = Omit<LaunchCandidate, 'channels'> & { channels: { channel: AdChannel; active: boolean }[] };
+
 interface BriefingFields {
   city: string | null;
   region: string | null;
@@ -483,7 +485,7 @@ export class CampaignsService {
     };
   }
 
-  private view<T extends LaunchCandidate & { channels: { channel: AdChannel; active: boolean }[] }>(campaign: T) {
+  private view<T extends ViewCandidate>(campaign: T) {
     const present = new Set(campaign.channels.map((channel) => channel.channel));
     const channels = [
       ...campaign.channels,

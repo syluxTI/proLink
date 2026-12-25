@@ -43,9 +43,12 @@
   var WORD_DELAY = 1360;
   var WORD_MS = 820;
   var MIN_MS = 2400;
-  var COVER_MS = 780;
+  var LENGTH_MS = 500;
+  var COVER_MS = 960;
   var FADE_MS = 340;
   var CAP_MS = 7000;
+  var LEAN = 9.9;
+  var ORIGINS = ['5.65px 14px', '15.3px 14px', '23.45px 14px'];
 
   var doc = document;
   var root = doc.documentElement;
@@ -194,21 +197,49 @@
       return;
     }
     for (var i = 0; i < idles.length; i++) idles[i].cancel();
-    mark.animate([{ transform: 'rotate(0deg) scale(1)' }, { transform: 'rotate(-6deg) scale(150)' }], {
-      duration: COVER_MS,
-      fill: 'forwards',
-      easing: 'cubic-bezier(0.62, 0, 0.84, 0.18)',
-    });
+
+    var box = mark.getBoundingClientRect();
+    var tall = Math.max(1, window.innerHeight || doc.documentElement.clientHeight || 1);
+    var wide = Math.max(1, window.innerWidth || doc.documentElement.clientWidth || 1);
+    var stretch = Math.max(8, Math.ceil((tall * 2.6) / Math.max(1, box.height)));
+    var spread = Math.max(14, Math.ceil((wide * 2.4) / Math.max(1, box.width * (5.1 / 30))));
+    var widenAt = LENGTH_MS / COVER_MS;
+
+    mark.animate(
+      [
+        { transform: 'rotate(' + LEAN + 'deg) scaleY(1) rotate(' + -LEAN + 'deg)', easing: 'cubic-bezier(0.34, 0.44, 0.22, 1)' },
+        { transform: 'rotate(' + LEAN + 'deg) scaleY(' + stretch + ') rotate(' + -LEAN + 'deg)', offset: widenAt, easing: 'linear' },
+        { transform: 'rotate(' + LEAN + 'deg) scaleY(' + stretch + ') rotate(' + -LEAN + 'deg)', offset: 1 },
+      ],
+      { duration: COVER_MS, fill: 'forwards', easing: 'linear' },
+    );
+
+    for (var b = 0; b < blades.length; b++) {
+      blades[b].animate(
+        [
+          { transform: lean(1), transformOrigin: ORIGINS[b], offset: 0, easing: 'linear' },
+          { transform: lean(1.06), transformOrigin: ORIGINS[b], offset: widenAt, easing: 'cubic-bezier(0.5, 0, 0.72, 0.46)' },
+          { transform: lean(spread), transformOrigin: ORIGINS[b], offset: 1 },
+        ],
+        { duration: COVER_MS, fill: 'forwards', easing: 'linear' },
+      );
+    }
+
     word.animate([{ opacity: 1, transform: 'translateX(0px)' }, { opacity: 0, transform: 'translateX(-14px)' }], {
-      duration: 360,
+      duration: 320,
       fill: 'forwards',
       easing: 'ease-in',
     });
-    flood.animate([{ opacity: 0 }, { opacity: 0, offset: 0.72 }, { opacity: 1 }], {
+
+    flood.animate([{ opacity: 0, easing: 'linear' }, { opacity: 0, offset: 0.9, easing: 'linear' }, { opacity: 1 }], {
       duration: COVER_MS,
       fill: 'forwards',
       easing: 'linear',
     });
+  }
+
+  function lean(amount) {
+    return 'rotate(' + LEAN + 'deg) scaleX(' + amount + ') rotate(' + -LEAN + 'deg)';
   }
 
   function preloadFont() {

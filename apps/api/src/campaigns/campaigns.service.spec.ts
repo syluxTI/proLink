@@ -1,5 +1,7 @@
+import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CampaignsService } from './campaigns.service.js';
+import type { SaveCampaignDto } from './dto/campaign.dto.js';
 import type { CreditsService } from '../credits/credits.service.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
 import type { RendersService } from '../renders/renders.service.js';
@@ -17,11 +19,28 @@ type PrismaMock = {
     update: ReturnType<typeof vi.fn>;
     updateMany: ReturnType<typeof vi.fn>;
   };
+  campaignChannel: {
+    upsert: ReturnType<typeof vi.fn>;
+  };
+  $transaction: ReturnType<typeof vi.fn>;
 };
 
 const CHANNELS = [
   { channel: 'GOOGLE_ADS', active: true, objective: 'TRAFFIC', interests: ['business'], utm: true, utmCampaign: null, ga4Id: null, googleAdsId: null, metaPixelId: null },
 ];
+
+const GENERATED_COPY = {
+  headlines: ['Studio Ana', 'Design que vende', 'Projetos sob medida'],
+  longHeadlines: ['Projetos de interiores sob medida para a sua casa'],
+  descriptions: ['Atendimento em São Paulo e região.', 'Agende uma visita sem compromisso.'],
+  businessName: 'Studio Ana',
+};
+
+const IMAGE_ASSETS = {
+  marketing: 'https://cdn.sylux.app/camp-1/marketing.jpg',
+  square: 'https://cdn.sylux.app/camp-1/square.jpg',
+  logo: 'https://cdn.sylux.app/camp-1/logo.png',
+};
 
 function campaignRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -39,8 +58,17 @@ function campaignRow(overrides: Record<string, unknown> = {}) {
     ageMax: 45,
     adCopy: 'Conheça a minha página',
     aiCopyAllowed: false,
+    businessName: 'Studio Ana',
+    finalUrl: 'https://ana.example.com/promo',
+    searchThemes: ['design de interiores'],
+    assetsReadyAt: new Date('2026-12-20T08:00:00Z'),
+    generatedCopy: GENERATED_COPY,
+    imageAssets: IMAGE_ASSETS,
     authorizedAt: new Date('2026-12-20T09:00:00Z'),
-    authorizationVersion: 'v1',
+    authorizationVersion: 'v2',
+    policyAcceptedAt: new Date('2026-12-20T09:00:00Z'),
+    imageRightsAcceptedAt: new Date('2026-12-20T09:00:00Z'),
+    spendAuthorizedAt: new Date('2026-12-20T09:00:00Z'),
     startsAt: new Date('2026-12-26T00:00:00Z'),
     endsAt: new Date('2027-01-10T00:00:00Z'),
     reviewNote: null,
@@ -80,6 +108,8 @@ describe('CampaignsService review', () => {
         update: vi.fn(async () => campaignRow()),
         updateMany: vi.fn(async () => ({ count: 1 })),
       },
+      campaignChannel: { upsert: vi.fn(async () => undefined) },
+      $transaction: vi.fn(async (run: (tx: PrismaMock) => Promise<unknown>) => run(prisma)),
     };
     credits = {
       release: vi.fn(async () => undefined),
@@ -241,5 +271,132 @@ describe('CampaignsService review', () => {
     prisma.campaign.findFirst.mockResolvedValue(campaignRow({ adCopy: null, aiCopyAllowed: true }));
 
     await expect(service.submit('user-1')).resolves.toMatchObject({ id: 'camp-1' });
+  });
+
+  it('refuses to submit without the three consents of the current term and answers the pending list', async () => {
+    prisma.campaign.findFirst.mockResolvedValue(campaignRow({ imageRightsAcceptedAt: null, spendAuthorizedAt: null }));
+
+    const error = await service.submit('user-1').catch((caught: BadRequestException) => caught);
+
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).getStatus()).toBe(400);
+    expect((error as BadRequestException).getResponse()).toMatchObject({
+      missing: [
+        'Declare que você detém os direitos das imagens e dos vídeos que enviou.',
+        'Confirme que o orçamento contratado é gasto em mídia e não é reembolsável depois de veiculado.',
+      ],
+    });
+    expect(credits.hold).not.toHaveBeenCalled();
+  });
+
+  it('refuses to submit a campaign signed only on the old version of the term', async () => {
+    prisma.campaign.findFirst.mockResolvedValue(
+      campaignRow({ authorizationVersion: 'v1', policyAcceptedAt: null, imageRightsAcceptedAt: null, spendAuthorizedAt: null }),
+    );
+
+    await expect(service.submit('user-1')).rejects.toThrow(/autorização de veiculação/);
+    expect(credits.hold).not.toHaveBeenCalled();
+  });
+
+  it('refuses to submit without the landing page and the business name', async () => {
+    prisma.campaign.findFirst.mockResolvedValue(campaignRow({ finalUrl: null, businessName: null }));
+
+    await expect(service.submit('user-1')).rejects.toThrow(/página de destino/);
+  });
+
+  it('refuses to submit without the approved copy and the three image formats', async () => {
+    prisma.campaign.findFirst.mockResolvedValue(campaignRow({ generatedCopy: null, imageAssets: null }));
+
+    const error = await service.submit('user-1').catch((caught: BadRequestException) => caught);
+
+    expect((error as BadRequestException).getResponse()).toMatchObject({
+      missing: [
+        'Aprove os textos do anúncio: pelo menos 3 títulos, 1 título longo e 2 descrições.',
+        'Escolha as imagens do anúncio nos três formatos: paisagem, quadrada e logo.',
+      ],
+    });
+  });
+
+  it('reads back what is still missing for the front to draw the step by step', async () => {
+    prisma.campaign.findFirst.mockResolvedValue(campaignRow({ status: 'DRAFT', finalUrl: null }));
+
+    const readiness = await service.readiness('user-1');
+
+    expect(readiness).toMatchObject({
+      ready: false,
+      missing: ['Informe a página de destino do anúncio com uma URL http ou https.'],
+      authorizationRequired: 'v2',
+      consents: { serving: true, imageRights: true, spend: true },
+    });
+    expect(readiness.authorizationTerm.clauses).toHaveLength(3);
+  });
+
+  it('persists the Performance Max fields and stamps assetsReadyAt once the assets are complete', async () => {
+    prisma.campaign.findFirst.mockResolvedValue(
+      campaignRow({ status: 'DRAFT', assetsReadyAt: null, generatedCopy: null, imageAssets: null }),
+    );
+
+    await service.save('user-1', {
+      budgetCents: 9000,
+      aiCopyAllowed: false,
+      businessName: 'Studio Ana',
+      finalUrl: 'https://ana.example.com/promo',
+      searchThemes: ['design de interiores', '  marcenaria  ', '   '],
+      generatedCopy: GENERATED_COPY,
+      imageAssets: IMAGE_ASSETS,
+      channels: [],
+    } as unknown as SaveCampaignDto);
+
+    const { data } = prisma.campaign.update.mock.calls[0][0];
+    expect(data).toMatchObject({
+      businessName: 'Studio Ana',
+      finalUrl: 'https://ana.example.com/promo',
+      searchThemes: ['design de interiores', 'marcenaria'],
+      generatedCopy: GENERATED_COPY,
+      imageAssets: IMAGE_ASSETS,
+    });
+    expect(data.assetsReadyAt).toBeInstanceOf(Date);
+  });
+
+  it('keeps the assets untouched when the step by step saves without them and clears the ready stamp when they are dropped', async () => {
+    prisma.campaign.findFirst.mockResolvedValue(campaignRow({ status: 'DRAFT' }));
+
+    await service.save('user-1', { budgetCents: 9000, aiCopyAllowed: false, channels: [] } as unknown as SaveCampaignDto);
+    const kept = prisma.campaign.update.mock.calls[0][0].data;
+    expect(kept).not.toHaveProperty('generatedCopy');
+    expect(kept.assetsReadyAt).toEqual(new Date('2026-12-20T08:00:00Z'));
+
+    prisma.campaign.update.mockClear();
+    await service.save('user-1', {
+      budgetCents: 9000,
+      aiCopyAllowed: false,
+      imageAssets: null,
+      channels: [],
+    } as unknown as SaveCampaignDto);
+    const dropped = prisma.campaign.update.mock.calls[0][0].data;
+    expect(dropped.assetsReadyAt).toBeNull();
+  });
+
+  it('records the three consents separately and revokes all of them at once', async () => {
+    prisma.campaign.findFirst.mockResolvedValue(
+      campaignRow({ status: 'DRAFT', policyAcceptedAt: null, imageRightsAcceptedAt: null, spendAuthorizedAt: null }),
+    );
+
+    await service.authorize('user-1', { accepted: true, imageRights: true, spend: false, version: 'v2' });
+    const accepted = prisma.campaign.update.mock.calls[0][0].data;
+    expect(accepted.authorizationVersion).toBe('v2');
+    expect(accepted.policyAcceptedAt).toBeInstanceOf(Date);
+    expect(accepted.imageRightsAcceptedAt).toBeInstanceOf(Date);
+    expect(accepted.spendAuthorizedAt).toBeNull();
+
+    prisma.campaign.update.mockClear();
+    await service.authorize('user-1', { accepted: false, version: 'v2' });
+    expect(prisma.campaign.update.mock.calls[0][0].data).toEqual({
+      authorizedAt: null,
+      authorizationVersion: null,
+      policyAcceptedAt: null,
+      imageRightsAcceptedAt: null,
+      spendAuthorizedAt: null,
+    });
   });
 });
