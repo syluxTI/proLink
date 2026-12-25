@@ -17,7 +17,7 @@ import { PaymentsPulse } from '../payments/payments.pulse.js';
 import { ReferralsService } from '../referrals/referrals.service.js';
 import { buildWelcomeMail } from '../mail/templates/welcome.js';
 import { formatBrl, planCatalog, type PlanDefinition, type PlanEntitlements } from './plans.js';
-import { creditCatalog, findCreditPack, type CreditCatalog } from './credits.js';
+import { creditCatalog, estimatedReach, findCreditPack, type CreditCatalog } from './credits.js';
 import { payerKey } from './payer-name.js';
 import { buildPixCode } from './pix-brcode.js';
 import { Ga4Service } from '../analytics/ga4.service.js';
@@ -336,7 +336,7 @@ export class BillingService {
       select: { email: true, name: true },
     });
     if (!user?.email) return;
-    const reach = Math.round((order.creditCents / 100) * this.env.trafficReachPerBrl);
+    const reach = estimatedReach(order.creditCents, this.env.trafficReachPerBrl);
     const sent = await this.mail.send({
       ...buildCreditMail({
         to: user.email,
