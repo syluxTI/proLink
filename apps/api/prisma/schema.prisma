@@ -451,8 +451,17 @@ model Campaign {
   ageMax               Int?
   adCopy               String?
   aiCopyAllowed        Boolean           @default(false)
+  businessName         String?
+  finalUrl             String?
+  searchThemes         String[]
+  assetsReadyAt        DateTime?
+  generatedCopy        Json?
+  imageAssets          Json?
   authorizedAt         DateTime?
   authorizationVersion String?
+  imageRightsAcceptedAt DateTime?
+  policyAcceptedAt      DateTime?
+  spendAuthorizedAt     DateTime?
   startsAt             DateTime?
   endsAt               DateTime?
   timezone             String?

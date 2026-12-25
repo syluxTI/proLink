@@ -4,7 +4,16 @@ import { GOOGLE_OAUTH_TOKEN_URL, validateGoogleAdsEnv, type GoogleAdsEnv } from 
 import { GoogleAdsClient } from './google-ads.client.js';
 import { AdsService, centsToMicros, microsToCents, toFloat, toInt64 } from './ads.service.js';
 import type { GoogleAdsErrorPayload } from './google-ads.errors.js';
-import type { CampaignBudgetOperation, CampaignCreate, CampaignOperation } from './google-ads.types.js';
+import type {
+  AssetGroupAssetOperation,
+  AssetGroupOperation,
+  AssetGroupSignalOperation,
+  AssetOperation,
+  CampaignBudgetOperation,
+  CampaignConversionGoalOperation,
+  CampaignCreate,
+  CampaignOperation,
+} from './google-ads.types.js';
 
 const CUSTOMER = '6090531954';
 const MANAGER = '5628193164';
@@ -69,6 +78,10 @@ function operations(call: Call): CampaignOperation[] {
 
 function budgetOperations(call: Call): CampaignBudgetOperation[] {
   return body(call)['operations'] as CampaignBudgetOperation[];
+}
+
+function ops<TOperation>(call: Call): TOperation[] {
+  return body(call)['operations'] as TOperation[];
 }
 
 async function failure(run: () => Promise<unknown>): Promise<HttpException> {
@@ -566,6 +579,442 @@ describe('AdsService métricas', () => {
     await expect(service().metrics({ startDate: '01/12/2026', endDate: '2026-12-20' })).rejects.toThrow(/YYYY-MM-DD/);
     await expect(service().metrics({ startDate: '2026-12-20', endDate: '2026-12-01' })).rejects.toThrow(/endDate/);
     expect(net.api()).toHaveLength(0);
+  });
+});
+
+const ASSET_GROUP = '77665544';
+const CONVERSION_ACTION = '1122334';
+
+function assetNames(count: number, from = 1_000): string[] {
+  return Array.from({ length: count }, (_value, index) => `customers/${CUSTOMER}/assets/${from + index}`);
+}
+
+function created(names: string[]): { results: { resourceName: string }[] } {
+  return { results: names.map((resourceName) => ({ resourceName })) };
+}
+
+function pmaxDto(overrides: Record<string, unknown> = {}) {
+  return {
+    name: 'LoopGate PMax',
+    dailyBudgetCents: 5_000,
+    finalUrl: 'https://loopgate.com.br/planos',
+    headlines: ['Automatize seu atendimento', 'Mais leads no WhatsApp', 'Teste grátis por 7 dias'],
+    longHeadlines: ['A plataforma que organiza seus leads e responde na hora'],
+    descriptions: ['Centralize os leads do seu time comercial.', 'Integre WhatsApp, e-mail e site em um só painel e acompanhe tudo.'],
+    businessName: 'LoopGate',
+    images: {
+      marketing: [`customers/${CUSTOMER}/assets/900`],
+      squareMarketing: ['901'],
+      logo: ['902'],
+    },
+    ...overrides,
+  } as Parameters<AdsService['createPerformanceMaxCampaign']>[0];
+}
+
+describe('AdsService Performance Max: validação antes de qualquer chamada', () => {
+  const rejects = async (overrides: Record<string, unknown>, matcher: RegExp): Promise<void> => {
+    const net = wire();
+    await expect(service().createPerformanceMaxCampaign(pmaxDto(overrides))).rejects.toThrow(matcher);
+    expect(net.api()).toHaveLength(0);
+  };
+
+  it('exige de 3 a 15 headlines', async () => {
+    await rejects({ headlines: ['Só uma', 'E outra'] }, /de 3 a 15 headlines, mas foram enviadas 2/);
+    await rejects({ headlines: Array.from({ length: 16 }, (_v, i) => `Headline ${i}`) }, /de 3 a 15 headlines, mas foram enviadas 16/);
+  });
+
+  it('recusa headline acima de 30 caracteres', async () => {
+    await rejects(
+      { headlines: ['Automatize seu atendimento', 'Essa headline tem mais de trinta caracteres', 'Teste grátis'] },
+      /headlines\[1\] pode ter no máximo 30 caracteres, mas tem 43/,
+    );
+  });
+
+  it('exige de 1 a 5 long headlines de no máximo 90 caracteres', async () => {
+    await rejects({ longHeadlines: [] }, /de 1 a 5 long headlines, mas foram enviadas 0/);
+    await rejects({ longHeadlines: ['a'.repeat(91)] }, /longHeadlines\[0\] pode ter no máximo 90 caracteres, mas tem 91/);
+  });
+
+  it('exige de 2 a 5 descriptions com a primeira em 60 caracteres e as demais em 90', async () => {
+    await rejects({ descriptions: ['Uma só'] }, /de 2 a 5 descriptions, mas foram enviadas 1/);
+    await rejects({ descriptions: ['a'.repeat(61), 'ok'] }, /descriptions\[0\] pode ter no máximo 60 caracteres, mas tem 61/);
+    await rejects({ descriptions: ['ok', 'a'.repeat(91)] }, /descriptions\[1\] pode ter no máximo 90 caracteres, mas tem 91/);
+  });
+
+  it('exige exatamente 1 business name de no máximo 25 caracteres', async () => {
+    await rejects({ businessName: '   ' }, /exatamente 1 business name/);
+    await rejects({ businessName: 'a'.repeat(26) }, /businessName pode ter no máximo 25 caracteres, mas tem 26/);
+  });
+
+  it('exige pelo menos uma imagem de cada field type que a PMax cobra', async () => {
+    await rejects({ images: { marketing: [], squareMarketing: ['901'], logo: ['902'] } }, /pelo menos 1 imagem MARKETING_IMAGE/);
+    await rejects({ images: { marketing: ['900'], squareMarketing: [], logo: ['902'] } }, /pelo menos 1 imagem SQUARE_MARKETING_IMAGE/);
+    await rejects({ images: { marketing: ['900'], squareMarketing: ['901'], logo: [] } }, /pelo menos 1 imagem LOGO/);
+  });
+
+  it('recusa url final relativa e período invertido', async () => {
+    await rejects({ finalUrl: '/planos' }, /url absoluta/);
+    await rejects({ startDate: '2027-03-01', endDate: '2027-02-01' }, /endDate/);
+  });
+
+  it('recusa ativo de imagem de outra conta', async () => {
+    await rejects({ images: { marketing: ['customers/1234567890/assets/900'], squareMarketing: ['901'], logo: ['902'] } }, /diferente da conta/);
+  });
+});
+
+describe('AdsService Performance Max: montagem do payload', () => {
+  const happyPath = (): { api: () => Call[] } =>
+    wire(
+      json(created([`customers/${CUSTOMER}/campaignBudgets/${BUDGET}`])),
+      json(created([`customers/${CUSTOMER}/campaigns/${CAMPAIGN}`])),
+      json(created(assetNames(7))),
+      json(created([`customers/${CUSTOMER}/assetGroups/${ASSET_GROUP}`])),
+      json(created(Array.from({ length: 10 }, (_v, i) => `customers/${CUSTOMER}/assetGroupAssets/${ASSET_GROUP}~${i}`))),
+      json(created([`customers/${CUSTOMER}/assetGroupSignals/${ASSET_GROUP}~1`, `customers/${CUSTOMER}/assetGroupSignals/${ASSET_GROUP}~2`])),
+      json({ results: [{ conversionAction: { id: CONVERSION_ACTION, category: 'PURCHASE', origin: 'WEBSITE' } }] }),
+      json(created([`customers/${CUSTOMER}/campaignConversionGoals/${CAMPAIGN}~PURCHASE~WEBSITE`])),
+      json(created([`customers/${CUSTOMER}/assetGroups/${ASSET_GROUP}`])),
+    );
+
+  it('cria orçamento não compartilhado, campanha PERFORMANCE_MAX e asset group pausado, depois ativa o asset group', async () => {
+    const net = happyPath();
+
+    const result = await service().createPerformanceMaxCampaign(
+      pmaxDto({ searchThemes: ['crm para whatsapp', 'automação de atendimento'], conversionActionId: CONVERSION_ACTION }),
+    );
+
+    const calls = net.api();
+    expect(calls.map((call) => call.url.split(`/${CUSTOMER}/`)[1] ?? call.url.split('/').pop())).toEqual([
+      'campaignBudgets:mutate',
+      'campaigns:mutate',
+      'assets:mutate',
+      'assetGroups:mutate',
+      'assetGroupAssets:mutate',
+      'assetGroupSignals:mutate',
+      'googleAds:search',
+      'campaignConversionGoals:mutate',
+      'assetGroups:mutate',
+    ]);
+
+    const budgetCreate = budgetOperations(calls[0])[0].create;
+    expect(budgetCreate?.explicitlyShared).toBe(false);
+    expect(budgetCreate?.amountMicros).toBe('50000000');
+    expect(budgetCreate?.deliveryMethod).toBe('STANDARD');
+
+    const campaignCreate = operations(calls[1])[0].create as CampaignCreate;
+    expect(campaignCreate).toMatchObject({
+      name: 'LoopGate PMax',
+      campaignBudget: `customers/${CUSTOMER}/campaignBudgets/${BUDGET}`,
+      advertisingChannelType: 'PERFORMANCE_MAX',
+      status: 'PAUSED',
+      maximizeConversions: {},
+      urlExpansionOptOut: false,
+    });
+    expect(campaignCreate).not.toHaveProperty('networkSettings');
+    expect(campaignCreate).not.toHaveProperty('manualCpc');
+
+    const assetOps = ops<AssetOperation>(calls[2]);
+    expect(assetOps).toHaveLength(7);
+    expect(assetOps.every((operation) => operation.create?.type === 'TEXT')).toBe(true);
+    expect(assetOps.map((operation) => operation.create?.textAsset?.text)).toEqual([
+      'Automatize seu atendimento',
+      'Mais leads no WhatsApp',
+      'Teste grátis por 7 dias',
+      'A plataforma que organiza seus leads e responde na hora',
+      'Centralize os leads do seu time comercial.',
+      'Integre WhatsApp, e-mail e site em um só painel e acompanhe tudo.',
+      'LoopGate',
+    ]);
+
+    const assetGroupCreate = ops<AssetGroupOperation>(calls[3])[0].create;
+    expect(assetGroupCreate).toMatchObject({
+      campaign: `customers/${CUSTOMER}/campaigns/${CAMPAIGN}`,
+      finalUrls: ['https://loopgate.com.br/planos'],
+      status: 'PAUSED',
+    });
+
+    const links = ops<AssetGroupAssetOperation>(calls[4]);
+    expect(links.map((link) => link.create?.fieldType)).toEqual([
+      'HEADLINE',
+      'HEADLINE',
+      'HEADLINE',
+      'LONG_HEADLINE',
+      'DESCRIPTION',
+      'DESCRIPTION',
+      'BUSINESS_NAME',
+      'MARKETING_IMAGE',
+      'SQUARE_MARKETING_IMAGE',
+      'LOGO',
+    ]);
+    expect(links.every((link) => link.create?.assetGroup === `customers/${CUSTOMER}/assetGroups/${ASSET_GROUP}`)).toBe(true);
+    expect(links[7].create?.asset).toBe(`customers/${CUSTOMER}/assets/900`);
+    expect(links[8].create?.asset).toBe(`customers/${CUSTOMER}/assets/901`);
+    expect(links[9].create?.asset).toBe(`customers/${CUSTOMER}/assets/902`);
+
+    expect(ops<AssetGroupSignalOperation>(calls[5]).map((signal) => signal.create?.searchTheme?.text)).toEqual([
+      'crm para whatsapp',
+      'automação de atendimento',
+    ]);
+
+    expect(query(calls[6])).toBe(
+      `SELECT conversion_action.id, conversion_action.category, conversion_action.origin FROM conversion_action WHERE conversion_action.id = ${CONVERSION_ACTION} LIMIT 1`,
+    );
+    expect(ops<CampaignConversionGoalOperation>(calls[7])).toEqual([
+      {
+        update: { resourceName: `customers/${CUSTOMER}/campaignConversionGoals/${CAMPAIGN}~PURCHASE~WEBSITE`, biddable: true },
+        updateMask: 'biddable',
+      },
+    ]);
+
+    expect(ops<AssetGroupOperation>(calls[8])).toEqual([
+      { update: { resourceName: `customers/${CUSTOMER}/assetGroups/${ASSET_GROUP}`, status: 'ENABLED' }, updateMask: 'status' },
+    ]);
+
+    expect(result).toMatchObject({
+      customerId: CUSTOMER,
+      campaignId: CAMPAIGN,
+      assetGroupId: ASSET_GROUP,
+      advertisingChannelType: 'PERFORMANCE_MAX',
+      biddingStrategy: 'MAXIMIZE_CONVERSIONS',
+      status: 'PAUSED',
+      assetGroupStatus: 'ENABLED',
+      dailyBudgetMicros: 50_000_000,
+      finalUrl: 'https://loopgate.com.br/planos',
+      linkedAssets: 10,
+      conversionActionId: CONVERSION_ACTION,
+    });
+    expect(result.textAssets.headlines).toEqual(assetNames(3));
+    expect(result.imageAssets).toEqual({
+      marketing: [`customers/${CUSTOMER}/assets/900`],
+      squareMarketing: [`customers/${CUSTOMER}/assets/901`],
+      logo: [`customers/${CUSTOMER}/assets/902`],
+    });
+  });
+
+  it('aceita MAXIMIZE_CONVERSION_VALUE como alternativa de lance', async () => {
+    const net = wire(
+      json(created([`customers/${CUSTOMER}/campaignBudgets/${BUDGET}`])),
+      json(created([`customers/${CUSTOMER}/campaigns/${CAMPAIGN}`])),
+      json(created(assetNames(7))),
+      json(created([`customers/${CUSTOMER}/assetGroups/${ASSET_GROUP}`])),
+      json(created(Array.from({ length: 10 }, (_v, i) => `customers/${CUSTOMER}/assetGroupAssets/${ASSET_GROUP}~${i}`))),
+      json(created([`customers/${CUSTOMER}/assetGroups/${ASSET_GROUP}`])),
+    );
+
+    const result = await service().createPerformanceMaxCampaign(pmaxDto({ biddingStrategy: 'MAXIMIZE_CONVERSION_VALUE' }));
+
+    const campaignCreate = operations(net.api()[1])[0].create as CampaignCreate;
+    expect(campaignCreate.maximizeConversionValue).toEqual({});
+    expect(campaignCreate).not.toHaveProperty('maximizeConversions');
+    expect(result.biddingStrategy).toBe('MAXIMIZE_CONVERSION_VALUE');
+    expect(result.searchThemes).toEqual([]);
+    expect(result.conversionActionId).toBeNull();
+  });
+});
+
+describe('AdsService Performance Max: rollback', () => {
+  const invalid = (code: string): Reply =>
+    json(
+      {
+        error: {
+          code: 3,
+          message: 'Request contains an invalid argument.',
+          status: 'INVALID_ARGUMENT',
+          details: [
+            {
+              '@type': 'type.googleapis.com/google.ads.googleads.v26.errors.GoogleAdsFailure',
+              errors: [{ errorCode: { assetGroupError: code }, message: 'Asset group is invalid.' }],
+              requestId: 'req-asset-group',
+            },
+          ],
+        },
+      },
+      400,
+    );
+
+  it('remove campanha e orçamento quando a criação do asset group falha', async () => {
+    const net = wire(
+      json(created([`customers/${CUSTOMER}/campaignBudgets/${BUDGET}`])),
+      json(created([`customers/${CUSTOMER}/campaigns/${CAMPAIGN}`])),
+      json(created(assetNames(7))),
+      invalid('CANNOT_ADD_ASSET_GROUP_FOR_CAMPAIGN_TYPE'),
+      json(created([`customers/${CUSTOMER}/campaigns/${CAMPAIGN}`])),
+      json(created([`customers/${CUSTOMER}/campaignBudgets/${BUDGET}`])),
+    );
+
+    const error = await failure(() => service().createPerformanceMaxCampaign(pmaxDto()));
+    const payload = error.getResponse() as GoogleAdsErrorPayload;
+    const calls = net.api();
+
+    expect(error.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+    expect(payload.googleAds.errors[0].code).toBe('AssetGroupError.CANNOT_ADD_ASSET_GROUP_FOR_CAMPAIGN_TYPE');
+    expect(calls).toHaveLength(6);
+    expect(calls[4].url).toContain(`/customers/${CUSTOMER}/campaigns:mutate`);
+    expect(body(calls[4])['operations']).toEqual([{ remove: `customers/${CUSTOMER}/campaigns/${CAMPAIGN}` }]);
+    expect(calls[5].url).toContain(`/customers/${CUSTOMER}/campaignBudgets:mutate`);
+    expect(body(calls[5])['operations']).toEqual([{ remove: `customers/${CUSTOMER}/campaignBudgets/${BUDGET}` }]);
+  });
+
+  it('remove asset group, campanha e orçamento quando a vinculação dos ativos falha', async () => {
+    const net = wire(
+      json(created([`customers/${CUSTOMER}/campaignBudgets/${BUDGET}`])),
+      json(created([`customers/${CUSTOMER}/campaigns/${CAMPAIGN}`])),
+      json(created(assetNames(7))),
+      json(created([`customers/${CUSTOMER}/assetGroups/${ASSET_GROUP}`])),
+      invalid('ASSET_LINK_IS_NOT_ALLOWED'),
+      json(created([`customers/${CUSTOMER}/assetGroups/${ASSET_GROUP}`])),
+      json(created([`customers/${CUSTOMER}/campaigns/${CAMPAIGN}`])),
+      json(created([`customers/${CUSTOMER}/campaignBudgets/${BUDGET}`])),
+    );
+
+    await expect(service().createPerformanceMaxCampaign(pmaxDto())).rejects.toThrow(HttpException);
+    const calls = net.api();
+
+    expect(calls).toHaveLength(8);
+    expect(body(calls[5])['operations']).toEqual([{ remove: `customers/${CUSTOMER}/assetGroups/${ASSET_GROUP}` }]);
+    expect(body(calls[6])['operations']).toEqual([{ remove: `customers/${CUSTOMER}/campaigns/${CAMPAIGN}` }]);
+    expect(body(calls[7])['operations']).toEqual([{ remove: `customers/${CUSTOMER}/campaignBudgets/${BUDGET}` }]);
+  });
+
+  it('mantém o erro original mesmo quando a remoção do rollback também falha', async () => {
+    const net = wire(
+      json(created([`customers/${CUSTOMER}/campaignBudgets/${BUDGET}`])),
+      json(created([`customers/${CUSTOMER}/campaigns/${CAMPAIGN}`])),
+      json(created(assetNames(7))),
+      invalid('CANNOT_ADD_ASSET_GROUP_FOR_CAMPAIGN_TYPE'),
+      invalid('RESOURCE_NOT_FOUND'),
+      invalid('RESOURCE_NOT_FOUND'),
+    );
+
+    const error = await failure(() => service().createPerformanceMaxCampaign(pmaxDto()));
+
+    expect(error.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+    expect((error.getResponse() as GoogleAdsErrorPayload).googleAds.errors[0].code).toBe(
+      'AssetGroupError.CANNOT_ADD_ASSET_GROUP_FOR_CAMPAIGN_TYPE',
+    );
+    expect(net.api()).toHaveLength(6);
+  });
+
+  it('remove o orçamento órfão quando o retorno dos ativos de texto vem incompleto', async () => {
+    const net = wire(
+      json(created([`customers/${CUSTOMER}/campaignBudgets/${BUDGET}`])),
+      json(created([`customers/${CUSTOMER}/campaigns/${CAMPAIGN}`])),
+      json(created(assetNames(3))),
+      json(created([`customers/${CUSTOMER}/campaigns/${CAMPAIGN}`])),
+      json(created([`customers/${CUSTOMER}/campaignBudgets/${BUDGET}`])),
+    );
+
+    await expect(service().createPerformanceMaxCampaign(pmaxDto())).rejects.toThrow(/resource name de ativos de texto/);
+    expect(net.api()).toHaveLength(5);
+  });
+});
+
+describe('AdsService ativos e metas de conversão', () => {
+  it('cria o ativo de imagem a partir de base64 e devolve o resourceName', async () => {
+    const net = wire(json(created([`customers/${CUSTOMER}/assets/900`])));
+
+    const asset = await service().uploadImageAsset(CUSTOMER, { bytes: 'data:image/png;base64,aGVsbG8gd29ybGQh', name: 'Banner 1200x628' });
+
+    const call = net.api()[0];
+    expect(call.url).toContain(`/customers/${CUSTOMER}/assets:mutate`);
+    expect(ops<AssetOperation>(call)).toEqual([{ create: { name: 'Banner 1200x628', type: 'IMAGE', imageAsset: { data: 'aGVsbG8gd29ybGQh' } } }]);
+    expect(asset).toEqual({
+      customerId: CUSTOMER,
+      assetId: '900',
+      resourceName: `customers/${CUSTOMER}/assets/900`,
+      name: 'Banner 1200x628',
+    });
+  });
+
+  it('recusa bytes que não são base64 e nome vazio sem chamar a API', async () => {
+    const net = wire();
+
+    await expect(service().uploadImageAsset(CUSTOMER, { bytes: 'não é base64!!', name: 'Banner' })).rejects.toThrow(/base64/);
+    await expect(service().uploadImageAsset(CUSTOMER, { bytes: 'aGVsbG8=', name: '  ' })).rejects.toThrow(/nome do ativo/);
+    expect(net.api()).toHaveLength(0);
+  });
+
+  it('registra sinais de tema de busca deduplicando os temas', async () => {
+    const net = wire(json(created([`customers/${CUSTOMER}/assetGroupSignals/${ASSET_GROUP}~1`])));
+
+    const signals = await service().assetGroupSignals(`customers/${CUSTOMER}/assetGroups/${ASSET_GROUP}`, ['crm whatsapp', ' crm whatsapp ', '']);
+
+    expect(net.api()[0].url).toContain(`/customers/${CUSTOMER}/assetGroupSignals:mutate`);
+    expect(ops<AssetGroupSignalOperation>(net.api()[0])).toEqual([
+      { create: { assetGroup: `customers/${CUSTOMER}/assetGroups/${ASSET_GROUP}`, searchTheme: { text: 'crm whatsapp' } } },
+    ]);
+    expect(signals.searchThemes).toEqual(['crm whatsapp']);
+  });
+
+  it('recusa resource name de asset group fora do padrão', async () => {
+    const net = wire();
+
+    await expect(service().assetGroupSignals(`customers/${CUSTOMER}/assetGroup/${ASSET_GROUP}`, ['tema'])).rejects.toThrow(/assetGroupResourceName/);
+    await expect(service().assetGroupSignals(`customers/${CUSTOMER}/assetGroups/${ASSET_GROUP}`, ['  '])).rejects.toThrow(/tema de busca/);
+    expect(net.api()).toHaveLength(0);
+  });
+
+  it('lista as ações de conversão da conta com a query combinada', async () => {
+    const net = wire(
+      json({
+        results: [
+          {
+            conversionAction: {
+              resourceName: `customers/${CUSTOMER}/conversionActions/${CONVERSION_ACTION}`,
+              id: CONVERSION_ACTION,
+              name: 'Lead do formulário',
+              status: 'ENABLED',
+              type: 'WEBPAGE',
+            },
+          },
+        ],
+      }),
+    );
+
+    const actions = await service().listConversionActions();
+
+    expect(query(net.api()[0])).toBe(
+      'SELECT conversion_action.id, conversion_action.name, conversion_action.status, conversion_action.type FROM conversion_action',
+    );
+    expect(actions).toEqual([
+      {
+        customerId: CUSTOMER,
+        conversionActionId: CONVERSION_ACTION,
+        resourceName: `customers/${CUSTOMER}/conversionActions/${CONVERSION_ACTION}`,
+        name: 'Lead do formulário',
+        status: 'ENABLED',
+        type: 'WEBPAGE',
+      },
+    ]);
+  });
+
+  it('monta a meta de conversão com categoria e origem da ação e manda update com updateMask', async () => {
+    const net = wire(
+      json({ results: [{ conversionAction: { id: CONVERSION_ACTION, category: 'SUBMIT_LEAD_FORM', origin: 'WEBSITE' } }] }),
+      json(created([`customers/${CUSTOMER}/campaignConversionGoals/${CAMPAIGN}~SUBMIT_LEAD_FORM~WEBSITE`])),
+    );
+
+    const goal = await service().setCampaignConversionGoal(`customers/${CUSTOMER}/campaigns/${CAMPAIGN}`, CONVERSION_ACTION);
+
+    expect(net.api()[1].url).toContain(`/customers/${CUSTOMER}/campaignConversionGoals:mutate`);
+    expect(ops<CampaignConversionGoalOperation>(net.api()[1])[0].updateMask).toBe('biddable');
+    expect(goal).toEqual({
+      customerId: CUSTOMER,
+      campaignResourceName: `customers/${CUSTOMER}/campaigns/${CAMPAIGN}`,
+      conversionActionId: CONVERSION_ACTION,
+      category: 'SUBMIT_LEAD_FORM',
+      origin: 'WEBSITE',
+      resourceName: `customers/${CUSTOMER}/campaignConversionGoals/${CAMPAIGN}~SUBMIT_LEAD_FORM~WEBSITE`,
+      biddable: true,
+    });
+  });
+
+  it('devolve 404 quando a ação de conversão não existe na conta', async () => {
+    wire(json({ results: [] }));
+
+    const error = await failure(() => service().setCampaignConversionGoal(`customers/${CUSTOMER}/campaigns/${CAMPAIGN}`, CONVERSION_ACTION));
+
+    expect(error.getStatus()).toBe(HttpStatus.NOT_FOUND);
   });
 });
 

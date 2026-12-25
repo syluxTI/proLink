@@ -26,10 +26,36 @@ export const ADS_CHANNEL_TYPES = [
 
 export const ADS_BIDDING_STRATEGIES = ['MANUAL_CPC', 'MAXIMIZE_CLICKS', 'MAXIMIZE_CONVERSIONS'] as const;
 
+export const ADS_PMAX_BIDDING_STRATEGIES = ['MAXIMIZE_CONVERSIONS', 'MAXIMIZE_CONVERSION_VALUE'] as const;
+
 export const ADS_METRICS_GRANULARITY = ['TOTAL', 'DAILY'] as const;
+
+export const PMAX_TEXT_LIMITS = {
+  headlineMaxLength: 30,
+  headlinesMin: 3,
+  headlinesMax: 15,
+  longHeadlineMaxLength: 90,
+  longHeadlinesMin: 1,
+  longHeadlinesMax: 5,
+  firstDescriptionMaxLength: 60,
+  descriptionMaxLength: 90,
+  descriptionsMin: 2,
+  descriptionsMax: 5,
+  businessNameMaxLength: 25,
+} as const;
+
+export const PMAX_IMAGE_LIMITS = {
+  marketingMin: 1,
+  marketingMax: 20,
+  squareMarketingMin: 1,
+  squareMarketingMax: 20,
+  logoMin: 1,
+  logoMax: 5,
+} as const;
 
 export type AdsChannelType = (typeof ADS_CHANNEL_TYPES)[number];
 export type AdsBiddingStrategy = (typeof ADS_BIDDING_STRATEGIES)[number];
+export type AdsPmaxBiddingStrategy = (typeof ADS_PMAX_BIDDING_STRATEGIES)[number];
 export type AdsMetricsGranularity = (typeof ADS_METRICS_GRANULARITY)[number];
 
 export type GoogleAdsCampaignStatus = 'UNSPECIFIED' | 'UNKNOWN' | 'ENABLED' | 'PAUSED' | 'REMOVED';
@@ -56,6 +82,81 @@ export type GoogleAdsEuPoliticalAdvertisingStatus =
   | 'CONTAINS_EU_POLITICAL_ADVERTISING'
   | 'DOES_NOT_CONTAIN_EU_POLITICAL_ADVERTISING';
 export type GoogleAdsResponseContentType = 'UNSPECIFIED' | 'RESOURCE_NAME_ONLY' | 'MUTABLE_RESOURCE';
+export type GoogleAdsAssetType =
+  | 'UNSPECIFIED'
+  | 'UNKNOWN'
+  | 'YOUTUBE_VIDEO'
+  | 'MEDIA_BUNDLE'
+  | 'IMAGE'
+  | 'TEXT'
+  | 'CALL_TO_ACTION'
+  | 'SITELINK'
+  | 'CALLOUT';
+export type GoogleAdsAssetFieldType =
+  | 'UNSPECIFIED'
+  | 'UNKNOWN'
+  | 'HEADLINE'
+  | 'LONG_HEADLINE'
+  | 'DESCRIPTION'
+  | 'BUSINESS_NAME'
+  | 'MARKETING_IMAGE'
+  | 'SQUARE_MARKETING_IMAGE'
+  | 'PORTRAIT_MARKETING_IMAGE'
+  | 'LOGO'
+  | 'LANDSCAPE_LOGO'
+  | 'YOUTUBE_VIDEO'
+  | 'CALL_TO_ACTION_SELECTION';
+export type GoogleAdsAssetGroupStatus = 'UNSPECIFIED' | 'UNKNOWN' | 'ENABLED' | 'PAUSED' | 'REMOVED';
+export type GoogleAdsAssetLinkStatus = 'UNSPECIFIED' | 'UNKNOWN' | 'ENABLED' | 'PAUSED' | 'REMOVED';
+export type GoogleAdsConversionActionStatus = 'UNSPECIFIED' | 'UNKNOWN' | 'ENABLED' | 'REMOVED' | 'HIDDEN';
+export type GoogleAdsConversionActionType =
+  | 'UNSPECIFIED'
+  | 'UNKNOWN'
+  | 'AD_CALL'
+  | 'CLICK_TO_CALL'
+  | 'GOOGLE_PLAY_DOWNLOAD'
+  | 'GOOGLE_PLAY_IN_APP_PURCHASE'
+  | 'UPLOAD_CALLS'
+  | 'UPLOAD_CLICKS'
+  | 'WEBPAGE'
+  | 'WEBSITE_CALL'
+  | 'FIREBASE_ANDROID_FIRST_OPEN'
+  | 'GOOGLE_ANALYTICS_4_CUSTOM'
+  | 'GOOGLE_ANALYTICS_4_PURCHASE';
+export type GoogleAdsConversionActionCategory =
+  | 'UNSPECIFIED'
+  | 'UNKNOWN'
+  | 'DEFAULT'
+  | 'PAGE_VIEW'
+  | 'PURCHASE'
+  | 'SIGNUP'
+  | 'LEAD'
+  | 'DOWNLOAD'
+  | 'ADD_TO_CART'
+  | 'BEGIN_CHECKOUT'
+  | 'SUBSCRIBE_PAID'
+  | 'PHONE_CALL_LEAD'
+  | 'IMPORTED_LEAD'
+  | 'SUBMIT_LEAD_FORM'
+  | 'BOOK_APPOINTMENT'
+  | 'REQUEST_QUOTE'
+  | 'GET_DIRECTIONS'
+  | 'OUTBOUND_CLICK'
+  | 'CONTACT'
+  | 'ENGAGEMENT'
+  | 'STORE_VISIT'
+  | 'STORE_SALE'
+  | 'QUALIFIED_LEAD'
+  | 'CONVERTED_LEAD';
+export type GoogleAdsConversionOrigin =
+  | 'UNSPECIFIED'
+  | 'UNKNOWN'
+  | 'WEBSITE'
+  | 'GOOGLE_HOSTED'
+  | 'APP'
+  | 'CALL_FROM_ADS'
+  | 'STORE'
+  | 'YOUTUBE_HOSTED';
 
 export interface GoogleAdsSearchRequest {
   query: string;
@@ -116,6 +217,10 @@ export interface GoogleAdsMutateResult {
   resourceName?: string;
   campaign?: GoogleAdsCampaignFields;
   campaignBudget?: GoogleAdsCampaignBudgetFields;
+  asset?: GoogleAdsAssetFields;
+  assetGroup?: GoogleAdsAssetGroupFields;
+  assetGroupAsset?: GoogleAdsAssetGroupAssetFields;
+  assetGroupSignal?: GoogleAdsAssetGroupSignalFields;
 }
 
 export interface GoogleAdsMutateResponse {
@@ -168,6 +273,8 @@ export interface CampaignCreate {
   manualCpc?: Record<string, never>;
   targetSpend?: Record<string, never>;
   maximizeConversions?: Record<string, never>;
+  maximizeConversionValue?: Record<string, never>;
+  urlExpansionOptOut?: boolean;
 }
 
 export interface CampaignUpdate {
@@ -184,6 +291,159 @@ export interface CampaignOperation {
   update?: CampaignUpdate;
   updateMask?: string;
   remove?: string;
+}
+
+export interface TextAssetInfo {
+  text: string;
+}
+
+export interface ImageDimension {
+  heightPixels?: string;
+  widthPixels?: string;
+  url?: string;
+}
+
+export interface ImageAssetInfo {
+  data?: string;
+  fileSize?: string;
+  mimeType?: string;
+  fullSize?: ImageDimension;
+}
+
+export interface AssetCreate {
+  resourceName?: string;
+  name?: string;
+  type: GoogleAdsAssetType;
+  textAsset?: TextAssetInfo;
+  imageAsset?: ImageAssetInfo;
+}
+
+export interface AssetUpdate {
+  resourceName: string;
+  name?: string;
+}
+
+export interface AssetOperation {
+  create?: AssetCreate;
+  update?: AssetUpdate;
+  updateMask?: string;
+}
+
+export interface AssetGroupCreate {
+  resourceName?: string;
+  campaign: string;
+  name: string;
+  finalUrls: string[];
+  finalMobileUrls?: string[];
+  status: GoogleAdsAssetGroupStatus;
+  path1?: string;
+  path2?: string;
+}
+
+export interface AssetGroupUpdate {
+  resourceName: string;
+  name?: string;
+  status?: GoogleAdsAssetGroupStatus;
+  finalUrls?: string[];
+  finalMobileUrls?: string[];
+}
+
+export interface AssetGroupOperation {
+  create?: AssetGroupCreate;
+  update?: AssetGroupUpdate;
+  updateMask?: string;
+  remove?: string;
+}
+
+export interface AssetGroupAssetCreate {
+  resourceName?: string;
+  assetGroup: string;
+  asset: string;
+  fieldType: GoogleAdsAssetFieldType;
+  status?: GoogleAdsAssetLinkStatus;
+}
+
+export interface AssetGroupAssetUpdate {
+  resourceName: string;
+  status?: GoogleAdsAssetLinkStatus;
+}
+
+export interface AssetGroupAssetOperation {
+  create?: AssetGroupAssetCreate;
+  update?: AssetGroupAssetUpdate;
+  updateMask?: string;
+  remove?: string;
+}
+
+export interface SearchThemeInfo {
+  text: string;
+}
+
+export interface AudienceInfo {
+  audience: string;
+}
+
+export interface AssetGroupSignalCreate {
+  assetGroup: string;
+  searchTheme?: SearchThemeInfo;
+  audience?: AudienceInfo;
+}
+
+export interface AssetGroupSignalOperation {
+  create?: AssetGroupSignalCreate;
+  remove?: string;
+}
+
+export interface CampaignConversionGoalUpdate {
+  resourceName: string;
+  biddable: boolean;
+}
+
+export interface CampaignConversionGoalOperation {
+  update: CampaignConversionGoalUpdate;
+  updateMask: string;
+}
+
+export interface GoogleAdsAssetFields {
+  resourceName?: string;
+  id?: string;
+  name?: string;
+  type?: GoogleAdsAssetType;
+  textAsset?: TextAssetInfo;
+  imageAsset?: ImageAssetInfo;
+}
+
+export interface GoogleAdsAssetGroupFields {
+  resourceName?: string;
+  id?: string;
+  name?: string;
+  campaign?: string;
+  finalUrls?: string[];
+  status?: GoogleAdsAssetGroupStatus;
+}
+
+export interface GoogleAdsAssetGroupAssetFields {
+  resourceName?: string;
+  assetGroup?: string;
+  asset?: string;
+  fieldType?: GoogleAdsAssetFieldType;
+  status?: GoogleAdsAssetLinkStatus;
+}
+
+export interface GoogleAdsAssetGroupSignalFields {
+  resourceName?: string;
+  assetGroup?: string;
+  searchTheme?: SearchThemeInfo;
+}
+
+export interface GoogleAdsConversionActionFields {
+  resourceName?: string;
+  id?: string;
+  name?: string;
+  status?: GoogleAdsConversionActionStatus;
+  type?: GoogleAdsConversionActionType;
+  category?: GoogleAdsConversionActionCategory;
+  origin?: GoogleAdsConversionOrigin;
 }
 
 export interface GoogleAdsCustomerFields {
@@ -248,6 +508,14 @@ export interface CampaignRow {
   segments?: GoogleAdsSegmentFields;
 }
 
+export interface ConversionActionRow {
+  conversionAction?: GoogleAdsConversionActionFields;
+}
+
+export interface AssetGroupRow {
+  assetGroup?: GoogleAdsAssetGroupFields;
+}
+
 export interface AccessibleCustomer {
   resourceName: string;
   customerId: string;
@@ -300,6 +568,75 @@ export interface CreatedAdsCampaign {
   endDate: string | null;
   dailyBudgetMicros: number;
   dailyBudgetCents: number;
+}
+
+export interface PmaxTextAssetResourceNames {
+  headlines: string[];
+  longHeadlines: string[];
+  descriptions: string[];
+  businessName: string;
+}
+
+export interface PmaxImageAssetResourceNames {
+  marketing: string[];
+  squareMarketing: string[];
+  logo: string[];
+}
+
+export interface CreatedPerformanceMaxCampaign {
+  customerId: string;
+  campaignId: string;
+  campaignResourceName: string;
+  budgetResourceName: string;
+  assetGroupId: string;
+  assetGroupResourceName: string;
+  name: string;
+  status: GoogleAdsCampaignStatus;
+  assetGroupStatus: GoogleAdsAssetGroupStatus;
+  advertisingChannelType: 'PERFORMANCE_MAX';
+  biddingStrategy: AdsPmaxBiddingStrategy;
+  startDate: string | null;
+  endDate: string | null;
+  dailyBudgetMicros: number;
+  dailyBudgetCents: number;
+  finalUrl: string;
+  textAssets: PmaxTextAssetResourceNames;
+  imageAssets: PmaxImageAssetResourceNames;
+  linkedAssets: number;
+  searchThemes: string[];
+  conversionActionId: string | null;
+}
+
+export interface UploadedImageAsset {
+  customerId: string;
+  assetId: string;
+  resourceName: string;
+  name: string;
+}
+
+export interface AdsConversionAction {
+  customerId: string;
+  conversionActionId: string;
+  resourceName: string;
+  name: string | null;
+  status: GoogleAdsConversionActionStatus | null;
+  type: GoogleAdsConversionActionType | null;
+}
+
+export interface AdsAssetGroupSignals {
+  assetGroupResourceName: string;
+  searchThemes: string[];
+  resourceNames: string[];
+}
+
+export interface AdsCampaignConversionGoal {
+  customerId: string;
+  campaignResourceName: string;
+  conversionActionId: string;
+  category: GoogleAdsConversionActionCategory;
+  origin: GoogleAdsConversionOrigin;
+  resourceName: string;
+  biddable: boolean;
 }
 
 export interface AdsCampaignMetrics {

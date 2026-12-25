@@ -6,28 +6,20 @@ import { BillingService } from '../../core/api/billing.service';
 import type { BillingOverview } from '../../core/api/billing.types';
 import { CampaignsService } from '../../core/api/campaigns.service';
 import type { Campaign, CampaignReport, ChannelReport } from '../../core/api/campaigns.types';
-import type { Link, PublicLink } from '../../core/api/api.types';
-import { LinksService } from '../../core/api/links.service';
+import type { Profile } from '../../core/api/api.types';
+import { ProfileService } from '../../core/api/profile.service';
 import { ReferralsService } from '../../core/api/referrals.service';
 import type { ReferralOverview } from '../../core/api/referrals.types';
 import type { AdChannel } from '../../core/ads/campaign';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { LocalizedRoutes } from '../../core/i18n/localized-routes';
-import { PlatformTextService } from '../../core/platforms/platform-text';
 import { MagneticDirective } from '../../shared/motion/magnetic.directive';
-import { MiniScreen } from '../../shared/mini-screen/mini-screen';
 import { Texture } from '../../shared/texture/texture';
 import { ToastService } from '../../shared/toast/toast';
 import { TopNav } from '../../shared/top-nav/top-nav';
 import { CreditSheet } from '../dashboard/credit-sheet/credit-sheet';
+import { CampaignWizard } from './campaign-wizard/campaign-wizard';
 import { ReferralCard } from './referral-card/referral-card';
-
-interface VideoOption {
-  link: Link;
-  tile: PublicLink;
-  name: string;
-  headline: string;
-}
 
 const CHANNEL_NAMES: Record<AdChannel, string> = {
   GOOGLE_ADS: 'Google Ads',
@@ -38,14 +30,12 @@ const CHANNEL_NAMES: Record<AdChannel, string> = {
 
 const REPORTABLE: Campaign['status'][] = ['SCHEDULED', 'RUNNING', 'PAUSED', 'FINISHED'];
 
-const EDITABLE: Campaign['status'][] = ['DRAFT', 'REJECTED'];
-
 const FALLBACK_REWARD_CENTS = 2000;
 
 @Component({
   selector: 'app-campaigns',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TopNav, Texture, MagneticDirective, MiniScreen, CreditSheet, ReferralCard],
+  imports: [RouterLink, TopNav, Texture, MagneticDirective, CreditSheet, ReferralCard, CampaignWizard],
   templateUrl: './campaigns.html',
   styleUrl: './campaigns.scss',
 })
@@ -53,10 +43,9 @@ export class Campaigns {
   private readonly campaigns = inject(CampaignsService);
   private readonly errors = inject(ApiErrorService);
   private readonly toast = inject(ToastService);
-  private readonly linksApi = inject(LinksService);
+  private readonly profileApi = inject(ProfileService);
   private readonly referrals = inject(ReferralsService);
   private readonly billing = inject(BillingService);
-  private readonly platformText = inject(PlatformTextService);
   private readonly document = inject(DOCUMENT);
   readonly urls = inject(LocalizedRoutes);
   readonly i18n = inject(I18nService);
@@ -88,34 +77,19 @@ export class Campaigns {
   readonly createError = signal<string | null>(null);
   readonly creditsOpen = signal(false);
   readonly copied = signal(false);
-  readonly aiBusy = signal(false);
-  readonly videoSaving = signal(false);
-  readonly links = signal<Link[]>([]);
   readonly draft = signal<Campaign | null>(null);
-  readonly videoLinkId = signal<string | null>(null);
+  readonly profile = signal<Profile | null>(null);
   readonly referral = signal<ReferralOverview | null>(null);
   readonly overview = signal<BillingOverview | null>(null);
   private createLoaded = false;
 
-  readonly videos = computed<VideoOption[]>(() =>
-    this.links()
-      .filter((link) => link.trailer?.status === 'READY' && link.trailer.script)
-      .map((link) => ({
-        link,
-        name: link.label?.trim() || this.platformText.name(link.platform),
-        headline: link.trailer!.script!.headline,
-        tile: {
-          id: link.id,
-          platform: link.platform,
-          label: link.label,
-          handle: link.handle,
-          url: link.url,
-          tileSize: 'W' as const,
-          preview: link.preview,
-          trailer: link.trailer!.script,
-        },
-      })),
-  );
+  readonly pageUrl = computed(() => {
+    const username = this.profile()?.username;
+    const origin = this.document.defaultView?.location.origin ?? '';
+    return username ? `${origin}/${username}` : '';
+  });
+  readonly brandSuggestion = computed(() => this.profile()?.displayName ?? '');
+  readonly avatarUrl = computed(() => this.profile()?.avatarUrl ?? null);
 
   readonly creditCents = computed(() => this.referral()?.creditCents ?? 0);
   readonly creditLabel = computed(() => this.i18n.formatCurrency(this.creditCents()));
@@ -137,11 +111,6 @@ export class Campaigns {
   readonly canShare = computed(() => typeof this.document.defaultView?.navigator?.share === 'function');
   readonly referralHint = computed(() => this.t('account.referral.hint', { amount: this.rewardLabel(), price: this.targetLabel() }));
 
-  readonly editableDraft = computed(() => {
-    const draft = this.draft();
-    return !!draft && EDITABLE.includes(draft.status);
-  });
-
   constructor() {
     void this.load();
   }
@@ -160,19 +129,16 @@ export class Campaigns {
     this.createLoading.set(true);
     this.createError.set(null);
     try {
-      const [links, referral, overview, draft] = await Promise.all([
-        this.linksApi.list(),
+      const [profile, referral, overview, draft] = await Promise.all([
+        this.profileApi.getMine().catch(() => null),
         this.referrals.overview(),
         this.billing.overview(),
         this.campaigns.current().catch(() => null),
       ]);
-      this.links.set(links);
+      if (profile) this.profile.set(profile);
       this.referral.set(referral);
       this.overview.set(overview);
-      if (draft) {
-        this.draft.set(draft);
-        this.videoLinkId.set(draft.videoLinkId);
-      }
+      if (draft) this.draft.set(draft);
       this.createLoaded = true;
     } catch (error) {
       this.createError.set(this.errors.message(error, 'campaigns.create.loadError'));
@@ -181,57 +147,10 @@ export class Campaigns {
     }
   }
 
-  async pickVideo(id: string): Promise<void> {
-    if (this.videoSaving()) return;
-    const next = this.videoLinkId() === id ? null : id;
-    this.videoLinkId.set(next);
-    const draft = this.draft();
-    if (!draft || !this.editableDraft()) return;
-    this.videoSaving.set(true);
-    try {
-      this.draft.set(
-        await this.campaigns.save({
-          videoLinkId: next,
-          budgetCents: draft.budgetCents,
-          city: draft.city,
-          region: draft.region,
-          radiusKm: draft.radiusKm,
-          language: draft.language,
-          ageMin: draft.ageMin,
-          ageMax: draft.ageMax,
-          adCopy: draft.adCopy,
-          aiCopyAllowed: draft.aiCopyAllowed,
-          startsAt: draft.startsAt,
-          endsAt: draft.endsAt,
-          channels: draft.channels,
-        }),
-      );
-    } catch (error) {
-      this.videoLinkId.set(draft.videoLinkId);
-      this.toast.error(this.errors.message(error, 'campaign.saveError'));
-    } finally {
-      this.videoSaving.set(false);
-    }
-  }
-
-  async startAiVideo(): Promise<void> {
-    if (this.aiBusy()) return;
-    const list = this.links();
-    if (list.length === 0) {
-      this.toast.show(this.t('dashboard.toast.addForAi'));
-      return;
-    }
-    const target = list.find((link) => link.trailer?.status !== 'READY') ?? list[0]!;
-    this.aiBusy.set(true);
-    try {
-      const updated = await this.linksApi.generateTrailer(target.id, target.trailer?.notes ?? undefined, 'hype');
-      this.links.update((items) => items.map((item) => (item.id === updated.id ? updated : item)));
-      this.toast.success(this.t('campaigns.create.aiStarted'));
-    } catch (error) {
-      this.toast.error(this.errors.message(error, 'campaigns.create.aiError'));
-    } finally {
-      this.aiBusy.set(false);
-    }
+  async onPublished(): Promise<void> {
+    this.createOpen.set(false);
+    this.loading.set(true);
+    await this.load();
   }
 
   openCredits(): void {

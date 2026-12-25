@@ -13,7 +13,12 @@ import {
   transportException,
 } from './google-ads.errors.js';
 import type {
+  AssetGroupAssetOperation,
+  AssetGroupOperation,
+  AssetGroupSignalOperation,
+  AssetOperation,
   CampaignBudgetOperation,
+  CampaignConversionGoalOperation,
   CampaignOperation,
   GoogleAdsMutateRequest,
   GoogleAdsMutateResponse,
@@ -165,6 +170,30 @@ export class GoogleAdsClient {
 
   mutateCampaigns(customerId: string, operations: CampaignOperation[], options: MutateOptions = {}): Promise<GoogleAdsMutateResponse> {
     return this.mutate(customerId, 'campaigns', operations, options);
+  }
+
+  mutateAssets(customerId: string, operations: AssetOperation[], options: MutateOptions = {}): Promise<GoogleAdsMutateResponse> {
+    return this.mutate(customerId, 'assets', operations, options);
+  }
+
+  mutateAssetGroups(customerId: string, operations: AssetGroupOperation[], options: MutateOptions = {}): Promise<GoogleAdsMutateResponse> {
+    return this.mutate(customerId, 'assetGroups', operations, options);
+  }
+
+  mutateAssetGroupAssets(customerId: string, operations: AssetGroupAssetOperation[], options: MutateOptions = {}): Promise<GoogleAdsMutateResponse> {
+    return this.mutate(customerId, 'assetGroupAssets', operations, options);
+  }
+
+  mutateAssetGroupSignals(customerId: string, operations: AssetGroupSignalOperation[], options: MutateOptions = {}): Promise<GoogleAdsMutateResponse> {
+    return this.mutate(customerId, 'assetGroupSignals', operations, options);
+  }
+
+  mutateCampaignConversionGoals(
+    customerId: string,
+    operations: CampaignConversionGoalOperation[],
+    options: MutateOptions = {},
+  ): Promise<GoogleAdsMutateResponse> {
+    return this.mutate(customerId, 'campaignConversionGoals', operations, options);
   }
 
   async mutate<TOperation>(

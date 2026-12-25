@@ -23,6 +23,12 @@ export class CampaignsController {
     return this.campaigns.save(user.id, dto);
   }
 
+  @Get('current/readiness')
+  @ApiOperation({ summary: 'What is still missing before the draft campaign can be submitted, ready to show in the step by step' })
+  readiness(@CurrentUser() user: AuthenticatedUser) {
+    return this.campaigns.readiness(user.id);
+  }
+
   @Post('current/authorization')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Record or revoke the advertiser authorization to run ads on their behalf' })

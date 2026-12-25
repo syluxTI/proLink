@@ -1,0 +1,449 @@
+<header class="wizard-head">
+  <div class="wizard-title">
+    <p class="eyebrow">{{ t('campaigns.wizard.eyebrow') }}</p>
+    <h2>{{ t('campaigns.wizard.title') }}</h2>
+    <p class="muted small">{{ t('campaigns.wizard.subtitle') }}</p>
+  </div>
+  <button type="button" class="btn btn-ghost btn-sm" (click)="close.emit()">{{ t('common.close') }}</button>
+</header>
+
+<nav class="progress" [attr.aria-label]="t('campaigns.wizard.progressAria')">
+  <ol>
+    @for (key of steps; track key; let index = $index) {
+      <li [class]="stepState(index)">
+        <button
+          type="button"
+          (click)="goTo(index)"
+          [attr.aria-current]="index === step() ? 'step' : null"
+          [attr.aria-label]="t('campaigns.wizard.stepAria', { index: index + 1, total: total, name: stepLabel(key) })"
+        >
+          <span class="dot" aria-hidden="true">{{ stepState(index) === 'done' ? '✓' : index + 1 }}</span>
+          <span class="name">{{ stepLabel(key) }}</span>
+        </button>
+      </li>
+    }
+  </ol>
+  <p class="micro soft">{{ t('campaigns.wizard.progress', { current: step() + 1, total: total, done: doneCount() }) }}</p>
+</nav>
+
+@if (loading()) {
+  <div class="loading" [attr.aria-busy]="true" [attr.aria-label]="t('common.loading')"><span class="spinner"></span></div>
+} @else {
+  <section class="panel" [attr.aria-label]="stepLabel(stepKey())">
+    <div class="panel-head">
+      <h3>{{ stepLabel(stepKey()) }}</h3>
+      <p class="muted small">{{ stepHint(stepKey()) }}</p>
+    </div>
+
+    @if (showIssues() && stepIssues().length > 0) {
+      <div class="issues" role="alert">
+        <p class="micro">{{ t('campaigns.wizard.missingTitle') }}</p>
+        <ul>
+          @for (issue of stepIssues(); track issue) {
+            <li>{{ issue }}</li>
+          }
+        </ul>
+      </div>
+    }
+
+    @switch (stepKey()) {
+      @case ('destination') {
+        <div class="grid">
+          <div class="field wide">
+            <label for="pmax-url">{{ t('campaigns.wizard.destination.urlLabel') }}</label>
+            <p class="dest-url">{{ pageUrl() || t('campaigns.wizard.destination.urlEmpty') }}</p>
+            <span class="hint">{{ t('campaigns.wizard.destination.urlHint') }}</span>
+            <label class="check" for="pmax-url">
+              <input id="pmax-url" type="checkbox" [checked]="urlConfirmed()" (change)="urlConfirmed.set(!urlConfirmed())" />
+              <span>{{ t('campaigns.wizard.destination.confirm') }}</span>
+            </label>
+          </div>
+
+          <div class="field wide">
+            <label for="pmax-brand">{{ t('campaigns.wizard.destination.brandLabel') }}</label>
+            <input
+              id="pmax-brand"
+              type="text"
+              autocomplete="organization"
+              enterkeyhint="next"
+              [class.over]="over(brandName(), brandMax)"
+              [placeholder]="t('campaigns.wizard.destination.brandPlaceholder')"
+              [ngModel]="brandName()"
+              (ngModelChange)="setBrand($event)"
+            />
+            <span class="count" [class.over]="over(brandName(), brandMax)">{{ counter(brandName(), brandMax) }}</span>
+            <span class="hint">{{ t('campaigns.wizard.destination.brandHint') }}</span>
+          </div>
+        </div>
+      }
+
+      @case ('audience') {
+        <div class="grid">
+          <div class="field wide">
+            <label>{{ t('ads.objective.title') }}</label>
+            <div class="chips" role="radiogroup" [attr.aria-label]="t('ads.objective.title')">
+              @for (option of objectives; track option) {
+                <button
+                  type="button"
+                  class="chip"
+                  role="radio"
+                  [class.on]="objective() === option"
+                  [attr.aria-checked]="objective() === option"
+                  (click)="objective.set(option)"
+                >
+                  {{ t('ads.objective.' + option) }}
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="pmax-city">{{ t('campaign.brief.city') }}</label>
+            <input
+              id="pmax-city"
+              type="text"
+              autocomplete="address-level2"
+              [placeholder]="t('campaign.brief.cityPlaceholder')"
+              [ngModel]="city()"
+              (ngModelChange)="city.set($event)"
+            />
+          </div>
+
+          <div class="field">
+            <label for="pmax-radius">{{ t('campaign.brief.radius') }}</label>
+            <select id="pmax-radius" [ngModel]="radiusKm()" (ngModelChange)="radiusKm.set($event)">
+              <option [ngValue]="null">{{ t('campaign.brief.radiusEmpty') }}</option>
+              @for (option of radiusSteps; track option) {
+                <option [ngValue]="option">{{ t('campaign.brief.radiusOption', { count: option }) }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="field wide">
+            <label for="pmax-region">{{ t('campaign.brief.region') }}</label>
+            <input
+              id="pmax-region"
+              type="text"
+              autocomplete="address-level1"
+              [placeholder]="t('campaign.brief.regionPlaceholder')"
+              [ngModel]="region()"
+              (ngModelChange)="region.set($event)"
+            />
+            <span class="hint">{{ t('campaign.brief.regionHint') }}</span>
+          </div>
+
+          <div class="field">
+            <label for="pmax-language">{{ t('campaign.brief.language') }}</label>
+            <select id="pmax-language" [ngModel]="language()" (ngModelChange)="language.set($event)">
+              <option [ngValue]="null">{{ t('campaign.brief.languageEmpty') }}</option>
+              @for (code of languages; track code) {
+                <option [ngValue]="code">{{ t('ads.language.' + code) }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="pmax-age-min">{{ t('campaign.brief.age') }}</label>
+            <div class="pair">
+              <select id="pmax-age-min" [ngModel]="ageMin()" (ngModelChange)="ageMin.set($event)">
+                <option [ngValue]="null">{{ t('campaign.brief.ageFrom') }}</option>
+                @for (age of ageSteps; track age) {
+                  <option [ngValue]="age">{{ ageLabel(age) }}</option>
+                }
+              </select>
+              <select [attr.aria-label]="t('campaign.brief.ageTo')" [ngModel]="ageMax()" (ngModelChange)="ageMax.set($event)">
+                <option [ngValue]="null">{{ t('campaign.brief.ageTo') }}</option>
+                @for (age of ageSteps; track age) {
+                  <option [ngValue]="age">{{ ageLabel(age) }}</option>
+                }
+              </select>
+            </div>
+          </div>
+
+          <div class="field wide">
+            <label for="pmax-theme">{{ t('campaigns.wizard.audience.themes') }}</label>
+            <span class="hint">{{ t('campaigns.wizard.audience.themesHint', { items: themesMax, chars: themeMax }) }}</span>
+            <div class="theme-entry">
+              <input
+                id="pmax-theme"
+                type="text"
+                autocomplete="off"
+                enterkeyhint="done"
+                [maxlength]="themeMax"
+                [placeholder]="t('campaigns.wizard.audience.themesPlaceholder')"
+                [ngModel]="themeInput()"
+                (ngModelChange)="themeInput.set($event)"
+                (keydown.enter)="onThemeKey($event)"
+              />
+              <button type="button" class="btn btn-secondary btn-sm" (click)="addTheme()" [disabled]="themeInput().trim().length === 0">
+                {{ t('common.add') }}
+              </button>
+            </div>
+            <span class="count" [class.over]="themeCount() > themesMax">{{ t('campaigns.wizard.counter', { count: themeCount(), total: themesMax }) }}</span>
+            @if (themes().length > 0) {
+              <ul class="tags">
+                @for (theme of themes(); track theme) {
+                  <li>
+                    <span>{{ theme }}</span>
+                    <button type="button" [attr.aria-label]="t('campaigns.wizard.audience.themeRemove', { theme: theme })" (click)="removeTheme(theme)">×</button>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        </div>
+      }
+
+      @case ('copy') {
+        <div class="copy-top">
+          <button type="button" class="btn btn-secondary btn-sm" (click)="generateCopy()" [disabled]="generating()">
+            {{ generating() ? t('campaigns.wizard.copy.generating') : t('campaigns.wizard.copy.generate') }}
+          </button>
+          <span class="micro soft">{{ t('campaigns.wizard.copy.aiNote') }}</span>
+        </div>
+        @if (copyNote(); as note) {
+          <p class="note soft">{{ note }}</p>
+        }
+
+        <div class="grid">
+          @for (text of headlines(); track $index; let index = $index) {
+            <div class="field">
+              <label [attr.for]="'pmax-headline-' + index">{{ t('campaigns.wizard.copy.headlineLabel', { index: index + 1 }) }}</label>
+              <input
+                [id]="'pmax-headline-' + index"
+                type="text"
+                autocomplete="off"
+                [class.over]="over(text, headlineMax)"
+                [ngModel]="text"
+                (ngModelChange)="setHeadline(index, $event)"
+              />
+              <span class="count" [class.over]="over(text, headlineMax)">{{ counter(text, headlineMax) }}</span>
+            </div>
+          }
+
+          @for (text of longHeadlines(); track $index; let index = $index) {
+            <div class="field wide">
+              <label [attr.for]="'pmax-long-' + index">{{ t('campaigns.wizard.copy.longLabel', { index: index + 1 }) }}</label>
+              <input
+                [id]="'pmax-long-' + index"
+                type="text"
+                autocomplete="off"
+                [class.over]="over(text, longMax)"
+                [ngModel]="text"
+                (ngModelChange)="setLongHeadline(index, $event)"
+              />
+              <span class="count" [class.over]="over(text, longMax)">{{ counter(text, longMax) }}</span>
+            </div>
+          }
+
+          @for (text of descriptions(); track $index; let index = $index) {
+            <div class="field wide">
+              <label [attr.for]="'pmax-description-' + index">{{ t('campaigns.wizard.copy.descriptionLabel', { index: index + 1 }) }}</label>
+              <textarea
+                [id]="'pmax-description-' + index"
+                rows="2"
+                [class.over]="over(text, descriptionMax(index))"
+                [ngModel]="text"
+                (ngModelChange)="setDescription(index, $event)"
+              ></textarea>
+              <span class="count" [class.over]="over(text, descriptionMax(index))">{{ counter(text, descriptionMax(index)) }}</span>
+            </div>
+          }
+        </div>
+      }
+
+      @case ('images') {
+        <p class="muted small">{{ t('campaigns.wizard.images.intro') }}</p>
+        <div class="formats">
+          @for (format of formats; track format.key) {
+            <article class="format" [class.ok]="imageOf(format.key)">
+              <header>
+                <div class="format-text">
+                  <strong>{{ formatName(format.key) }}</strong>
+                  <span class="micro soft">{{ formatSpec(format) }}</span>
+                </div>
+                <span class="mark" [class.ok]="imageOf(format.key)" aria-hidden="true">{{ imageOf(format.key) ? '✓' : '!' }}</span>
+              </header>
+
+              <div class="frame" [style.aspect-ratio]="format.aspect">
+                @if (imageOf(format.key); as url) {
+                  <img [src]="url" alt="" />
+                } @else {
+                  <span class="placeholder micro">{{ formatName(format.key) }}</span>
+                }
+                @if (uploadingFormat() === format.key) {
+                  <span class="busy"><span class="spinner"></span></span>
+                }
+              </div>
+
+              <div class="format-actions">
+                <button type="button" class="btn btn-secondary btn-sm" (click)="toggleSource(format.key)">
+                  {{ t('campaigns.wizard.images.fromPlatform') }}
+                </button>
+                <label class="btn btn-ghost btn-sm file">
+                  {{ t('campaigns.wizard.images.upload') }}
+                  <input type="file" accept="image/*" (change)="onFile($event, format.key)" />
+                </label>
+                @if (imageOf(format.key)) {
+                  <button type="button" class="btn btn-ghost btn-sm" (click)="clearImage(format.key)">{{ t('common.remove') }}</button>
+                }
+              </div>
+
+              @if (openFormat() === format.key) {
+                <div class="sources">
+                  @if (sourceUrls().length > 0) {
+                    <ul>
+                      @for (url of sourceUrls(); track url) {
+                        <li>
+                          <button type="button" (click)="pickExisting(url, format.key)">
+                            <img [src]="url" alt="" loading="lazy" />
+                          </button>
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <p class="micro soft">{{ t('campaigns.wizard.images.none') }}</p>
+                  }
+                </div>
+              }
+            </article>
+          }
+        </div>
+      }
+
+      @case ('budget') {
+        <div class="grid">
+          <div class="field">
+            <label for="pmax-budget">{{ t('campaigns.wizard.budget.amount') }}</label>
+            <input
+              id="pmax-budget"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              enterkeyhint="done"
+              placeholder="0"
+              [ngModel]="budgetInput()"
+              (ngModelChange)="budgetInput.set($event)"
+            />
+            <span class="hint">{{ t('campaigns.wizard.budget.amountHint', { minimum: minimumLabel(), credit: creditLabel() }) }}</span>
+          </div>
+
+          <div class="field">
+            <label for="pmax-start">{{ t('campaign.brief.startsAt') }}</label>
+            <input id="pmax-start" type="date" [min]="today" [ngModel]="startsAt()" (ngModelChange)="startsAt.set($event)" />
+          </div>
+
+          <div class="field">
+            <label for="pmax-end">{{ t('campaign.brief.endsAt') }}</label>
+            <input id="pmax-end" type="date" [min]="startsAt() || today" [ngModel]="endsAt()" (ngModelChange)="endsAt.set($event)" />
+          </div>
+
+          <div class="field wide">
+            <div class="daily liquid-glass">
+              <p class="eyebrow">{{ t('campaigns.wizard.budget.daily') }}</p>
+              <p class="daily-value">{{ dailyLabel() }}</p>
+              <p class="micro soft">{{ t('campaigns.wizard.budget.dailyHint', { total: budgetLabel(), days: days() }) }}</p>
+              <button type="button" class="btn btn-secondary btn-sm" (click)="credits.emit()">{{ t('account.reach.buy') }}</button>
+            </div>
+          </div>
+        </div>
+      }
+
+      @case ('consent') {
+        <div class="summary liquid-glass">
+          <p class="eyebrow">{{ t('campaigns.wizard.summary.title') }}</p>
+          <dl>
+            <div><dt>{{ t('campaigns.wizard.summary.destination') }}</dt><dd>{{ pageUrl() }}</dd></div>
+            <div><dt>{{ t('campaigns.wizard.summary.brand') }}</dt><dd>{{ brandName() }}</dd></div>
+            <div><dt>{{ t('ads.objective.title') }}</dt><dd>{{ objectiveLabel() }}</dd></div>
+            <div><dt>{{ t('campaigns.wizard.summary.place') }}</dt><dd>{{ placeLabel() }}</dd></div>
+            <div><dt>{{ t('campaign.brief.language') }}</dt><dd>{{ selectedLanguageLabel() }}</dd></div>
+            <div><dt>{{ t('campaign.brief.age') }}</dt><dd>{{ ageLabelSummary() }}</dd></div>
+            <div><dt>{{ t('campaigns.wizard.audience.themes') }}</dt><dd>{{ themeCount() }}</dd></div>
+            <div><dt>{{ t('campaigns.wizard.summary.assets') }}</dt><dd>{{ t('campaigns.wizard.summary.assetsValue', { images: 3 }) }}</dd></div>
+            <div><dt>{{ t('campaigns.wizard.budget.amount') }}</dt><dd>{{ budgetLabel() }}</dd></div>
+            <div><dt>{{ t('campaigns.wizard.budget.daily') }}</dt><dd>{{ dailyLabel() }}</dd></div>
+            <div><dt>{{ t('campaigns.wizard.summary.period') }}</dt><dd>{{ t('campaigns.wizard.summary.periodValue', { from: startsAt(), to: endsAt(), days: days() }) }}</dd></div>
+          </dl>
+        </div>
+
+        <div class="consents">
+          <label class="consent">
+            <input type="checkbox" [checked]="consentBroadcast()" (change)="consentBroadcast.set(!consentBroadcast())" />
+            <span class="consent-text">
+              <strong>{{ t('campaigns.wizard.consent.broadcastTitle') }}</strong>
+              <span class="small muted">{{ t('campaigns.wizard.consent.broadcastText', { brand: brandName() }) }}</span>
+            </span>
+          </label>
+
+          <label class="consent">
+            <input type="checkbox" [checked]="consentRights()" (change)="consentRights.set(!consentRights())" />
+            <span class="consent-text">
+              <strong>{{ t('campaigns.wizard.consent.rightsTitle') }}</strong>
+              <span class="small muted">{{ t('campaigns.wizard.consent.rightsText') }}</span>
+            </span>
+          </label>
+
+          <label class="consent">
+            <input type="checkbox" [checked]="consentSpend()" (change)="consentSpend.set(!consentSpend())" />
+            <span class="consent-text">
+              <strong>{{ t('campaigns.wizard.consent.spendTitle') }}</strong>
+              <span class="small muted">{{ t('campaigns.wizard.consent.spendText', { amount: budgetLabel() }) }}</span>
+            </span>
+          </label>
+        </div>
+
+        @if (allIssues().length > 0) {
+          <div class="issues" role="status">
+            <p class="micro">{{ t('campaigns.wizard.pendingTitle') }}</p>
+            <ul>
+              @for (issue of allIssues(); track issue) {
+                <li>{{ issue }}</li>
+              }
+            </ul>
+          </div>
+        }
+
+        @if (serverMessages().length > 0) {
+          <div class="issues server" role="status">
+            <p class="micro">{{ t('campaigns.wizard.serverTitle') }}</p>
+            <ul>
+              @for (message of serverMessages(); track message) {
+                <li>{{ message }}</li>
+              }
+            </ul>
+          </div>
+        }
+
+        @if (publishError(); as message) {
+          <p class="warn" role="alert">{{ message }}</p>
+        }
+      }
+    }
+  </section>
+
+  <footer class="wizard-foot">
+    <button type="button" class="btn btn-secondary" (click)="back()" [disabled]="publishing()">
+      {{ step() === 0 ? t('common.cancel') : t('common.back') }}
+    </button>
+    @if (isLast()) {
+      <button type="button" class="btn btn-primary" (click)="publish()" [disabled]="!canPublish()">
+        {{ publishing() ? t('campaigns.wizard.publishing') : t('campaigns.wizard.publish') }}
+      </button>
+    } @else {
+      <button type="button" class="btn btn-primary" (click)="next()" [disabled]="saving()">
+        {{ t('campaigns.wizard.next') }}
+      </button>
+    }
+  </footer>
+}
+
+@if (pendingCrop(); as pending) {
+  <app-image-cropper
+    [file]="pending.file"
+    [aspect]="cropAspect()"
+    [round]="cropRound()"
+    (confirm)="useCrop($event)"
+    (cancel)="cancelCrop()"
+  />
+}

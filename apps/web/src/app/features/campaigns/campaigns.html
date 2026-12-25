@@ -26,15 +26,6 @@
 
     @if (createOpen()) {
       <section class="card create">
-        <header class="create-head">
-          <div>
-            <p class="eyebrow">{{ t('campaigns.create.eyebrow') }}</p>
-            <h2>{{ t('campaigns.create.title') }}</h2>
-            <p class="muted small">{{ t('campaigns.create.hint') }}</p>
-          </div>
-          <button type="button" class="btn btn-ghost btn-sm" (click)="closeCreate()">{{ t('common.close') }}</button>
-        </header>
-
         @if (createLoading()) {
           <div class="loading" [attr.aria-busy]="true" [attr.aria-label]="t('common.loading')"><span class="spinner"></span></div>
         } @else {
@@ -42,49 +33,18 @@
             <p class="warn" role="alert">{{ message }}</p>
           }
 
-          <section class="step">
-            <div class="step-head">
-              <h3>{{ t('account.video.title') }}</h3>
-              <span class="muted small">
-                @if (videos().length > 0) {
-                  {{ t('account.video.hintReady') }}
-                } @else {
-                  {{ t('account.video.hintEmpty') }}
-                }
-              </span>
-            </div>
+          <app-campaign-wizard
+            [pageUrl]="pageUrl()"
+            [brandSuggestion]="brandSuggestion()"
+            [avatarUrl]="avatarUrl()"
+            [creditCents]="creditCents()"
+            [minimumCents]="minimumCents()"
+            (close)="closeCreate()"
+            (credits)="openCredits()"
+            (published)="onPublished()"
+          />
 
-            @if (videos().length > 0) {
-              <div class="videos">
-                @for (video of videos(); track video.link.id) {
-                  <button
-                    type="button"
-                    class="video liquid-glass"
-                    [class.on]="videoLinkId() === video.link.id"
-                    [attr.aria-pressed]="videoLinkId() === video.link.id"
-                    [disabled]="videoSaving()"
-                    (click)="pickVideo(video.link.id)"
-                  >
-                    <span class="thumb"><app-mini-screen [link]="video.tile" [playing]="videoLinkId() === video.link.id" /></span>
-                    <span class="opt-text">
-                      <strong>{{ video.name }}</strong>
-                      <span class="micro soft">{{ video.headline }}</span>
-                    </span>
-                  </button>
-                }
-              </div>
-            }
-
-            <button type="button" class="ai liquid-glass" [disabled]="aiBusy()" (click)="startAiVideo()" appMagnetic [magneticStrength]="0.14">
-              <span class="ai-spark" aria-hidden="true">✦</span>
-              <span class="opt-text">
-                <strong>{{ t('account.video.ai') }}</strong>
-                <span class="micro soft">{{ aiBusy() ? t('common.loading') : t('account.video.aiHint') }}</span>
-              </span>
-            </button>
-          </section>
-
-          <section class="step">
+          <section class="step credit-aside">
             <div class="step-head">
               <h3>{{ t('account.credit') }}</h3>
               <span class="muted small">{{ t('account.reach.progress', { current: creditLabel(), target: minimumLabel() }) }}</span>
@@ -114,11 +74,6 @@
               (share)="shareReferral()"
             />
           </section>
-
-          <footer class="create-foot">
-            <a [routerLink]="urls.dashboard()" class="btn btn-primary btn-sm" appMagnetic>{{ t('campaigns.create.continue') }}</a>
-            <button type="button" class="btn btn-secondary btn-sm" (click)="closeCreate()">{{ t('common.close') }}</button>
-          </footer>
         }
       </section>
 

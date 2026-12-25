@@ -10,8 +10,15 @@ import { CampaignLauncherService } from './launcher/campaign-launcher.service.js
 import { CampaignReportService } from './launcher/campaign-report.service.js';
 import { normalizeTimezone } from './launcher/timezone.js';
 import { AdChannel, CampaignStatus } from '../generated/prisma/enums.js';
-import type { Prisma } from '../generated/prisma/client.js';
-import { AD_AUTHORIZATION_VERSION, authorizationAccepted } from './authorization.js';
+import { Prisma } from '../generated/prisma/client.js';
+import {
+  AD_AUTHORIZATION_TERM,
+  AD_AUTHORIZATION_VERSION,
+  authorizationAccepted,
+  authorizationComplete,
+  authorizationConsents,
+} from './authorization.js';
+import { assetsComplete, type LaunchCandidate, missingForLaunch } from './launch-readiness.js';
 import { AD_LANGUAGE_KEYS, AGE_MAX, AGE_MIN, type AuthorizeCampaignDto, type SaveCampaignDto } from './dto/campaign.dto.js';
 
 const CHANNELS: AdChannel[] = ['GOOGLE_ADS', 'YOUTUBE', 'INSTAGRAM', 'FACEBOOK'];
@@ -33,8 +40,17 @@ const campaignSelect = {
   ageMax: true,
   adCopy: true,
   aiCopyAllowed: true,
+  businessName: true,
+  finalUrl: true,
+  searchThemes: true,
+  assetsReadyAt: true,
+  generatedCopy: true,
+  imageAssets: true,
   authorizedAt: true,
   authorizationVersion: true,
+  imageRightsAcceptedAt: true,
+  policyAcceptedAt: true,
+  spendAuthorizedAt: true,
   startsAt: true,
   endsAt: true,
   timezone: true,
@@ -149,6 +165,10 @@ export class CampaignsService {
     if (ageMin !== null && ageMax !== null && ageMin > ageMax) {
       throw new BadRequestException('A idade mínima não pode ser maior que a máxima.');
     }
+    const generatedCopy = dto.generatedCopy === undefined ? campaign.generatedCopy : (dto.generatedCopy ?? null);
+    const imageAssets = dto.imageAssets === undefined ? campaign.imageAssets : (dto.imageAssets ?? null);
+    const complete = assetsComplete({ generatedCopy, imageAssets });
+    const assetsReadyAt = complete ? (campaign.assetsReadyAt ?? new Date()) : null;
     await this.prisma.$transaction(async (tx) => {
       await tx.campaign.update({
         where: { id: campaign.id },
@@ -163,6 +183,14 @@ export class CampaignsService {
           ageMax,
           adCopy: dto.adCopy ?? null,
           aiCopyAllowed: dto.aiCopyAllowed,
+          businessName: dto.businessName ?? null,
+          finalUrl: dto.finalUrl ?? null,
+          searchThemes: (dto.searchThemes ?? []).map((theme) => theme.trim()).filter((theme) => theme.length > 0),
+          ...(dto.generatedCopy === undefined
+            ? {}
+            : { generatedCopy: dto.generatedCopy === null ? Prisma.DbNull : { ...dto.generatedCopy } }),
+          ...(dto.imageAssets === undefined ? {} : { imageAssets: dto.imageAssets === null ? Prisma.DbNull : { ...dto.imageAssets } }),
+          assetsReadyAt,
           startsAt,
           endsAt,
           timezone: normalizeTimezone(dto.timezone),
@@ -202,26 +230,46 @@ export class CampaignsService {
 
   async authorize(userId: string, dto: AuthorizeCampaignDto) {
     const campaign = await this.editable(userId);
-    await this.prisma.campaign.update({
-      where: { id: campaign.id },
-      data: {
-        authorizedAt: dto.accepted ? new Date() : null,
-        authorizationVersion: dto.accepted ? dto.version : null,
-      },
-    });
+    const now = new Date();
+    const stamp = (flag: boolean | undefined, current: Date | null) => {
+      if (flag === undefined) return current;
+      return flag ? now : null;
+    };
+    const data = dto.accepted
+      ? {
+          authorizedAt: now,
+          authorizationVersion: dto.version,
+          policyAcceptedAt: stamp(dto.serving ?? true, campaign.policyAcceptedAt),
+          imageRightsAcceptedAt: stamp(dto.imageRights, campaign.imageRightsAcceptedAt),
+          spendAuthorizedAt: stamp(dto.spend, campaign.spendAuthorizedAt),
+        }
+      : {
+          authorizedAt: null,
+          authorizationVersion: null,
+          policyAcceptedAt: null,
+          imageRightsAcceptedAt: null,
+          spendAuthorizedAt: null,
+        };
+    await this.prisma.campaign.update({ where: { id: campaign.id }, data });
     return this.byId(campaign.id);
+  }
+
+  async readiness(userId: string) {
+    const campaign = await this.editable(userId);
+    return this.readinessView(campaign);
   }
 
   async submit(userId: string) {
     const campaign = await this.editable(userId);
-    const active = campaign.channels.filter((channel) => channel.active);
-    if (active.length === 0) throw new BadRequestException('Escolha ao menos um canal de veiculação.');
-    if (campaign.budgetCents < this.minimumCents) {
-      throw new BadRequestException(`O orçamento mínimo de uma campanha é ${formatBrl(this.minimumCents)}.`);
-    }
     this.assertBriefing(campaign);
-    if (!authorizationAccepted(campaign)) {
-      throw new BadRequestException('Aceite a autorização de veiculação em nome da sua marca antes de enviar para análise.');
+    const missing = missingForLaunch(campaign, this.minimumCents);
+    if (missing.length > 0) {
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        message: missing.join(' '),
+        missing,
+      });
     }
     const balance = await this.credits.balance(userId);
     if (balance.availableCents < campaign.budgetCents) {
@@ -422,7 +470,20 @@ export class CampaignsService {
     }
   }
 
-  private view<T extends { channels: { channel: AdChannel }[]; authorizedAt: Date | null; authorizationVersion: string | null }>(campaign: T) {
+  private readinessView(campaign: LaunchCandidate) {
+    const missing = missingForLaunch(campaign, this.minimumCents);
+    return {
+      ready: missing.length === 0,
+      missing,
+      minimumCents: this.minimumCents,
+      minimumLabel: formatBrl(this.minimumCents),
+      authorizationRequired: AD_AUTHORIZATION_VERSION,
+      authorizationTerm: AD_AUTHORIZATION_TERM,
+      consents: authorizationConsents(campaign),
+    };
+  }
+
+  private view<T extends LaunchCandidate & { channels: { channel: AdChannel; active: boolean }[] }>(campaign: T) {
     const present = new Set(campaign.channels.map((channel) => channel.channel));
     const channels = [
       ...campaign.channels,
@@ -447,13 +508,19 @@ export class CampaignsService {
         lastSyncedAt: null,
       })),
     ].sort((a, b) => CHANNELS.indexOf(a.channel) - CHANNELS.indexOf(b.channel));
+    const missing = missingForLaunch(campaign, this.minimumCents);
     return {
       ...campaign,
       channels,
       minimumCents: this.minimumCents,
       minimumLabel: formatBrl(this.minimumCents),
       authorizationRequired: AD_AUTHORIZATION_VERSION,
+      authorizationTerm: AD_AUTHORIZATION_TERM,
       authorized: authorizationAccepted(campaign),
+      authorizationComplete: authorizationComplete(campaign),
+      consents: authorizationConsents(campaign),
+      missing,
+      ready: missing.length === 0,
     };
   }
 }

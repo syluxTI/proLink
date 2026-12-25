@@ -36,6 +36,17 @@
   var SESSION_KEY = 'loopgate.splash';
   var THEME_KEY = 'loopgate.theme';
 
+  var MARK_MS = 1560;
+  var BLADE_MS = 1420;
+  var WIPE_MS = 900;
+  var STAGGER = 130;
+  var WORD_DELAY = 1360;
+  var WORD_MS = 820;
+  var MIN_MS = 2400;
+  var COVER_MS = 780;
+  var FADE_MS = 340;
+  var CAP_MS = 7000;
+
   var doc = document;
   var root = doc.documentElement;
   var node = doc.getElementById('lg-splash');
@@ -49,10 +60,14 @@
   }
 
   var reduced = media('(prefers-reduced-motion: reduce)');
-  var MIN_MS = reduced ? 620 : 1760;
-  var COVER_MS = reduced ? 180 : 820;
-  var FADE_MS = reduced ? 180 : 360;
-  var CAP_MS = 7000;
+  var animated = typeof node.animate === 'function' && !reduced;
+  var mark = node.querySelector('.lg-splash-mark');
+  var word = node.querySelector('.lg-splash-word');
+  var text = node.querySelector('.lg-splash-text');
+  var flood = node.querySelector('.lg-splash-flood');
+  var blades = node.querySelectorAll('.lg-splash-blade');
+  var wipes = node.querySelectorAll('.lg-splash-wipe');
+  var idles = [];
 
   var started = Date.now();
   var leaving = false;
@@ -60,23 +75,148 @@
   node.hidden = false;
   root.classList.add('lg-booting');
   remember();
+  preloadFont();
+
+  if (animated) enter();
+  else node.classList.add('is-still');
 
   window.__lgAppReady = leave;
   setTimeout(leave, CAP_MS);
+
+  function enter() {
+    mark.animate(
+      [
+        { transform: 'translate(-30vmin, -38vmin) rotate(-58deg) scale(8.2)', easing: 'cubic-bezier(0.26, 0.48, 0.38, 0.88)' },
+        { transform: 'translate(-12vmin, -15vmin) rotate(-29deg) scale(3.6)', offset: 0.3, easing: 'cubic-bezier(0.32, 0.08, 0.3, 1)' },
+        { transform: 'translate(-1vmin, -1.5vmin) rotate(-7deg) scale(1.34)', offset: 0.52, easing: 'cubic-bezier(0.42, 0, 0.24, 1)' },
+        { transform: 'translate(0vmin, 0vmin) rotate(5.5deg) scale(0.88)', offset: 0.68, easing: 'cubic-bezier(0.4, 0, 0.3, 1)' },
+        { transform: 'translate(0vmin, 0vmin) rotate(-2.6deg) scale(1.09)', offset: 0.8, easing: 'ease-in-out' },
+        { transform: 'translate(0vmin, 0vmin) rotate(1deg) scale(0.97)', offset: 0.9, easing: 'ease-in-out' },
+        { transform: 'translate(0vmin, 0vmin) rotate(0deg) scale(1)', offset: 1 },
+      ],
+      { duration: MARK_MS, fill: 'both', easing: 'linear' },
+    );
+
+    for (var i = 0; i < blades.length; i++) flex(blades[i], i);
+    for (var w = 0; w < wipes.length; w++) {
+      wipes[w].animate([{ transform: 'translateY(31px)' }, { transform: 'translateY(0px)' }], {
+        duration: WIPE_MS,
+        delay: w * STAGGER,
+        fill: 'both',
+        easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+      });
+    }
+
+    setTimeout(revealWord, WORD_DELAY);
+  }
+
+  function flex(blade, index) {
+    var lift = 13 + index * 2.6;
+    var side = 7 - index * 1.4;
+    var tilt = 14 + index * 3.5;
+    var run = blade.animate(
+      [
+        {
+          transform: 'translate(' + -side + 'px, ' + -lift + 'px) rotate(' + -tilt + 'deg) scaleY(3.1) scaleX(0.5) skewX(-22deg)',
+          easing: 'cubic-bezier(0.26, 0.46, 0.4, 0.9)',
+        },
+        {
+          transform: 'translate(' + -side * 0.34 + 'px, ' + -lift * 0.3 + 'px) rotate(' + -tilt * 0.36 + 'deg) scaleY(1.7) scaleX(0.76) skewX(-11deg)',
+          offset: 0.32,
+          easing: 'cubic-bezier(0.34, 0.06, 0.26, 1)',
+        },
+        { transform: 'translate(0px, 0px) rotate(5.4deg) scaleY(0.76) scaleX(1.16) skewX(12deg)', offset: 0.54, easing: 'cubic-bezier(0.32, 0, 0.2, 1)' },
+        { transform: 'translate(0px, 0px) rotate(-3deg) scaleY(1.17) scaleX(0.93) skewX(-7deg)', offset: 0.68, easing: 'ease-in-out' },
+        { transform: 'translate(0px, 0px) rotate(1.5deg) scaleY(0.93) scaleX(1.045) skewX(3.6deg)', offset: 0.8, easing: 'ease-in-out' },
+        { transform: 'translate(0px, 0px) rotate(-0.7deg) scaleY(1.045) scaleX(0.982) skewX(-1.6deg)', offset: 0.89, easing: 'ease-in-out' },
+        { transform: 'translate(0px, 0px) rotate(0.25deg) scaleY(0.99) scaleX(1.006) skewX(0.6deg)', offset: 0.95, easing: 'ease-in-out' },
+        { transform: 'translate(0px, 0px) rotate(0deg) scaleY(1) scaleX(1) skewX(0deg)', offset: 1 },
+      ],
+      { duration: BLADE_MS, delay: index * STAGGER, fill: 'both', easing: 'linear' },
+    );
+
+    if (!run.finished) return;
+    run.finished
+      .then(function () {
+        if (leaving) return;
+        idles.push(
+          blade.animate([{ transform: 'rotate(0deg) scaleY(1) skewX(0deg)' }, { transform: 'rotate(-0.9deg) scaleY(1.035) skewX(-1.8deg)' }], {
+            duration: 1500 + index * 130,
+            delay: index * 140,
+            direction: 'alternate',
+            iterations: Infinity,
+            easing: 'ease-in-out',
+          }),
+        );
+      })
+      .catch(noop);
+  }
+
+  function revealWord() {
+    if (leaving) return;
+    var full = text.getBoundingClientRect().width;
+    if (!full) {
+      node.classList.add('is-still');
+      return;
+    }
+    var run = word.animate([{ width: '0px' }, { width: full + 'px' }], {
+      duration: WORD_MS,
+      fill: 'both',
+      easing: 'cubic-bezier(0.45, 0.04, 0.22, 1)',
+    });
+    if (!run.finished) return;
+    run.finished
+      .then(function () {
+        node.classList.add('is-still');
+        run.cancel();
+      })
+      .catch(noop);
+  }
 
   function leave() {
     if (leaving) return;
     leaving = true;
     setTimeout(function () {
-      node.classList.add('is-covering');
+      cover();
       setTimeout(function () {
         node.classList.add('is-done');
         setTimeout(function () {
           if (node.parentNode) node.parentNode.removeChild(node);
           root.classList.remove('lg-booting');
         }, FADE_MS + 80);
-      }, COVER_MS);
+      }, animated ? COVER_MS : 0);
     }, Math.max(0, MIN_MS - (Date.now() - started)));
+  }
+
+  function cover() {
+    if (!animated) {
+      flood.style.opacity = '1';
+      return;
+    }
+    for (var i = 0; i < idles.length; i++) idles[i].cancel();
+    mark.animate([{ transform: 'rotate(0deg) scale(1)' }, { transform: 'rotate(-6deg) scale(150)' }], {
+      duration: COVER_MS,
+      fill: 'forwards',
+      easing: 'cubic-bezier(0.62, 0, 0.84, 0.18)',
+    });
+    word.animate([{ opacity: 1, transform: 'translateX(0px)' }, { opacity: 0, transform: 'translateX(-14px)' }], {
+      duration: 360,
+      fill: 'forwards',
+      easing: 'ease-in',
+    });
+    flood.animate([{ opacity: 0 }, { opacity: 0, offset: 0.72 }, { opacity: 1 }], {
+      duration: COVER_MS,
+      fill: 'forwards',
+      easing: 'linear',
+    });
+  }
+
+  function preloadFont() {
+    try {
+      if (doc.fonts && doc.fonts.load) doc.fonts.load('600 48px "Chakra Petch"').catch(noop);
+    } catch (error) {
+      return;
+    }
   }
 
   function shouldShow() {
@@ -128,4 +268,6 @@
       return false;
     }
   }
+
+  function noop() {}
 })();

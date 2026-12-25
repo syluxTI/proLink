@@ -28,16 +28,17 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <style>
     .lg-splash {
+      --lg-mark: clamp(46px, 9.5vmin, 86px);
+      --lg-splash-ink: var(--ink-on-ground, #f0eee6);
+      --lg-splash-ground: var(--ground, #070708);
       position: fixed;
       inset: 0;
       z-index: 2147483000;
       display: grid;
       place-items: center;
       overflow: hidden;
-      background: var(--ground, #070708);
-      color: var(--ink-on-ground, #f0eee6);
-      --lg-splash-ink: var(--ink-on-ground, #f0eee6);
-      --lg-splash-ground: var(--ground, #070708);
+      background: var(--lg-splash-ground);
+      color: var(--lg-splash-ink);
       opacity: 1;
       transition: opacity 0.34s cubic-bezier(0.4, 0, 0.6, 1);
     }
@@ -51,73 +52,63 @@
       position: absolute;
       inset: -20%;
       background:
-        radial-gradient(42% 34% at 50% 46%, rgba(var(--fg-rgb, 240, 238, 230), 0.14) 0%, transparent 68%),
+        radial-gradient(42% 34% at 50% 48%, rgba(var(--fg-rgb, 240, 238, 230), 0.13) 0%, transparent 68%),
         radial-gradient(90% 70% at 50% 120%, rgba(var(--fg-rgb, 240, 238, 230), 0.05) 0%, transparent 70%);
       opacity: 0;
-      animation: lg-splash-halo 2.1s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards;
+      animation: lg-splash-halo 2.2s cubic-bezier(0.22, 1, 0.36, 1) 0.2s forwards;
     }
 
     .lg-splash-stage {
       position: relative;
       display: flex;
-      flex-direction: column;
+      justify-content: center;
+      width: 100%;
+      padding: 0 16px;
+    }
+
+    .lg-splash-lockup {
+      display: flex;
       align-items: center;
-      gap: clamp(20px, 4.4vmin, 30px);
-      will-change: transform;
+      max-width: 100%;
     }
 
     .lg-splash-mark {
       display: block;
-      width: clamp(104px, 21vmin, 168px);
-      height: auto;
+      flex: 0 0 auto;
+      height: var(--lg-mark);
+      width: auto;
+      overflow: visible;
       transform-origin: 50% 50%;
       will-change: transform;
     }
 
     .lg-splash-bar {
       fill: var(--lg-splash-ink);
-      transform: translateY(2.4px);
-      opacity: 0;
-      animation: lg-splash-bar 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
-    .lg-splash-wipe {
-      transform: translateY(31px);
-      animation: lg-splash-wipe 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-
-    .lg-splash-g1 .lg-splash-bar,
-    .lg-splash-g1 .lg-splash-wipe {
-      animation-delay: 0.06s;
-    }
-
-    .lg-splash-g2 .lg-splash-bar,
-    .lg-splash-g2 .lg-splash-wipe {
-      animation-delay: 0.21s;
-    }
-
-    .lg-splash-g3 .lg-splash-bar,
-    .lg-splash-g3 .lg-splash-wipe {
-      animation-delay: 0.36s;
+    .lg-splash-blade {
+      will-change: transform;
     }
 
     .lg-splash-word {
-      display: flex;
-      font-family: 'Chakra Petch', var(--font-mark, 'Inter'), ui-monospace, monospace;
-      font-weight: 600;
-      font-size: clamp(16px, 3.1vmin, 24px);
-      line-height: 1;
-      text-transform: uppercase;
-      letter-spacing: 0.56em;
-      padding-left: 0.56em;
-      animation: lg-splash-track 1.25s cubic-bezier(0.16, 1, 0.3, 1) 0.68s both;
+      display: block;
+      flex: 0 0 auto;
+      width: 0;
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
     }
 
-    .lg-splash-word span {
+    .lg-splash-text {
       display: block;
-      opacity: 0;
-      transform-origin: 50% 100%;
-      animation: lg-splash-letter var(--lg-d, 0.95s) cubic-bezier(0.22, 1, 0.36, 1) 0.68s forwards;
+      width: max-content;
+      padding-left: 0.5em;
+      font-family: 'Chakra Petch', var(--font-mark, 'Inter'), ui-monospace, monospace;
+      font-weight: 600;
+      font-size: calc(var(--lg-mark) * 0.72);
+      line-height: 1;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
     }
 
     .lg-splash-flood {
@@ -128,23 +119,6 @@
       pointer-events: none;
     }
 
-    .lg-splash.is-covering .lg-splash-mark {
-      transform: scale(52);
-      transition: transform 0.82s cubic-bezier(0.66, 0, 0.86, 0.2);
-    }
-
-    .lg-splash.is-covering .lg-splash-word {
-      opacity: 0;
-      transform: translateY(10px) scale(0.94);
-      filter: blur(6px);
-      transition: opacity 0.3s ease-in, transform 0.42s ease-in, filter 0.42s ease-in;
-    }
-
-    .lg-splash.is-covering .lg-splash-flood {
-      opacity: 1;
-      transition: opacity 0.2s ease-in 0.56s;
-    }
-
     .lg-splash.is-done {
       opacity: 0;
       pointer-events: none;
@@ -153,6 +127,10 @@
     .lg-splash.is-done .lg-splash-flood {
       background: var(--lg-splash-ground);
       transition: background 0.26s ease-out;
+    }
+
+    .lg-splash.is-still .lg-splash-word {
+      width: auto;
     }
 
     @keyframes lg-splash-halo {
@@ -166,84 +144,6 @@
       }
     }
 
-    @keyframes lg-splash-wipe {
-      from {
-        transform: translateY(31px);
-      }
-      to {
-        transform: translateY(0);
-      }
-    }
-
-    @keyframes lg-splash-bar {
-      from {
-        opacity: 0;
-        transform: translateY(2.4px);
-      }
-      60% {
-        opacity: 1;
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    @keyframes lg-splash-track {
-      from {
-        letter-spacing: 0.56em;
-        padding-left: 0.56em;
-      }
-      to {
-        letter-spacing: 0.22em;
-        padding-left: 0.22em;
-      }
-    }
-
-    @keyframes lg-splash-letter {
-      0% {
-        opacity: 0;
-        filter: blur(13px);
-        transform: translateY(13px) scaleY(1.26) scaleX(0.9);
-      }
-      52% {
-        opacity: 1;
-        filter: blur(2.4px);
-        transform: translateY(0) scaleY(0.97) scaleX(1.02);
-      }
-      100% {
-        opacity: 1;
-        filter: blur(0);
-        transform: none;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .lg-splash::before,
-      .lg-splash-bar,
-      .lg-splash-wipe,
-      .lg-splash-word,
-      .lg-splash-word span {
-        animation: none;
-        opacity: 1;
-        transform: none;
-        filter: none;
-      }
-
-      .lg-splash-word {
-        letter-spacing: 0.22em;
-        padding-left: 0.22em;
-      }
-
-      .lg-splash.is-covering .lg-splash-mark,
-      .lg-splash.is-covering .lg-splash-word,
-      .lg-splash.is-covering .lg-splash-flood {
-        transition: none;
-        transform: none;
-        filter: none;
-      }
-    }
-
     html.lg-booting,
     html.lg-booting body {
       overflow: hidden;
@@ -253,33 +153,37 @@
 <body>
   <div id="lg-splash" class="lg-splash" role="status" aria-label="LoopGate" hidden>
     <div class="lg-splash-stage">
-      <svg class="lg-splash-mark" viewBox="0 0 30 28" aria-hidden="true" focusable="false">
-        <defs>
-          <clipPath id="lg-splash-c1">
-            <rect class="lg-splash-wipe" x="-3" y="-1" width="36" height="31"></rect>
-          </clipPath>
-          <clipPath id="lg-splash-c2">
-            <rect class="lg-splash-wipe" x="-3" y="-1" width="36" height="31"></rect>
-          </clipPath>
-          <clipPath id="lg-splash-c3">
-            <rect class="lg-splash-wipe" x="-3" y="-1" width="36" height="31"></rect>
-          </clipPath>
-        </defs>
-        <g class="lg-splash-g1" clip-path="url(#lg-splash-c1)">
-          <path class="lg-splash-bar" d="M5.2 2h5.1L6.1 26H1z"></path>
-        </g>
-        <g class="lg-splash-g2" clip-path="url(#lg-splash-c2)">
-          <path class="lg-splash-bar" d="M14.1 10.4h5.1l-2.7 15.6h-5.1z"></path>
-        </g>
-        <g class="lg-splash-g3" clip-path="url(#lg-splash-c3)">
-          <path class="lg-splash-bar" d="M23 2h5.1L23.9 26h-5.1z"></path>
-        </g>
-      </svg>
-      <p class="lg-splash-word" aria-hidden="true">
-        <span style="--lg-d: 0.94s">L</span><span style="--lg-d: 1.02s">o</span><span style="--lg-d: 0.88s">o</span><span
-          style="--lg-d: 0.99s">p</span><span style="--lg-d: 0.91s">G</span><span style="--lg-d: 1.04s">a</span><span
-          style="--lg-d: 0.93s">t</span><span style="--lg-d: 0.97s">e</span>
-      </p>
+      <div class="lg-splash-lockup">
+        <svg class="lg-splash-mark" viewBox="0 0 30 28" aria-hidden="true" focusable="false">
+          <defs>
+            <clipPath id="lg-splash-c1">
+              <rect class="lg-splash-wipe" x="-6" y="-3" width="42" height="34"></rect>
+            </clipPath>
+            <clipPath id="lg-splash-c2">
+              <rect class="lg-splash-wipe" x="-6" y="-3" width="42" height="34"></rect>
+            </clipPath>
+            <clipPath id="lg-splash-c3">
+              <rect class="lg-splash-wipe" x="-6" y="-3" width="42" height="34"></rect>
+            </clipPath>
+          </defs>
+          <g class="lg-splash-blade" style="transform-origin: 3.55px 26px">
+            <g clip-path="url(#lg-splash-c1)">
+              <path class="lg-splash-bar" d="M5.2 2h5.1L6.1 26H1z"></path>
+            </g>
+          </g>
+          <g class="lg-splash-blade" style="transform-origin: 13.95px 26px">
+            <g clip-path="url(#lg-splash-c2)">
+              <path class="lg-splash-bar" d="M14.1 10.4h5.1l-2.7 15.6h-5.1z"></path>
+            </g>
+          </g>
+          <g class="lg-splash-blade" style="transform-origin: 21.35px 26px">
+            <g clip-path="url(#lg-splash-c3)">
+              <path class="lg-splash-bar" d="M23 2h5.1L23.9 26h-5.1z"></path>
+            </g>
+          </g>
+        </svg>
+        <span class="lg-splash-word"><span class="lg-splash-text">LoopGate</span></span>
+      </div>
     </div>
     <div class="lg-splash-flood" aria-hidden="true"></div>
   </div>
