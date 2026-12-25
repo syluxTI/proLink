@@ -800,12 +800,6 @@ label {
   }
 }
 
-@media (max-width: 900px) {
-  body.has-tabbar {
-    --toast-offset: calc(82px + env(safe-area-inset-bottom));
-  }
-}
-
 [dir='rtl'] {
   .switch input:checked + span::after {
     transform: translateX(-18px);
@@ -904,4 +898,12 @@ label {
 
 .lg-title.fx-mark::first-letter {
   color: var(--t-accent);
+}
+
+@media (max-width: 900px) {
+  input:not([type='color']):not([type='range']):not([type='checkbox']):not([type='radio']),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
 }

@@ -229,6 +229,7 @@ export const ptBR = {
   'dashboard.greeting': 'Olá, {name}.',
   'dashboard.greetingFallback': 'você',
   'dashboard.error.load': 'Não foi possível carregar seu perfil.',
+  'dashboard.tabs.preview': 'Perfil',
   'dashboard.enterProfile': 'Entrar no Perfil',
   'dashboard.backToPanel': 'Voltar ao painel',
   'dashboard.stats.views': 'visitas',
@@ -284,7 +285,7 @@ export const ptBR = {
   'dashboard.tabs.aria': 'Seções do painel',
   'dashboard.tabs.screens': 'Telas',
   'dashboard.tabs.networks': 'Redes',
-  'dashboard.tabs.profile': 'Perfil',
+  'dashboard.tabs.data': 'Dados',
   'dashboard.toast.linkUpdated': 'Link atualizado.',
   'dashboard.toast.linkAdded': '{platform} adicionado.',
   'dashboard.toast.linkRemoved': 'Link removido.',
@@ -986,6 +987,11 @@ export const ptBR = {
   'campaigns.lastSync': 'Última sincronização: {when}',
   'seo.campaigns.title': 'Suas campanhas',
   'seo.campaigns.description': 'Acompanhe impressões, cliques e gasto das suas campanhas no LoopGate.',
+  'settings.open': 'Abrir configurações',
+  'settings.title': 'Configurações',
+  'settings.appearance': 'Aparência',
+  'settings.language': 'Idioma',
+  'settings.shortcuts': 'Atalhos',
 } as const;
 
 export type MessageKey = keyof typeof ptBR;

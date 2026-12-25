@@ -32,7 +32,8 @@ services:
       mail-gateway:
         condition: service_started
     environment:
-      NODE_ENV: production
+      NODE_ENV: ${NODE_ENV:-production}
+      DEV_AUTH_ENABLED: ${DEV_AUTH_ENABLED:-false}
       PORT: 3000
       API_PREFIX: api
       TRUST_PROXY: "true"
@@ -200,7 +201,7 @@ services:
       web:
         condition: service_started
     environment:
-      NODE_ENV: production
+      NODE_ENV: ${NODE_ENV:-production}
       API_PREFIX: api
       WEB_ORIGIN: ${WEB_ORIGIN:?set WEB_ORIGIN to the public https origin of the site}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}

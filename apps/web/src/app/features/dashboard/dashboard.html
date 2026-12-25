@@ -9,6 +9,27 @@
 <app-texture />
 
 <main class="container page" [class.entered]="entered()" [class.profile-mode]="profileView()" [class.tab-telas]="tab() === 'telas'" [class.tab-redes]="tab() === 'redes'" [class.tab-perfil]="tab() === 'perfil'">
+  <nav class="tabpills" role="tablist" [attr.aria-label]="t('dashboard.tabs.aria')">
+    @for (item of tabPills; track item.id) {
+      <button
+        type="button"
+        role="tab"
+        class="tabpill"
+        [class.on]="item.id === 'perfil' ? profileView() : !profileView() && tab() === item.id"
+        [attr.aria-selected]="item.id === 'perfil' ? profileView() : !profileView() && tab() === item.id"
+        [attr.aria-label]="item.id === 'perfil' ? t('dashboard.enterProfile') : t(item.labelKey)"
+        (click)="item.id === 'perfil' ? toggleProfileView() : setTab(item.id)"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.icon" fill="currentColor" /></svg>
+        <span>{{ t(item.labelKey) }}</span>
+        @if (item.id === 'redes' && links().length > 0) {
+          <i class="pill-count">{{ i18n.formatNumber(links().length) }}</i>
+        }
+
+      </button>
+    }
+  </nav>
+
   @defer (on idle) {
     <app-aurora-scene class="page-aurora" [accent]="auroraAccent()" [intensity]="0.4" [interactive]="false" />
   }
@@ -68,6 +89,7 @@
 
         <div class="deck pane pane-redes pane-perfil swap">
           <div class="deck-tabs" role="tablist" [attr.aria-label]="t('dashboard.tabs.aria')">
+            <span class="deck-marker" [style.--index]="deckIndex()" aria-hidden="true"></span>
             @for (item of decks; track item.key) {
               <button
                 type="button"
@@ -75,6 +97,7 @@
                 class="deck-tab"
                 [class.on]="deck() === item.key"
                 [attr.aria-selected]="deck() === item.key"
+                [attr.aria-label]="t(item.labelKey)"
                 (click)="setDeck(item.key)"
               >
                 <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.icon" fill="currentColor" /></svg>
@@ -400,26 +423,6 @@
       </div>
     </aside>
 
-    <nav class="tabbar" [attr.aria-label]="t('dashboard.tabs.aria')">
-      <button type="button" [class.active]="tab() === 'telas'" (click)="setTab('telas')">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 012-2h5v8H4V5zm9-2h5a2 2 0 012 2v4h-7V3zM4 13h7v8H6a2 2 0 01-2-2v-6zm9-2h7v8a2 2 0 01-2 2h-5V11z" fill="currentColor"/></svg>
-        <span>{{ t('dashboard.tabs.screens') }}</span>
-      </button>
-      <button type="button" [class.active]="tab() === 'redes'" (click)="setTab('redes')">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 13.4a1 1 0 010-1.4l2.8-2.8a3 3 0 10-4.2-4.2L7.1 7.1A1 1 0 015.6 5.6l2.2-2.1a5 5 0 117 7l-2.8 2.8a1 1 0 01-1.4 0zm2.8-2.8a1 1 0 010 1.4l-2.8 2.8a3 3 0 104.2 4.2l2.1-2.1a1 1 0 011.4 1.4l-2.1 2.2a5 5 0 11-7-7l2.8-2.8a1 1 0 011.4 0z" fill="currentColor"/></svg>
-        <span>{{ t('dashboard.tabs.networks') }}</span>
-        @if (links().length > 0) {
-          <i class="count">{{ i18n.formatNumber(links().length) }}</i>
-        }
-      </button>
-      <button type="button" [class.active]="tab() === 'perfil'" (click)="setTab('perfil')">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 100-9 4.5 4.5 0 000 9zm0 2c-4.4 0-8 2.5-8 5.5V21h16v-1.5c0-3-3.6-5.5-8-5.5z" fill="currentColor"/></svg>
-        <span>{{ t('dashboard.tabs.profile') }}</span>
-        @if (dirty()) {
-          <i class="dot"></i>
-        }
-      </button>
-    </nav>
   }
 </main>
 

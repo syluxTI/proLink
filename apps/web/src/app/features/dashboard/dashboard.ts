@@ -41,6 +41,7 @@ import { BACKGROUND_PRESETS, BACKGROUND_STYLES, defaultBackground, nextTileSize,
 import { defaultLayout, normalizeLayout, type MediaSlot, type PageLayout } from '../../core/layout/page-layout';
 import type { PagePreset } from '../../core/layout/page-presets';
 import { ThemeService } from '../../core/theme/theme';
+import { DashboardShellIntent, type DashboardShellHost } from '../../core/ui/dashboard-shell.intent';
 import { ProfileViewIntent } from '../../core/ui/profile-view.intent';
 
 const ACCENTS = ['#0066FF', '#5E5CE6', '#AF52DE', '#FF2D55', '#FF9500', '#34C759', '#00C7BE', '#1D1D1F'];
@@ -69,6 +70,7 @@ export class Dashboard {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly profileViewIntent = inject(ProfileViewIntent);
+  private readonly shellIntent = inject(DashboardShellIntent);
   private readonly errors = inject(ApiErrorService);
   private readonly platformText = inject(PlatformTextService);
   readonly i18n = inject(I18nService);
@@ -109,6 +111,24 @@ export class Dashboard {
   readonly editMode = signal(false);
   readonly tab = signal<'telas' | 'redes' | 'perfil'>('telas');
   readonly deck = signal<DeckKey>('redes');
+  readonly tabPills: { id: 'telas' | 'redes' | 'perfil'; labelKey: string; icon: string }[] = [
+    {
+      id: 'telas',
+      labelKey: 'dashboard.tabs.screens',
+      icon: 'M4 5a2 2 0 012-2h5v8H4V5zm9-2h5a2 2 0 012 2v4h-7V3zM4 13h7v8H6a2 2 0 01-2-2v-6zm9-2h7v8a2 2 0 01-2 2h-5V11z',
+    },
+    {
+      id: 'redes',
+      labelKey: 'dashboard.tabs.networks',
+      icon: 'M10.6 13.4a1 1 0 010-1.4l2.8-2.8a3 3 0 10-4.2-4.2L7.1 7.1A1 1 0 015.6 5.6l2.2-2.1a5 5 0 117 7l-2.8 2.8a1 1 0 01-1.4 0zm2.8-2.8a1 1 0 010 1.4l-2.8 2.8a3 3 0 104.2 4.2l2.1-2.1a1 1 0 011.4 1.4l-2.1 2.2a5 5 0 11-7-7l2.8-2.8a1 1 0 011.4 0z',
+    },
+    {
+      id: 'perfil',
+      labelKey: 'dashboard.tabs.preview',
+      icon: 'M12 12a4.5 4.5 0 100-9 4.5 4.5 0 000 9zm0 2c-4.4 0-8 2.5-8 5.5V21h16v-1.5c0-3-3.6-5.5-8-5.5z',
+    },
+  ];
+
   readonly decks: { key: DeckKey; labelKey: string; icon: string }[] = [
     {
       key: 'redes',
@@ -117,7 +137,7 @@ export class Dashboard {
     },
     {
       key: 'perfil',
-      labelKey: 'dashboard.tabs.profile',
+      labelKey: 'dashboard.tabs.data',
       icon: 'M12 12a4.5 4.5 0 100-9 4.5 4.5 0 000 9zm0 2c-4.4 0-8 2.5-8 5.5V21h16v-1.5c0-3-3.6-5.5-8-5.5z',
     },
     {
@@ -131,6 +151,8 @@ export class Dashboard {
       icon: 'M12 3a9 9 0 000 18 2.4 2.4 0 002.4-2.4c0-.63-.24-1.2-.63-1.62a2.4 2.4 0 011.77-4.02H17A4 4 0 0021 9c0-3.31-4.03-6-9-6zm-4.8 9a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4zm2.4-3.6a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4zm4.8 0a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4zm3.6 2.4a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4z',
     },
   ];
+
+  readonly deckIndex = computed(() => Math.max(0, this.decks.findIndex((item) => item.key === this.deck())));
   readonly compact = computed(() => this.motion.compact());
   readonly dragDelay = { touch: 180, mouse: 0 };
   readonly claudeEnabled = signal(false);
@@ -198,8 +220,13 @@ export class Dashboard {
   readonly totalClicks = computed(() => this.links().reduce((sum, l) => sum + l.clicks, 0));
 
   constructor() {
-    this.document.body.classList.add('has-tabbar');
-    inject(DestroyRef).onDestroy(() => this.document.body.classList.remove('has-tabbar'));
+    const destroyRef = inject(DestroyRef);
+    const shellHost: DashboardShellHost = {
+      profileView: this.profileView,
+      toggleProfile: () => this.toggleProfileView(),
+    };
+    this.shellIntent.register(shellHost);
+    destroyRef.onDestroy(() => this.shellIntent.release(shellHost));
     this.openProfileOnLoad = this.profileViewIntent.consume();
     effect(() => {
       if (!this.profileViewIntent.requested()) return;
