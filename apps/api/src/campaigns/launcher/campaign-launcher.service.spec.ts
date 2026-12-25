@@ -328,7 +328,7 @@ describe('CampaignLauncherService Meta chain', () => {
     expect(callsOf(notifications.push)[0]?.[0]).toMatchObject({ type: 'CAMPAIGN_LIVE' });
   });
 
-  it('splits the budget between the active channels', async () => {
+  it('splits the budget between the active channels after the media share', async () => {
     const { service, meta } = harness([
       channelRow({ id: 'ch-meta' }),
       channelRow({ id: 'ch-google', channel: 'GOOGLE_ADS', launchStatus: 'QUEUED' }),
@@ -336,7 +336,7 @@ describe('CampaignLauncherService Meta chain', () => {
 
     await service.launchChannel('ch-meta');
 
-    expect(callsOf(meta.createAdSet)[0]?.[0]).toMatchObject({ lifetimeBudgetCents: 15000 });
+    expect(callsOf(meta.createAdSet)[0]?.[0]).toMatchObject({ lifetimeBudgetCents: 7500 });
   });
 
   it('keeps what it already created when the ad set fails in the middle of the chain', async () => {

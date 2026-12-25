@@ -627,6 +627,7 @@ export const heIL: MessageCatalog = {
   'account.reach.eyebrow': 'קידום ממומן',
   'account.reach.title': 'הזמנה אחת משלמת כבר מביאה אתכם לעד {people} אנשים',
   'account.reach.text': 'כשמישהו שהזמנתם רוכש את מסלול {plan} ב-{price}, נכנסים {amount} של קידום ממומן לחשבון שלכם — חשיפה משוערת של עד {people} אנשים ברשתות. משם אתם בוחרים איפה זה רץ.',
+  'credits.feeNotice': 'מתוך סכום הקרדיט, 50% מושקעים במדיה בפלטפורמות הפרסום ו-50% הם עמלת התיווך של LoopGate, המכסה את יצירת המודעות וניהול הקמפיין.',
   'account.reach.progress': '{current} מתוך {target} לפתיחה',
   'account.reach.cta': 'העתקת הקישור שלי',
   'account.reach.buy': 'רכישת קרדיט',

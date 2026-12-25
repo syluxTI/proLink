@@ -622,6 +622,7 @@ export const frFR: MessageCatalog = {
   'account.reach.eyebrow': 'Publicité payante',
   'account.reach.title': 'Un seul parrainage payant vous met déjà devant jusqu’à {people} personnes',
   'account.reach.text': 'Quand une personne que vous avez parrainée prend l’offre {plan} à {price}, {amount} de publicité payante arrivent sur votre compte — une portée estimée jusqu’à {people} personnes sur les réseaux. Ensuite, vous choisissez où diffuser.',
+  'credits.feeNotice': 'Sur le montant du crédit, 50% est investi en média sur les plateformes publicitaires et 50% correspond aux frais d’intermédiation LoopGate, qui couvrent la création des annonces et la gestion de la campagne.',
   'account.reach.progress': '{current} sur {target} pour débloquer',
   'account.reach.cta': 'Copier mon lien',
   'account.reach.buy': 'Acheter du crédit',

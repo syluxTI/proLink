@@ -639,6 +639,7 @@ export const arSA: MessageCatalog = {
   'account.reach.eyebrow': 'إعلانات مدفوعة',
   'account.reach.title': 'دعوة واحدة مدفوعة توصلك إلى {people} شخص',
   'account.reach.text': 'عندما يشترك شخص دعوته في باقة {plan} بسعر {price}، تدخل {amount} من الإعلانات المدفوعة إلى حسابك — وصول تقديري يصل إلى {people} شخص على الشبكات الاجتماعية. بعدها تختار أين تُعرض.',
+  'credits.feeNotice': 'من قيمة الرصيد، يُستثمر 50% في الوسائط على منصات الإعلانات و50% رسوم وساطة لوب جيت التي تغطي إنشاء الإعلانات وإدارة الحملة.',
   'account.reach.progress': '{current} من {target} للفتح',
   'account.reach.cta': 'نسخ رابطي',
   'account.reach.buy': 'شراء رصيد',

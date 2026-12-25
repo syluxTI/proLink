@@ -378,3 +378,11 @@
     animation: none;
   }
 }
+
+.fee-notice {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-3);
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+}

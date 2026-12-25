@@ -308,6 +308,15 @@ export function planGoogle(context: LaunchContext): GoogleLaunchPlan {
   };
 }
 
+export const DEFAULT_MEDIA_SHARE_PERCENT = 50;
+
+export function mediaBudgetCents(totalCents: number, mediaSharePercent?: number): number {
+  if (!Number.isFinite(totalCents) || totalCents <= 0) return 0;
+  const raw = Number.isFinite(mediaSharePercent) ? Number(mediaSharePercent) : DEFAULT_MEDIA_SHARE_PERCENT;
+  const share = Math.min(100, Math.max(1, Math.round(raw)));
+  return Math.floor((totalCents * share) / 100);
+}
+
 export function budgetShares(totalCents: number, channels: number): number[] {
   if (channels <= 0) return [];
   const base = Math.floor(totalCents / channels);

@@ -42,6 +42,7 @@ export interface AppEnv {
   geo: { providerUrl?: string; providerToken?: string; cacheTtlMinutes: number };
   referral: { rewardCents: number; rewardPlan: 'MONTHLY' };
   trafficReachPerBrl: number;
+  trafficMediaSharePercent: number;
   trafficMinCampaignCents: number;
   trialDays: number;
   payments: {
@@ -240,6 +241,7 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
     },
     referral: { rewardCents: int(raw, 'REFERRAL_REWARD_CENTS', 2000), rewardPlan: 'MONTHLY' },
     trafficReachPerBrl: int(raw, 'TRAFFIC_REACH_PER_BRL', 150),
+    trafficMediaSharePercent: Math.min(100, Math.max(1, int(raw, 'TRAFFIC_MEDIA_SHARE_PERCENT', 50))),
     trafficMinCampaignCents: int(raw, 'TRAFFIC_MIN_CAMPAIGN_CENTS', 2000),
     trialDays: int(raw, 'TRIAL_DAYS', 7),
     payments: {

@@ -615,6 +615,7 @@ export const jaJP: MessageCatalog = {
   'account.reach.eyebrow': '運用型広告',
   'account.reach.title': '有料の招待が1件で最大{people}人に届きます',
   'account.reach.text': 'あなたが招待した人が{price}の{plan}プランに加入すると、{amount}の広告クレジットが入ります。SNSで最大{people}人に届く想定です。そのあとは配信先を自分で選べます。',
+  'credits.feeNotice': 'クレジット額のうち50%が広告プラットフォームの出稿費に充てられ、残りの50%は広告制作とキャンペーン運用をまかなう LoopGate の仲介手数料です。',
   'account.reach.progress': '解放まで{target}中{current}',
   'account.reach.cta': 'リンクをコピー',
   'account.reach.buy': 'クレジットを購入',

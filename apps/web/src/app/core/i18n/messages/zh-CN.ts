@@ -605,6 +605,7 @@ export const zhCN: MessageCatalog = {
   'account.reach.eyebrow': '付费流量',
   'account.reach.title': '一位付费邀请就能触达最多 {people} 人',
   'account.reach.text': '当你邀请的人订阅 {price} 的{plan}方案时，{amount} 付费流量就会进入你的账户——预计可在社交平台触达最多 {people} 人。之后由你选择投放位置。',
+  'credits.feeNotice': '充值金额中，50% 用于各广告平台的投放费用，另外 50% 为 LoopGate 的服务费，用于广告制作与投放管理。',
   'account.reach.progress': '已累计 {current}，解锁需 {target}',
   'account.reach.cta': '复制我的链接',
   'account.reach.buy': '购买额度',

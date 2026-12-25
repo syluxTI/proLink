@@ -112,6 +112,9 @@ function estimatedReach(cents: number): number {
                 <p class="muted small">
                   {{ t('account.reach.text', { plan: rewardPlanName(), price: targetLabel(), amount: rewardLabel(), people: reachLabel() }) }}
                 </p>
+                <p class="muted small fee-notice">
+                  {{ t('credits.feeNotice') }}
+                </p>
                 <div class="reach-bar" aria-hidden="true"><i [style.width.%]="minimumProgress()"></i></div>
                 <p class="micro soft">{{ t('account.reach.progress', { current: creditLabel(), target: minimumLabel() }) }}</p>
                 <div class="reach-actions">
@@ -359,6 +362,9 @@ function estimatedReach(cents: number): number {
                 <h3>{{ t('account.reach.title', { people: reachLabel() }) }}</h3>
                 <p class="muted small">
                   {{ t('account.reach.text', { plan: rewardPlanName(), price: targetLabel(), amount: rewardLabel(), people: reachLabel() }) }}
+                </p>
+                <p class="muted small fee-notice">
+                  {{ t('credits.feeNotice') }}
                 </p>
                 <div class="reach-bar" aria-hidden="true"><i [style.width.%]="minimumProgress()"></i></div>
                 <p class="micro soft">{{ t('account.reach.progress', { current: creditLabel(), target: minimumLabel() }) }}</p>

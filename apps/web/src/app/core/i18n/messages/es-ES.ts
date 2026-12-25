@@ -618,6 +618,7 @@ export const esES: MessageCatalog = {
   'account.reach.eyebrow': 'Tráfico de pago',
   'account.reach.title': 'Una invitación que paga ya te lleva a hasta {people} personas',
   'account.reach.text': 'Cuando alguien a quien invitaste contrate el plan {plan} de {price}, entran {amount} de tráfico de pago en tu cuenta: un alcance estimado de hasta {people} personas en redes sociales. A partir de ahí eliges dónde se publica.',
+  'credits.feeNotice': 'Del importe en crédito, el 50% se invierte en medios en las plataformas de anuncios y el 50% es la tarifa de intermediación de LoopGate, que cubre la creación de los anuncios y la gestión de la campaña.',
   'account.reach.progress': '{current} de {target} para desbloquear',
   'account.reach.cta': 'Copiar mi enlace',
   'account.reach.buy': 'Comprar crédito',

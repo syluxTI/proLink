@@ -617,6 +617,7 @@ export const enUS: MessageCatalog = {
   'account.reach.eyebrow': 'Paid traffic',
   'account.reach.title': 'One paid referral already puts you in front of up to {people} people',
   'account.reach.text': 'When someone you referred subscribes to the {plan} plan at {price}, {amount} of paid traffic lands in your account — an estimated reach of up to {people} people on social media. From there you pick where it runs.',
+  'credits.feeNotice': 'Of the credit amount, 50% is invested in media on the ad platforms and 50% is the LoopGate intermediation fee, which covers ad creation and campaign management.',
   'account.reach.progress': '{current} of {target} to unlock',
   'account.reach.cta': 'Copy my link',
   'account.reach.buy': 'Buy credit',

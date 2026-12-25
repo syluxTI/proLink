@@ -26,6 +26,7 @@ import {
   LaunchPreconditionError,
   MAX_LAUNCH_ERROR_CHARS,
   budgetShares,
+  mediaBudgetCents,
   planGoogle,
   planMeta,
   type CampaignBriefing,
@@ -385,7 +386,8 @@ export class CampaignLauncherService implements OnModuleInit, OnModuleDestroy {
       select: { id: true },
     });
     const index = Math.max(0, siblings.findIndex((row) => row.id === channel.id));
-    const shares = budgetShares(campaign.budgetCents, Math.max(1, siblings.length));
+    const mediaCents = mediaBudgetCents(campaign.budgetCents, this.env.trafficMediaSharePercent);
+    const shares = budgetShares(mediaCents, Math.max(1, siblings.length));
     const budgetCents = shares[Math.min(index, shares.length - 1)] ?? 0;
 
     const briefing: ChannelBriefing = {

@@ -88,6 +88,7 @@ type Stage = 'picking' | 'paying' | 'done';
 
         <section class="explain">
           <p>{{ t('credits.how.text', { reach: reachPerBrl() }) }}</p>
+          <p class="fee-notice">{{ t('credits.feeNotice') }}</p>
           <div class="tags" [attr.aria-label]="t('credits.how.channels')">
             @for (channel of channels(); track channel) {
               <span class="tag">{{ t('account.channels.' + channel + '.name') }}</span>

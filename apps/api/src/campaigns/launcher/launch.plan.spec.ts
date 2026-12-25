@@ -7,6 +7,7 @@ import {
   adCopyOf,
   budgetShares,
   campaignLabel,
+  mediaBudgetCents,
   planGoogle,
   planMeta,
   taggedUrl,
@@ -259,5 +260,31 @@ describe('budgetShares', () => {
 describe('campaignLabel', () => {
   it('keeps the campaign recognisable in the ad manager', () => {
     expect(campaignLabel(briefing(), 'INSTAGRAM')).toBe('LoopGate aaaaaaaa INSTAGRAM');
+  });
+});
+
+describe('mediaBudgetCents', () => {
+  it('investe metade do credito em midia por padrao', () => {
+    expect(mediaBudgetCents(2000, 50)).toBe(1000);
+    expect(mediaBudgetCents(2700, 50)).toBe(1350);
+  });
+
+  it('arredonda para baixo e nunca passa do total', () => {
+    expect(mediaBudgetCents(999, 50)).toBe(499);
+    expect(mediaBudgetCents(1000, 100)).toBe(1000);
+  });
+
+  it('trata valores invalidos sem quebrar', () => {
+    expect(mediaBudgetCents(0, 50)).toBe(0);
+    expect(mediaBudgetCents(-100, 50)).toBe(0);
+    expect(mediaBudgetCents(1000, 0)).toBe(10);
+    expect(mediaBudgetCents(1000, 999)).toBe(1000);
+  });
+});
+
+describe('mediaBudgetCents sem configuracao', () => {
+  it('usa metade quando a configuracao vem ausente', () => {
+    expect(mediaBudgetCents(2000, undefined)).toBe(1000);
+    expect(mediaBudgetCents(2000, Number.NaN)).toBe(1000);
   });
 });

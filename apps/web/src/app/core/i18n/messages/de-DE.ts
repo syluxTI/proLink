@@ -620,6 +620,7 @@ export const deDE: MessageCatalog = {
   'account.reach.eyebrow': 'Paid-Traffic',
   'account.reach.title': 'Eine zahlende Einladung bringt dich schon vor bis zu {people} Menschen',
   'account.reach.text': 'Wenn jemand, den du eingeladen hast, den {plan}-Tarif für {price} bucht, landen {amount} Paid-Traffic auf deinem Konto — geschätzte Reichweite von bis zu {people} Menschen in den sozialen Netzwerken. Danach wählst du, wo ausgespielt wird.',
+  'credits.feeNotice': 'Vom Guthabenbetrag werden 50% als Media auf den Werbeplattformen investiert und 50% sind die Vermittlungsgebühr von LoopGate, die Anzeigenerstellung und Kampagnensteuerung abdeckt.',
   'account.reach.progress': '{current} von {target} zum Freischalten',
   'account.reach.cta': 'Meinen Link kopieren',
   'account.reach.buy': 'Guthaben kaufen',
