@@ -95,6 +95,7 @@
   --radius-s: 14px;
   --radius-pill: 999px;
   --chrome-left: 206px;
+  --safe-top: env(safe-area-inset-top, 0px);
   color-scheme: var(--scheme);
 }
 

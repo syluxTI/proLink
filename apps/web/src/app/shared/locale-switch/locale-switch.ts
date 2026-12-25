@@ -64,7 +64,7 @@ import type { LocaleCode } from '../../core/i18n/locales';
   styles: `
     :host {
       position: fixed;
-      top: 14px;
+      top: calc(14px + var(--safe-top, 0px));
       inset-inline-start: calc(clamp(14px, 2.4vw, 26px) + 120px);
       z-index: 60;
       display: block;

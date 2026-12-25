@@ -1007,6 +1007,28 @@ export const ptBR = {
   'settings.open': 'Abrir configurações',
   'settings.title': 'Configurações',
   'settings.shortcuts': 'Atalhos',
+
+  'pwa.aria': 'Instalar o LoopGate como aplicativo',
+  'pwa.eyebrow': 'Aplicativo',
+  'pwa.title': 'Leve o painel na tela de início',
+  'pwa.lede': 'Instale o LoopGate no seu aparelho: abre em tela cheia, carrega na hora e fica a um toque de distância.',
+  'pwa.perk.fullscreen': 'Tela cheia',
+  'pwa.perk.fast': 'Abre na hora',
+  'pwa.perk.home': 'Na tela de início',
+  'pwa.tabs.aria': 'Escolha o seu aparelho',
+  'pwa.tab.ios': 'iPhone',
+  'pwa.tab.android': 'Android',
+  'pwa.ios.step1': 'Toque em Compartilhar na barra do Safari.',
+  'pwa.ios.step2': 'Escolha “Adicionar à Tela de Início”.',
+  'pwa.ios.step3': 'Confirme em “Adicionar” e pronto.',
+  'pwa.android.step1': 'Abra o menu do navegador (três pontinhos).',
+  'pwa.android.step2': 'Toque em “Instalar app” ou “Adicionar à tela inicial”.',
+  'pwa.android.step3': 'Confirme e o LoopGate vira um app.',
+  'pwa.cta.install': 'Instalar agora',
+  'pwa.cta.gotIt': 'Entendi',
+  'pwa.cta.later': 'Agora não',
+  'pwa.toast.installed': 'LoopGate instalado. Abra pela tela de início.',
+  'pwa.toast.later': 'Tudo bem. Dá para instalar depois pelo menu do navegador.',
 } as const;
 
 export type MessageKey = keyof typeof ptBR;

@@ -50,6 +50,18 @@ server {
     try_files $uri =404;
   }
 
+  location = /sw.js {
+    expires -1;
+    try_files $uri =404;
+  }
+
+  location = /manifest.webmanifest {
+    expires -1;
+    types { application/manifest+json webmanifest; }
+    default_type application/manifest+json;
+    try_files $uri =404;
+  }
+
   location ~* \.(?:js|css|svg|png|jpg|jpeg|webp|ico|woff2?)$ {
     expires 1y;
     try_files $uri =404;

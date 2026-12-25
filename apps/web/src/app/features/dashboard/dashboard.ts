@@ -33,6 +33,7 @@ import { LayoutStudio } from './layout-studio/layout-studio';
 import { ModelPicker } from './model-picker/model-picker';
 import { VisualGuide } from './visual-guide/visual-guide';
 import { PremiumGate } from '../../shared/premium-gate/premium-gate';
+import { InstallPrompt } from '../../shared/install-prompt/install-prompt';
 import { AccentPicker } from './accent-picker/accent-picker';
 import { AccountCard } from './account-card/account-card';
 import { PageTheme } from './page-theme/page-theme';
@@ -61,7 +62,7 @@ const ANGLE_STYLES: BackgroundStyle[] = ['GRADIENT', 'DUOTONE', 'WAVES', 'OPART'
 @Component({
   selector: 'app-dashboard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, TopNav, Texture, DeviceFrame, BioScreen, PlatformIcon, LinkEditor, CdkDropList, CdkDrag, CdkDragHandle, CountUpDirective, MagneticDirective, TiltDirective, AuroraScene, TrailerSheet, BioBackground, ImagePicker, LiquidRange, LayoutStudio, ModelPicker, VisualGuide, AccentPicker, AccountCard, PageTheme, QuickPeek, ProfileSection, MediaGallery, PremiumGate],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, TopNav, Texture, DeviceFrame, BioScreen, PlatformIcon, LinkEditor, CdkDropList, CdkDrag, CdkDragHandle, CountUpDirective, MagneticDirective, TiltDirective, AuroraScene, TrailerSheet, BioBackground, ImagePicker, LiquidRange, LayoutStudio, ModelPicker, VisualGuide, AccentPicker, AccountCard, PageTheme, QuickPeek, ProfileSection, MediaGallery, PremiumGate, InstallPrompt],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })

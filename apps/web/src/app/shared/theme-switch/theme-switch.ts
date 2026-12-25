@@ -40,7 +40,7 @@ const OPTIONS: Option[] = [
   styles: `
     :host {
       position: fixed;
-      top: 14px;
+      top: calc(14px + var(--safe-top, 0px));
       inset-inline-start: clamp(14px, 2.4vw, 26px);
       z-index: 60;
       display: block;

@@ -1,0 +1,93 @@
+@if (open()) {
+  <div class="scrim" (click)="later()" aria-hidden="true"></div>
+
+  <div class="card liquid-glass rich" role="dialog" aria-modal="true" tabindex="-1" [attr.aria-label]="t('pwa.aria')">
+    <header
+      class="grip"
+      (pointerdown)="drag.down($event)"
+      (pointermove)="drag.move($event)"
+      (pointerup)="drag.up($event)"
+      (pointercancel)="drag.up($event)"
+    >
+      <span class="grabber" aria-hidden="true"></span>
+    </header>
+
+    <button type="button" class="close" (click)="later()" [attr.aria-label]="t('common.close')">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+      </svg>
+    </button>
+
+    <div class="hero" aria-hidden="true">
+      <span class="aura"></span>
+      <span class="tile">
+        <svg class="mark" viewBox="0 0 30 28">
+          <path d="M5.2 2h5.1L6.1 26H1z" fill="currentColor" />
+          <path d="M14.1 10.4h5.1l-2.7 15.6h-5.1z" fill="currentColor" />
+          <path d="M23 2h5.1L23.9 26h-5.1z" fill="currentColor" />
+        </svg>
+        <i class="sheen"></i>
+      </span>
+    </div>
+
+    <p class="eyebrow">{{ t('pwa.eyebrow') }}</p>
+    <h2>{{ t('pwa.title') }}</h2>
+    <p class="lede">{{ t('pwa.lede') }}</p>
+
+    <ul class="perks">
+      @for (perk of perks; track perk.key) {
+        <li>
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path [attr.d]="perk.icon" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>{{ t(perk.key) }}</span>
+        </li>
+      }
+    </ul>
+
+    <div class="tabs segmented" role="radiogroup" [attr.aria-label]="t('pwa.tabs.aria')">
+      @for (item of devices; track item.id) {
+        <button
+          type="button"
+          role="radio"
+          [attr.aria-checked]="device() === item.id"
+          [class.active]="device() === item.id"
+          (click)="device.set(item.id)"
+        >
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              [attr.d]="item.icon"
+              [attr.fill]="item.id === 'ios' ? 'currentColor' : 'none'"
+              stroke="currentColor"
+              [attr.stroke-width]="item.id === 'ios' ? 0 : 1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <span>{{ t(item.label) }}</span>
+        </button>
+      }
+    </div>
+
+    <ol class="steps">
+      @for (step of steps(); track step.key) {
+        <li>
+          <span class="num" aria-hidden="true">{{ i18n.formatNumber(step.index) }}</span>
+          <span class="text">{{ t(step.key) }}</span>
+          <span class="glyph" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path [attr.d]="step.icon" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+        </li>
+      }
+    </ol>
+
+    <div class="actions">
+      <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="confirm()">
+        {{ nativeReady() ? t('pwa.cta.install') : t('pwa.cta.gotIt') }}
+      </button>
+      <button type="button" class="btn btn-ghost" (click)="later()">{{ t('pwa.cta.later') }}</button>
+    </div>
+  </div>
+}

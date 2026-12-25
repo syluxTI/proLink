@@ -108,7 +108,7 @@ import { SettingsSheet } from '../settings-sheet/settings-sheet';
       position: sticky;
       top: 0;
       z-index: 50;
-      padding-block: 14px;
+      padding-block: calc(14px + var(--safe-top, 0px)) 14px;
     }
     .shell {
       display: flex;
