@@ -64,19 +64,6 @@ function estimatedReach(cents: number): number {
   imports: [FormsModule, RouterLink, MagneticDirective, LiquidRange, MiniScreen, ChannelCard, CreditSheet],
   template: `
     <div class="stack" [class.split]="!loading() && onFreePlan()">
-      <section class="card identity">
-        @if (avatarUrl()) {
-          <img class="avatar" [src]="avatarUrl()" alt="" referrerpolicy="no-referrer" />
-        } @else {
-          <span class="avatar initials" aria-hidden="true">{{ initials() }}</span>
-        }
-        <div class="identity-text">
-          <p class="eyebrow">{{ t('account.eyebrow') }}</p>
-          <h2>{{ displayName() || t('account.fallbackName') }}</h2>
-          <span class="muted">{{ email() }}</span>
-        </div>
-      </section>
-
       @if (loading()) {
         <div class="loading" [attr.aria-busy]="true" [attr.aria-label]="t('common.loading')"><span class="spinner"></span></div>
       } @else {
@@ -479,6 +466,10 @@ function estimatedReach(cents: number): number {
         </section>
       }
 
+      <section class="card publish-card">
+        <ng-content select="[publishSlot]" />
+      </section>
+
       <div class="foot">
         <button type="button" class="btn btn-secondary" (click)="back.emit()">{{ t('dashboard.backToPanel') }}</button>
         <button type="button" class="btn btn-danger" (click)="auth.logout()">{{ t('account.logout') }}</button>
@@ -501,7 +492,6 @@ export class ProfileSection {
   readonly links = input.required<Link[]>();
   readonly pageUrl = input.required<string>();
   readonly displayName = input('');
-  readonly avatarUrl = input<string | null>(null);
   readonly back = output<void>();
   readonly createVideo = output<void>();
 

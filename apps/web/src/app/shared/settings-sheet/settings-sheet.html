@@ -37,16 +37,6 @@
     }
 
     <section class="group">
-      <p class="label">{{ t('settings.appearance') }}</p>
-      <app-theme-switch />
-    </section>
-
-    <section class="group">
-      <p class="label">{{ t('settings.language') }}</p>
-      <app-locale-switch [inline]="true" />
-    </section>
-
-    <section class="group">
       <p class="label">{{ t('settings.shortcuts') }}</p>
       <nav class="links">
         @if (auth.isAuthenticated()) {
@@ -69,6 +59,10 @@
             </a>
           }
         }
+        <button type="button" class="row" (click)="openPrivacy()">
+          <span>{{ t('consent.manage') }}</span>
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
         <a [routerLink]="urls.plans()" class="row" (click)="dismiss()">
           <span>{{ t('nav.plans') }}</span>
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -78,7 +72,7 @@
 
     <footer class="foot">
       @if (auth.isAuthenticated()) {
-        <button type="button" class="btn btn-secondary wide" (click)="logout()">{{ t('nav.logout') }}</button>
+        <button type="button" class="btn btn-danger wide" (click)="logout()">{{ t('nav.logout') }}</button>
       } @else {
         <a [routerLink]="urls.login()" class="btn btn-primary wide" (click)="dismiss()">{{ t('nav.login') }}</a>
       }

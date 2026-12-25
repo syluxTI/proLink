@@ -1,0 +1,144 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  width: 100%;
+}
+
+.picker-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.label {
+  font-family: var(--font-mark);
+  font-size: 9.5px;
+  font-weight: 500;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.24em;
+}
+
+.note {
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.soft {
+  color: var(--text-3);
+}
+
+.rail {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  padding-block: 10px;
+  padding-inline: 2px;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.ring {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  scroll-snap-align: center;
+  animation: ring-depth linear both;
+  animation-timeline: view(inline);
+  animation-range: contain 0% contain 100%;
+}
+
+.orb {
+  display: block;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  box-shadow: var(--edge-soft);
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+  transition: box-shadow 0.4s var(--ease), outline-color 0.3s var(--ease);
+}
+
+.ring:hover .orb {
+  box-shadow: var(--edge);
+}
+
+.ring.on .orb {
+  outline-color: var(--text);
+}
+
+@keyframes ring-depth {
+  0% {
+    scale: 0.62;
+    opacity: 0.5;
+  }
+  50% {
+    scale: 1;
+    opacity: 1;
+  }
+  100% {
+    scale: 0.62;
+    opacity: 0.5;
+  }
+}
+
+@supports not (animation-timeline: view(inline)) {
+  .ring {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring {
+    animation: none;
+  }
+}
+
+.ring.custom {
+  position: relative;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+
+  input[type='color'] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+}
+
+.ring.custom .pen {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--accent-contrast);
+  pointer-events: none;
+
+  svg {
+    width: 13px;
+    height: 13px;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+  }
+}

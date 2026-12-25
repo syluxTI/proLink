@@ -1,5 +1,5 @@
 import { CdkDrag, CdkDragHandle, CdkDropList, type CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal } from '@angular/core';
 import { animate, stagger } from 'animejs';
 import { MotionService } from '../../core/motion/motion';
@@ -33,6 +33,10 @@ import { LayoutStudio } from './layout-studio/layout-studio';
 import { ModelPicker } from './model-picker/model-picker';
 import { VisualGuide } from './visual-guide/visual-guide';
 import { PremiumGate } from '../../shared/premium-gate/premium-gate';
+import { AccentPicker } from './accent-picker/accent-picker';
+import { AccountCard } from './account-card/account-card';
+import { PageTheme } from './page-theme/page-theme';
+import { QuickPeek } from './quick-peek/quick-peek';
 import { ProfileSection } from './profile-section/profile-section';
 import { MediaGallery } from './gallery/gallery';
 import { TrailerSheet } from './trailer-sheet/trailer-sheet';
@@ -50,14 +54,18 @@ type DeckKey = 'redes' | 'perfil' | 'galeria' | 'visual';
 
 const DECK_ORDER: DeckKey[] = ['redes', 'perfil', 'galeria', 'visual'];
 
+const COPIED_MS = 1800;
+const STUDIO_SCROLL_OFFSET = 118;
+
 @Component({
   selector: 'app-dashboard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, TopNav, Texture, DeviceFrame, BioScreen, PlatformIcon, LinkEditor, CdkDropList, CdkDrag, CdkDragHandle, CountUpDirective, MagneticDirective, TiltDirective, AuroraScene, TrailerSheet, BioBackground, ImagePicker, LiquidRange, LayoutStudio, ModelPicker, VisualGuide, ProfileSection, MediaGallery, PremiumGate],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, TopNav, Texture, DeviceFrame, BioScreen, PlatformIcon, LinkEditor, CdkDropList, CdkDrag, CdkDragHandle, CountUpDirective, MagneticDirective, TiltDirective, AuroraScene, TrailerSheet, BioBackground, ImagePicker, LiquidRange, LayoutStudio, ModelPicker, VisualGuide, AccentPicker, AccountCard, PageTheme, QuickPeek, ProfileSection, MediaGallery, PremiumGate],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
 export class Dashboard {
+  private copiedTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly themeService = inject(ThemeService);
   readonly auroraAccent = computed(() => (this.themeService.resolved() === 'light' ? '#0D0D0C' : '#F0EEE6'));
 
@@ -102,6 +110,9 @@ export class Dashboard {
   readonly saveError = signal<string | null>(null);
 
   readonly profileView = signal(false);
+  readonly profileTab = signal<'perfil' | 'planos'>('perfil');
+  readonly previewOpen = signal(false);
+  readonly studioOpen = signal(false);
   readonly entered = signal(false);
   readonly editorOpen = signal(false);
   readonly editingLink = signal<Link | null>(null);
@@ -119,13 +130,8 @@ export class Dashboard {
     },
     {
       id: 'redes',
-      labelKey: 'dashboard.tabs.networks',
-      icon: 'M10.6 13.4a1 1 0 010-1.4l2.8-2.8a3 3 0 10-4.2-4.2L7.1 7.1A1 1 0 015.6 5.6l2.2-2.1a5 5 0 117 7l-2.8 2.8a1 1 0 01-1.4 0zm2.8-2.8a1 1 0 010 1.4l-2.8 2.8a3 3 0 104.2 4.2l2.1-2.1a1 1 0 011.4 1.4l-2.1 2.2a5 5 0 11-7-7l2.8-2.8a1 1 0 011.4 0z',
-    },
-    {
-      id: 'perfil',
-      labelKey: 'dashboard.tabs.preview',
-      icon: 'M12 12a4.5 4.5 0 100-9 4.5 4.5 0 000 9zm0 2c-4.4 0-8 2.5-8 5.5V21h16v-1.5c0-3-3.6-5.5-8-5.5z',
+      labelKey: 'dashboard.tabs.analytics',
+      icon: 'M4.5 20a1.5 1.5 0 01-1.5-1.5V5a1 1 0 112 0v13h13a1 1 0 110 2H4.5zm3-4a1 1 0 01-.78-1.63l3.3-4.1a1.6 1.6 0 012.3-.2l1.9 1.66 3.1-4.1a1 1 0 011.6 1.2l-3.6 4.78a1.6 1.6 0 01-2.33.2l-1.9-1.66-2.8 3.48A1 1 0 017.5 16z',
     },
   ];
 
@@ -133,12 +139,7 @@ export class Dashboard {
     {
       key: 'redes',
       labelKey: 'dashboard.tabs.networks',
-      icon: 'M10.6 13.4a1 1 0 010-1.4l2.8-2.8a3 3 0 10-4.2-4.2L7.1 7.1A1 1 0 015.6 5.6l2.2-2.1a5 5 0 117 7l-2.8 2.8a1 1 0 01-1.4 0zm2.8-2.8a1 1 0 010 1.4l-2.8 2.8a3 3 0 104.2 4.2l2.1-2.1a1 1 0 011.4 1.4l-2.1 2.2a5 5 0 11-7-7l2.8-2.8a1 1 0 011.4 0z',
-    },
-    {
-      key: 'perfil',
-      labelKey: 'dashboard.tabs.data',
-      icon: 'M12 12a4.5 4.5 0 100-9 4.5 4.5 0 000 9zm0 2c-4.4 0-8 2.5-8 5.5V21h16v-1.5c0-3-3.6-5.5-8-5.5z',
+      icon: 'M4 5a2 2 0 012-2h5v8H4V5zm9-2h5a2 2 0 012 2v4h-7V3zM4 13h7v8H6a2 2 0 01-2-2v-6zm9-2h7v8a2 2 0 01-2 2h-5V11z',
     },
     {
       key: 'galeria',
@@ -216,6 +217,8 @@ export class Dashboard {
   }));
 
   readonly pageUrl = computed(() => `${this.document.location.origin}/${this.profile()?.username ?? ''}`);
+  readonly urlPrefix = computed(() => `${this.document.location.origin.replace(/^https?:\/\//, '')}/`);
+  readonly urlCopied = signal(false);
   readonly firstName = computed(() => this.displayName().trim().split(' ')[0] || this.t('dashboard.greetingFallback'));
   readonly totalClicks = computed(() => this.links().reduce((sum, l) => sum + l.clicks, 0));
 
@@ -512,9 +515,16 @@ export class Dashboard {
     try {
       await navigator.clipboard.writeText(this.pageUrl());
       this.toast.success(this.t('dashboard.toast.copied'));
+      this.flashCopied();
     } catch {
       this.toast.error(this.t('dashboard.toast.copyError'));
     }
+  }
+
+  private flashCopied(): void {
+    this.urlCopied.set(true);
+    if (this.copiedTimer) clearTimeout(this.copiedTimer);
+    this.copiedTimer = setTimeout(() => this.urlCopied.set(false), COPIED_MS);
   }
 
   async sharePage(): Promise<void> {
@@ -528,6 +538,12 @@ export class Dashboard {
       }
     }
     await this.copyUrl();
+  }
+
+  setPageTheme(value: Theme): void {
+    if (this.theme() === value) return;
+    this.theme.set(value);
+    void this.saveProfile();
   }
 
   setBackgroundStyle(style: BackgroundStyle): void {
@@ -565,7 +581,7 @@ export class Dashboard {
   }
 
   setTab(tab: 'telas' | 'redes' | 'perfil'): void {
-    if (tab === 'redes' || tab === 'perfil') this.deck.set(tab);
+    if (tab === 'redes') this.deck.set('redes');
     if (this.profileView()) {
       void this.setProfileView(false);
       this.tab.set(tab);
@@ -591,7 +607,7 @@ export class Dashboard {
     const body = this.host.nativeElement.querySelector<HTMLElement>('.deck-body');
     const from = body?.offsetHeight ?? 0;
     const forward = DECK_ORDER.indexOf(next) > DECK_ORDER.indexOf(current);
-    if (next === 'redes' || next === 'perfil') this.tab.set(next);
+    this.tab.set(next === 'redes' ? 'telas' : 'redes');
     this.deck.set(next);
     if (!body || this.motion.reducedMotion()) return;
     afterNextRender(() => this.slideDeck(body, from, forward), { injector: this.injector });
@@ -667,7 +683,22 @@ export class Dashboard {
 
   onSlotPick(slot: MediaSlot): void {
     if (!this.editMode()) this.toggleEdit();
+    this.studioOpen.set(true);
+    this.focusSlot.set(null);
     this.focusSlot.set(slot.id);
+    afterNextRender(() => this.revealStudio(), { injector: this.injector });
+  }
+
+  private revealStudio(): void {
+    const view = this.document.defaultView;
+    if (!view) return;
+    view.requestAnimationFrame(() => {
+      const root = this.host.nativeElement;
+      const alvo = root.querySelector<HTMLElement>('.studio-fold .slot-card.open') ?? root.querySelector<HTMLElement>('.studio-fold');
+      if (!alvo) return;
+      const topo = alvo.getBoundingClientRect().top + view.scrollY - STUDIO_SCROLL_OFFSET;
+      view.scrollTo({ top: Math.max(0, topo), behavior: this.motion.reducedMotion() ? 'auto' : 'smooth' });
+    });
   }
 
   onSlotGenerate(slot: MediaSlot): void {

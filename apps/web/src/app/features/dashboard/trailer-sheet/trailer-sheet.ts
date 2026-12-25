@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { animate, spring } from 'animejs';
+import { closeSheet, openSheet } from '../../../shared/motion/sheet-anim';
 import type { Link } from '../../../core/api/api.types';
 import { EntitlementsService } from '../../../core/entitlements/entitlements.service';
 import { I18nService } from '../../../core/i18n/i18n.service';
@@ -17,10 +18,10 @@ import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
   imports: [FormsModule, MiniScreen, PlatformIcon, PremiumGate],
   host: {
     popover: 'manual',
-    '(keydown.escape)': 'cancel.emit()',
+    '(keydown.escape)': 'dismiss()',
   },
   template: `
-    <div class="scrim" (click)="cancel.emit()"></div>
+    <div class="scrim" (click)="dismiss()"></div>
     <div class="sheet" role="dialog" aria-modal="true" [attr.aria-label]="t('trailer.aria')">
       <span class="grabber" aria-hidden="true"></span>
       <div class="head">
@@ -71,7 +72,7 @@ import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
           <button type="button" class="btn btn-danger" (click)="remove.emit()" [disabled]="busy()">{{ t('trailer.remove') }}</button>
         }
         <span class="spacer"></span>
-        <button type="button" class="btn btn-secondary" (click)="cancel.emit()" [disabled]="busy()">{{ t('common.close') }}</button>
+        <button type="button" class="btn btn-secondary" (click)="dismiss()" [disabled]="busy()">{{ t('common.close') }}</button>
         @if (!aiLocked()) {
           <button type="button" class="btn btn-primary" (click)="generate.emit({ notes: notes().trim(), mode: mode() })" [disabled]="busy()">
             @if (busy()) {
@@ -133,6 +134,22 @@ export class TrailerSheet {
     return this.t(this.claude() ? 'trailer.generateClaude' : 'trailer.generate');
   });
 
+  private fechando = false;
+
+  dismiss(): void {
+    if (this.fechando) return;
+    this.fechando = true;
+    const root = this.host.nativeElement;
+    const scrim = root.querySelector('.scrim');
+    const sheet = root.querySelector('.sheet');
+    const done = (): void => this.cancel.emit();
+    if (this.motion.reducedMotion()) {
+      done();
+      return;
+    }
+    closeSheet(scrim, sheet, done);
+  }
+
   constructor() {
     afterNextRender(() => {
       this.notes.set(this.link().trailer?.notes ?? '');
@@ -141,8 +158,7 @@ export class TrailerSheet {
       const root = this.host.nativeElement;
       const scrim = root.querySelector('.scrim');
       const sheet = root.querySelector('.sheet');
-      if (scrim) animate(scrim, { opacity: [0, 1], duration: 300, ease: 'outQuad' });
-      if (sheet) animate(sheet, { opacity: [0, 1], translateY: [80, 0], scale: [0.97, 1], duration: 700, ease: spring({ stiffness: 190, damping: 22 }) });
+      openSheet(scrim, sheet);
     });
   }
 }

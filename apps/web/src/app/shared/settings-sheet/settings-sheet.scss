@@ -135,9 +135,15 @@
   justify-content: space-between;
   gap: 12px;
   padding: 14px 16px;
+  width: 100%;
+  border: 0;
+  background: none;
   color: inherit;
+  text-align: start;
   text-decoration: none;
   font-size: 0.95rem;
+  font-family: inherit;
+  cursor: pointer;
 
   & + .row {
     border-top: 1px solid var(--line);
@@ -157,6 +163,17 @@
 .foot {
   margin-top: auto;
   padding-top: 4px;
+
+  .btn-danger {
+    background: var(--hot);
+    color: #fff;
+    box-shadow: var(--edge-soft), 0 10px 24px rgba(var(--shadow-rgb), var(--shadow-a-05, 0.4));
+
+    &:hover:not(:disabled) {
+      box-shadow: var(--edge-soft), 0 12px 28px rgba(var(--shadow-rgb), var(--shadow-a-065, 0.55));
+      filter: brightness(1.06);
+    }
+  }
 }
 
 .wide {

@@ -1,3 +1,5 @@
+import { DOCUMENT } from '@angular/common';
+import { placeAbove } from '../../../shared/motion/anchor-pop';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { Platform, PublicLink, Theme } from '../../../core/api/api.types';
@@ -20,6 +22,9 @@ import { LiquidRange } from '../../../shared/liquid-range/liquid-range';
 import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
 import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
 
+const POP_W = 236;
+const POP_H = 300;
+
 @Component({
   selector: 'app-layout-studio',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,6 +40,7 @@ import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
             }
           </header>
 
+          @if (showPage()) {
           <section class="block">
             <header class="block-head">
               <p class="label">{{ t('layout.hero.title') }}</p>
@@ -103,7 +109,9 @@ import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
               </div>
             }
           </section>
+          }
 
+          @if (showPage()) {
           <section class="block">
             <header class="block-head">
               <p class="label">{{ t('layout.title.title') }}</p>
@@ -150,7 +158,9 @@ import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
               }
             </div>
           </section>
+          }
 
+          @if (showMedia()) {
           <section class="block">
             <header class="block-head">
               <p class="label">{{ t('layout.slots.title') }}</p>
@@ -230,7 +240,9 @@ import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
               }
             </div>
           </section>
+          }
 
+          @if (showMedia()) {
           <section class="block">
             <header class="block-head">
               <p class="label">{{ t('layout.icons.title') }}</p>
@@ -278,6 +290,7 @@ import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
               [attr.aria-label]="t('layout.icons.pick')"
               [style.--pop-x.px]="popX()"
               [style.--pop-y.px]="popY()"
+              [class.above]="popAbove()"
               (toggle)="onPopToggle($event)"
             >
               @if (openItem(); as item) {
@@ -327,7 +340,7 @@ import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
                 <input type="color" [value]="layout().icons.fill" (input)="patchIcons({ fill: upper($any($event.target).value) })" />
               </label>
             </div>
-            <div class="chips" role="radiogroup" [attr.aria-label]="t('layout.icons.shape')">
+            <div class="chips shape-chips" role="radiogroup" [attr.aria-label]="t('layout.icons.shape')">
               @for (shape of shapes; track shape) {
                 <button
                   type="button"
@@ -340,12 +353,15 @@ import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
                   {{ t('layout.shape.' + shape) }}
                 </button>
               }
-              <button type="button" class="chip" [class.on]="layout().icons.outline" [attr.aria-pressed]="layout().icons.outline" (click)="patchIcons({ outline: !layout().icons.outline })">
+            </div>
+            <div class="chips extra-chips">
+              <button type="button" class="chip toggle" [class.on]="layout().icons.outline" [attr.aria-pressed]="layout().icons.outline" (click)="patchIcons({ outline: !layout().icons.outline })">
                 {{ t('layout.icons.outline') }}
               </button>
               <button type="button" class="chip ghost" (click)="patchIcons({ background: 'rgba(255,255,255,0.1)' })">{{ t('layout.icons.glass') }}</button>
             </div>
           </section>
+          }
         </div>
       </app-premium-gate>
     </section>
@@ -353,6 +369,9 @@ import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
   styleUrl: './layout-studio.scss',
 })
 export class LayoutStudio {
+  readonly sections = input<'all' | 'page' | 'media'>('all');
+  readonly showPage = computed(() => this.sections() !== 'media');
+  readonly showMedia = computed(() => this.sections() !== 'page');
   readonly layout = input.required<PageLayout>();
   readonly background = input.required<PageBackground>();
   readonly accent = input('#0066FF');
@@ -379,8 +398,11 @@ export class LayoutStudio {
 
   readonly openSlot = signal<string | null>(null);
   readonly openIcon = signal<number | null>(null);
+  private readonly document = inject(DOCUMENT);
   readonly popX = signal(0);
   readonly popY = signal(0);
+  readonly popAbove = signal(false);
+  private anchor: DOMRect | null = null;
   readonly openItem = computed(() => {
     const index = this.openIcon();
     return index === null ? null : (this.layout().icons.items[index] ?? null);
@@ -483,9 +505,26 @@ export class LayoutStudio {
   private anchorPop(event: MouseEvent): void {
     const target = event.currentTarget as HTMLElement | null;
     if (!target) return;
-    const rect = target.getBoundingClientRect();
-    this.popX.set(Math.round(rect.left + rect.width / 2));
-    this.popY.set(Math.round(rect.bottom + 9));
+    this.anchor = target.getBoundingClientRect();
+    this.placePop();
+  }
+
+  private placePop(): void {
+    const anchor = this.anchor;
+    if (!anchor) return;
+    const view = this.document.defaultView;
+    if (!view) return;
+    const pop = this.popRef()?.nativeElement;
+    const lugar = placeAbove(
+      anchor,
+      pop?.offsetWidth || POP_W,
+      pop?.offsetHeight || POP_H,
+      view.innerWidth,
+      view.innerHeight,
+    );
+    this.popAbove.set(lugar.above);
+    this.popX.set(lugar.x);
+    this.popY.set(lugar.y);
   }
 
   private showPop(): void {
@@ -495,6 +534,7 @@ export class LayoutStudio {
     } catch {
       return;
     }
+    this.document.defaultView?.requestAnimationFrame(() => this.placePop());
   }
 
   setIconPlatform(index: number, platform: Platform): void {

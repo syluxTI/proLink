@@ -1,0 +1,105 @@
+:host {
+  --peek-size: 60px;
+  --peek-gap: 12px;
+  --peek-end: calc(50% - min(calc(50vw - 12px), 210px));
+  --peek-bottom: calc(14px + env(safe-area-inset-bottom) + var(--peek-size) + var(--peek-gap));
+  display: contents;
+}
+
+.peek-btn {
+  position: fixed;
+  z-index: 71;
+  inset-inline-end: var(--peek-end);
+  bottom: var(--peek-bottom);
+  display: grid;
+  place-items: center;
+  width: var(--peek-size);
+  height: var(--peek-size);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--text-2);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(72%) scaleX(0.56) scaleY(0.34);
+  transition: color 0.35s var(--ease);
+
+  svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  &:hover {
+    color: var(--text);
+  }
+
+}
+
+.peek-hint {
+  position: fixed;
+  z-index: 71;
+  inset-inline-end: calc(var(--peek-end) + var(--peek-size) + 10px);
+  bottom: calc(var(--peek-bottom) + 10px);
+  max-width: min(60vw, 230px);
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 16px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text);
+  animation: peek-hint-in 0.5s var(--ease) both;
+}
+
+.peek-panel {
+  position: fixed;
+  z-index: 72;
+  inset-inline-end: var(--peek-end);
+  bottom: calc(var(--peek-bottom) + var(--peek-size) + 10px);
+  pointer-events: none;
+}
+
+.panel-card {
+  height: min(50dvh, 520px);
+  aspect-ratio: 9 / 19.5;
+  max-width: calc(100vw - 32px);
+  border-radius: 26px;
+  overflow: hidden;
+  transform-origin: bottom right;
+  box-shadow:
+    inset 0 1px 0 var(--film-edge),
+    var(--edge-soft),
+    0 26px 60px rgba(var(--shadow-rgb), var(--shadow-a-065, 0.65));
+  pointer-events: auto;
+
+  app-bio-screen {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@keyframes peek-hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .peek-hint {
+    animation: none;
+  }
+}
+
+@media (min-width: 901px) {
+  :host {
+    display: none;
+  }
+}

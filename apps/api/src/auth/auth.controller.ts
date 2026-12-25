@@ -13,11 +13,14 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Throttle } from '@nestjs/throttler';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import type { CookieOptions, Request, Response } from 'express';
 import { APP_ENV } from '../config/config.module.js';
 import type { AppEnv } from '../config/env.js';
 import { Public } from '../common/decorators/public.decorator.js';
+
+const PRODUCAO = process.env['NODE_ENV'] === 'production';
+const REFRESH_THROTTLE = PRODUCAO ? { default: { limit: 30, ttl: 60_000 } } : { default: { limit: 10_000, ttl: 60_000 } };
 import { CurrentUser, type AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
 import { AuthService, type SessionResult } from './auth.service.js';
 import { GoogleVerifier } from './providers/google.verifier.js';
@@ -46,7 +49,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @SkipThrottle()
   @Post('dev')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Development-only login without an identity provider' })
@@ -70,7 +73,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @SkipThrottle()
   @Post('google')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Exchange a Google ID token for a session' })
@@ -82,7 +85,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Throttle(REFRESH_THROTTLE)
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Rotate the refresh cookie and issue a new access token' })

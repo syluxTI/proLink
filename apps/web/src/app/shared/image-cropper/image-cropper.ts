@@ -55,14 +55,20 @@ const MIN_MELT_MS = 1200;
       </div>
 
       <div class="zoom">
-        <span class="glass small" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none">
-            <circle cx="10.6" cy="10.6" r="5.6" stroke="currentColor" stroke-width="1.8" />
-            <path d="M14.8 14.8L20 20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-            <path d="M8.2 10.6h4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-          </svg>
-        </span>
+        <div class="zoom-marks" aria-hidden="true">
+          <span class="mark small">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 5a2 2 0 012-2h12a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm2 0v10.6l3.3-3.3a1 1 0 011.4 0l2.3 2.3 4.3-4.3a1 1 0 011.4 0L20 11.6V5H6zm9.5 1.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3z" fill="currentColor" />
+            </svg>
+          </span>
+          <span class="mark large">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 5a2 2 0 012-2h12a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm2 0v10.6l3.3-3.3a1 1 0 011.4 0l2.3 2.3 4.3-4.3a1 1 0 011.4 0L20 11.6V5H6zm9.5 1.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3z" fill="currentColor" />
+            </svg>
+          </span>
+        </div>
         <app-liquid-range
+          class="flush"
           glyph="none"
           [min]="1"
           [max]="maxZoom"
@@ -71,13 +77,6 @@ const MIN_MELT_MS = 1200;
           [ariaLabel]="t('cropper.zoom')"
           (valueChange)="setZoomValue($event)"
         />
-        <span class="glass large" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none">
-            <circle cx="10.6" cy="10.6" r="5.6" stroke="currentColor" stroke-width="1.8" />
-            <path d="M14.8 14.8L20 20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-            <path d="M8.2 10.6h4.8M10.6 8.2v4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-          </svg>
-        </span>
       </div>
 
       <div class="actions">
@@ -278,25 +277,34 @@ const MIN_MELT_MS = 1200;
     }
     .zoom {
       display: flex;
-      align-items: center;
-      gap: 10px;
+      flex-direction: column;
+      gap: 6px;
     }
-    .zoom .glass {
-      display: grid;
-      place-items: center;
-      flex: 0 0 auto;
+    .zoom-marks {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding-inline: 4px;
       color: var(--text-3);
     }
-    .zoom .glass.small svg {
-      width: 15px;
-      height: 15px;
+    .zoom-marks .mark {
+      display: grid;
+      place-items: center;
+      transition: opacity 0.35s var(--ease);
     }
-    .zoom .glass.large svg {
+    .zoom-marks .mark.small svg {
+      width: 14px;
+      height: 14px;
+      opacity: 0.55;
+    }
+    .zoom-marks .mark.large svg {
       width: 20px;
       height: 20px;
+      opacity: 0.9;
     }
     .zoom app-liquid-range {
-      flex: 1;
+      --lr-width: 1000;
+      width: 100%;
       min-width: 0;
     }
     .actions {

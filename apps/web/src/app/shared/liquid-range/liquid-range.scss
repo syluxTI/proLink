@@ -9,6 +9,14 @@ app-liquid-range .slider.no-glyphs {
   margin-inline: -52px -76px;
 }
 
+app-liquid-range.flush {
+  padding-inline: 0;
+}
+
+app-liquid-range.flush .slider.no-glyphs {
+  margin-inline: 0;
+}
+
 app-liquid-range .slider.is-angle {
   margin-inline: -8px -68px;
 }
@@ -23,12 +31,12 @@ app-liquid-range .slider.is-angle {
 
 app-liquid-range {
   .slider {
-    --width: 300;
+    --width: var(--lr-width, 300);
     --height: 2.625rem;
     --height: 50;
     --border: 0px;
     --complete: 0;
-    --checked: hsl(280 80% 50%);
+    --checked: var(--lr-accent, hsl(280 80% 50%));
     --unchecked: hsl(218, 8%, 81%);
     --transition: 0.2s;
     --ease: ease-out;

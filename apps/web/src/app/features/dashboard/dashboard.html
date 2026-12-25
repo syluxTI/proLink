@@ -2,174 +2,242 @@
   <a [routerLink]="urls.campaigns()" class="btn btn-ghost btn-sm">{{ t('nav.campaigns') }}</a>
   <a [routerLink]="urls.billing()" class="btn btn-ghost btn-sm">{{ t('nav.subscription') }}</a>
   @if (profile()) {
-    <a [href]="pageUrl()" target="_blank" rel="noopener" class="btn btn-secondary btn-sm desktop-only">{{ t('nav.viewPage') }}</a>
+  <a [href]="pageUrl()" target="_blank" rel="noopener" class="btn btn-secondary btn-sm desktop-only">{{
+    t('nav.viewPage') }}</a>
   }
 </app-top-nav>
 
 <app-texture />
 
-<main class="container page" [class.entered]="entered()" [class.profile-mode]="profileView()" [class.tab-telas]="tab() === 'telas'" [class.tab-redes]="tab() === 'redes'" [class.tab-perfil]="tab() === 'perfil'">
-  <nav class="tabpills" role="tablist" [attr.aria-label]="t('dashboard.tabs.aria')">
+<main class="container page" [class.entered]="entered()" [class.profile-mode]="profileView()"
+  [class.tab-telas]="tab() === 'telas'" [class.tab-redes]="tab() === 'redes'" [class.tab-perfil]="tab() === 'perfil'"
+  [class.deck-solo]="deck() !== 'redes'" [style.--lr-accent]="accentColor()" [style.--switch-on]="accentColor()">
+  <nav class="tabpills" role="tablist" [attr.aria-label]="t('dashboard.tabs.aria')" [class.hidden]="deck() !== 'redes' || profileView()">
     @for (item of tabPills; track item.id) {
-      <button
-        type="button"
-        role="tab"
-        class="tabpill"
-        [class.on]="item.id === 'perfil' ? profileView() : !profileView() && tab() === item.id"
-        [attr.aria-selected]="item.id === 'perfil' ? profileView() : !profileView() && tab() === item.id"
-        [attr.aria-label]="item.id === 'perfil' ? t('dashboard.enterProfile') : t(item.labelKey)"
-        (click)="item.id === 'perfil' ? toggleProfileView() : setTab(item.id)"
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.icon" fill="currentColor" /></svg>
-        <span>{{ t(item.labelKey) }}</span>
-        @if (item.id === 'redes' && links().length > 0) {
-          <i class="pill-count">{{ i18n.formatNumber(links().length) }}</i>
-        }
+    <button type="button" role="tab" class="tabpill"
+      [class.on]="item.id === 'perfil' ? profileView() : !profileView() && tab() === item.id"
+      [attr.aria-selected]="item.id === 'perfil' ? profileView() : !profileView() && tab() === item.id"
+      [attr.aria-label]="item.id === 'perfil' ? t('dashboard.enterProfile') : t(item.labelKey)"
+      (click)="item.id === 'perfil' ? toggleProfileView() : setTab(item.id)">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path [attr.d]="item.icon" fill="currentColor" />
+      </svg>
+      <span>{{ t(item.labelKey) }}</span>
+      @if (item.id === 'redes' && links().length > 0) {
+      <i class="pill-count">{{ i18n.formatNumber(links().length) }}</i>
+      }
 
-      </button>
+    </button>
     }
   </nav>
 
   @defer (on idle) {
-    <app-aurora-scene class="page-aurora" [accent]="auroraAccent()" [intensity]="0.4" [interactive]="false" />
+  <app-aurora-scene class="page-aurora" [accent]="auroraAccent()" [intensity]="0.4" [interactive]="false" />
   }
   @if (loading()) {
-    <div class="loading" [attr.aria-busy]="true" [attr.aria-label]="t('common.loading')"><span class="spinner"></span></div>
+  <div class="loading" [attr.aria-busy]="true" [attr.aria-label]="t('common.loading')"><span class="spinner"></span>
+  </div>
   } @else if (loadError(); as message) {
-    <div class="card error-card">
-      <h2>{{ t('common.oops') }}</h2>
-      <p class="muted">{{ message }}</p>
-      <a [routerLink]="urls.onboarding()" class="btn btn-primary">{{ t('onboarding.submit') }}</a>
-    </div>
+  <div class="card error-card">
+    <h2>{{ t('common.oops') }}</h2>
+    <p class="muted">{{ message }}</p>
+    <a [routerLink]="urls.onboarding()" class="btn btn-primary">{{ t('onboarding.submit') }}</a>
+  </div>
   } @else {
-    <section class="editor">
-      <header class="page-head pane pane-redes pane-perfil">
-        <div>
-          <p class="eyebrow">{{ t('dashboard.eyebrow') }}</p>
-          <h1>{{ t('dashboard.greeting', { name: firstName() }) }}</h1>
-        </div>
-        <div class="head-right">
-          <div class="url-pill">
-            <span class="url">{{ pageUrl() }}</span>
-            <button type="button" class="btn btn-ghost btn-sm" (click)="copyUrl()">{{ t('common.copy') }}</button>
-            <button type="button" class="btn btn-primary btn-sm" (click)="sharePage()" appMagnetic [magneticStrength]="0.2">{{ t('common.share') }}</button>
-          </div>
-          <button type="button" class="enter-profile" [class.leaving]="profileView()" [style.--ep-accent]="accentColor()" (click)="toggleProfileView()" appMagnetic [magneticStrength]="0.26">
-            <span class="ep-icon" aria-hidden="true">
-              @if (profileView()) {
-                <svg viewBox="0 0 24 24" focusable="false"><path d="M4 5a2 2 0 012-2h5v8H4V5zm9-2h5a2 2 0 012 2v4h-7V3zM4 13h7v8H6a2 2 0 01-2-2v-6zm9-2h7v8a2 2 0 01-2 2h-5V11z" fill="currentColor"/></svg>
-              } @else {
-                <svg viewBox="0 0 24 24" focusable="false"><path d="M12 12a4.5 4.5 0 100-9 4.5 4.5 0 000 9zm0 2c-4.4 0-8 2.5-8 5.5V21h16v-1.5c0-3-3.6-5.5-8-5.5z" fill="currentColor"/></svg>
-              }
-            </span>
-            <span class="ep-label">{{ profileView() ? t('dashboard.backToPanel') : t('dashboard.enterProfile') }}</span>
-            <span class="ep-arrow" aria-hidden="true">
-              <svg viewBox="0 0 24 24" focusable="false"><path d="M5 12h12m-5-6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </span>
-          </button>
-        </div>
-      </header>
-
+  <section class="editor">
+    <header class="page-head pane pane-redes pane-perfil">
+      <div>
+        <p class="eyebrow">{{ t('dashboard.eyebrow') }}</p>
+        <h1>{{ t('dashboard.greeting', { name: firstName() }) }}</h1>
+      </div>
       @if (profileView()) {
-        <app-profile-section
-          class="swap pane pane-perfil"
-          [links]="links()"
-          [pageUrl]="pageUrl()"
-          [displayName]="displayName()"
-          [avatarUrl]="avatarUrl() || null"
-          (back)="toggleProfileView()"
-          (createVideo)="startAiVideo()"
-        />
-      } @else {
-        <div class="stats pane pane-redes pane-perfil swap">
-          <div class="stat"><span class="value" [appCountUp]="profile()!.views">0</span><span class="label micro">{{ t('dashboard.stats.views') }}</span></div>
-          <div class="stat"><span class="value" [appCountUp]="totalClicks()">0</span><span class="label micro">{{ t('dashboard.stats.clicks') }}</span></div>
-          <div class="stat"><span class="value" [appCountUp]="links().length">0</span><span class="label micro">{{ t('dashboard.stats.networks') }}</span></div>
+      <div class="view-switch segmented" role="radiogroup" [attr.aria-label]="t('dashboard.profileTabs.aria')">
+        <button type="button" role="radio" [attr.aria-checked]="profileTab() === 'perfil'"
+          [class.active]="profileTab() === 'perfil'" (click)="profileTab.set('perfil')">
+          {{ t('dashboard.profileTabs.profile') }}
+        </button>
+        <button type="button" role="radio" [attr.aria-checked]="profileTab() === 'planos'"
+          [class.active]="profileTab() === 'planos'" (click)="profileTab.set('planos')">
+          {{ t('dashboard.profileTabs.plans') }}
+        </button>
+      </div>
+      }
+
+      <div class="head-right">
+        <div class="url-pill">
+          <span class="url">{{ pageUrl() }}</span>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="copyUrl()">{{ t('common.copy') }}</button>
+          <button type="button" class="btn btn-primary btn-sm" (click)="sharePage()" appMagnetic
+            [magneticStrength]="0.2">{{ t('common.share') }}</button>
+        </div>
+        <button type="button" class="enter-profile" [class.leaving]="profileView()" [style.--ep-accent]="accentColor()"
+          (click)="toggleProfileView()" appMagnetic [magneticStrength]="0.26">
+          <span class="ep-icon" aria-hidden="true">
+            @if (profileView()) {
+            <svg viewBox="0 0 24 24" focusable="false">
+              <path
+                d="M4 5a2 2 0 012-2h5v8H4V5zm9-2h5a2 2 0 012 2v4h-7V3zM4 13h7v8H6a2 2 0 01-2-2v-6zm9-2h7v8a2 2 0 01-2 2h-5V11z"
+                fill="currentColor" />
+            </svg>
+            } @else {
+            <svg viewBox="0 0 24 24" focusable="false">
+              <path d="M12 12a4.5 4.5 0 100-9 4.5 4.5 0 000 9zm0 2c-4.4 0-8 2.5-8 5.5V21h16v-1.5c0-3-3.6-5.5-8-5.5z"
+                fill="currentColor" />
+            </svg>
+            }
+          </span>
+          <span class="ep-label">{{ profileView() ? t('dashboard.backToPanel') : t('dashboard.enterProfile') }}</span>
+          <span class="ep-arrow" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false">
+              <path d="M5 12h12m-5-6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.3"
+                stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+        </button>
+      </div>
+    </header>
+
+    @if (profileView()) {
+    <div class="swap pane pane-perfil profile-stack" [class.on-planos]="profileTab() === 'planos'">
+      <section class="card block fold part-perfil" [class.open]="previewOpen()">
+        <button type="button" class="fold-head" [attr.aria-expanded]="previewOpen()"
+          (click)="previewOpen.set(!previewOpen())">
+          <span class="fold-title">{{ t('dashboard.profile.previewTitle') }}</span>
+          <span class="fold-url">{{ pageUrl() }}</span>
+          <svg class="fold-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
+        </button>
+        @if (previewOpen()) {
+        <div class="fold-body">
+          <app-bio-screen [data]="preview()" [bare]="true" [lockScroll]="true" />
+        </div>
+        }
+      </section>
+
+      <app-account-card class="part-perfil" [displayName]="displayName()" [avatarUrl]="avatarUrl() || null"
+        (avatarChange)="avatarUrl.set($event ?? '')" />
+
+      <form id="profileForm" class="card block part-perfil" (ngSubmit)="saveProfile()">
+        <div class="block-head">
+          <h2>{{ t('dashboard.profile.title') }}</h2>
+          @if (dirty()) {
+          <span class="unsaved micro">{{ t('dashboard.profile.unsaved') }}</span>
+          }
         </div>
 
-        <div class="deck pane pane-redes pane-perfil swap">
-          <div class="deck-tabs" role="tablist" [attr.aria-label]="t('dashboard.tabs.aria')">
-            <span class="deck-marker" [style.--index]="deckIndex()" aria-hidden="true"></span>
-            @for (item of decks; track item.key) {
-              <button
-                type="button"
-                role="tab"
-                class="deck-tab"
-                [class.on]="deck() === item.key"
-                [attr.aria-selected]="deck() === item.key"
-                [attr.aria-label]="t(item.labelKey)"
-                (click)="setDeck(item.key)"
-              >
-                <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.icon" fill="currentColor" /></svg>
-                <span class="tab-text">{{ t(item.labelKey) }}</span>
-                @if (item.key === 'redes' && links().length > 0) {
-                  <i class="count">{{ i18n.formatNumber(links().length) }}</i>
-                }
-                @if (item.key === 'perfil' && dirty()) {
-                  <i class="dot"></i>
-                }
+        <div class="grid-2">
+          <div class="field">
+            <label for="displayName">{{ t('dashboard.profile.name') }}</label>
+            <input id="displayName" name="displayName" type="text" maxlength="60" required autocomplete="name"
+              [ngModel]="displayName()" (ngModelChange)="displayName.set($event)" />
+          </div>
+          <div class="field">
+            <label for="username">{{ t('dashboard.profile.url') }}</label>
+            <div class="url-field" [class.copied]="urlCopied()">
+              <span class="url-prefix" aria-hidden="true">{{ urlPrefix() }}</span>
+              <input id="username" name="username" type="text" maxlength="30" autocapitalize="none" autocorrect="off"
+                spellcheck="false" required [ngModel]="username()" (ngModelChange)="username.set($event)" />
+              <button type="button" class="url-copy" (click)="copyUrl()" [attr.aria-label]="t('common.copy')">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <rect x="9" y="9" width="11" height="11" rx="3" stroke="currentColor" stroke-width="1.7" />
+                  <path d="M15 5.8A2.8 2.8 0 0 0 12.2 3H6.8A2.8 2.8 0 0 0 4 5.8v5.4A2.8 2.8 0 0 0 6.8 14"
+                    stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                </svg>
+                <span class="tip" role="status">{{ t('dashboard.toast.copiedShort') }}</span>
               </button>
-            }
-            <button
-              type="button"
-              class="deck-help"
-              [attr.aria-label]="t('guide.aria')"
-              [attr.aria-expanded]="guideOpen()"
-              (click)="guideOpen.set(true)"
-            >
-              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M9.4 9.2a2.7 2.7 0 115.2 1c0 1.8-2.6 2.1-2.6 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-                <circle cx="12" cy="17.6" r="1.1" fill="currentColor" />
-              </svg>
-            </button>
-          </div>
-
-          <div class="deck-body" #deckBody>
-        @if (deck() === 'redes') {
-        <section class="card block">
-          <div class="block-head">
-            <h2>{{ t('dashboard.links.title') }}</h2>
-            <button type="button" class="btn btn-primary btn-sm" (click)="openEditor()" appMagnetic [magneticStrength]="0.2">{{ t('dashboard.links.add') }}</button>
-          </div>
-
-          @if (links().length === 0) {
-            <div class="empty">
-              <p>{{ t('dashboard.links.empty') }}</p>
-              <button type="button" class="btn btn-secondary" (click)="openEditor()">{{ t('dashboard.links.addFirst') }}</button>
             </div>
-          } @else {
-            <ul class="link-list" cdkDropList (cdkDropListDropped)="drop($event)">
-              @for (link of links(); track link.id) {
-                <li class="link-row" [attr.data-id]="link.id" cdkDrag [cdkDragDisabled]="busyLinkId() !== null" [cdkDragStartDelay]="dragDelay" [class.inactive]="!link.isActive" [class.busy]="busyLinkId() === link.id">
-                  <button type="button" class="handle" cdkDragHandle [attr.aria-label]="t('dashboard.links.dragAria')">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm6 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3zM9 13.5a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm6 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3zM9 21a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm6 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3z"/></svg>
-                  </button>
-                  <app-platform-icon [platform]="link.platform" [size]="44" />
-                  <div class="link-text">
-                    <span class="link-label">{{ labelFor(link) }}</span>
-                    <span class="link-handle muted">{{ handleFor(link) }}</span>
-                  </div>
-                  <span class="clicks muted" [title]="t('dashboard.links.clicks', { count: link.clicks })">{{ i18n.formatNumber(link.clicks) }}</span>
-                  <label class="switch" [attr.aria-label]="link.isActive ? t('dashboard.links.hide') : t('dashboard.links.show')">
-                    <input type="checkbox" [checked]="link.isActive" (change)="toggleLink(link)" [disabled]="busyLinkId() !== null" />
-                    <span></span>
-                  </label>
-                  <div class="row-actions">
-                    <button type="button" class="icon-btn magic" [class.has]="link.trailer?.status === 'READY'" (click)="openTrailer(link)" [attr.aria-label]="t('dashboard.links.trailer')" [title]="t('dashboard.links.trailer')">
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8L12 3zm6.5 10l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3z" fill="currentColor"/></svg>
-                    </button>
-                    <button type="button" class="icon-btn" (click)="openEditor(link)" [attr.aria-label]="t('common.edit')">
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17v3zm11.7-13.2l1.5 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    </button>
-                    <button type="button" class="icon-btn danger" (click)="removeLink(link)" [attr.aria-label]="t('common.remove')">
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3m-7 3v8m4-8v8M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    </button>
-                  </div>
-                </li>
-              }
-            </ul>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="headline">{{ t('dashboard.profile.headline') }}</label>
+          <input id="headline" name="headline" type="text" maxlength="90" [ngModel]="headline()"
+            (ngModelChange)="headline.set($event)" [placeholder]="t('dashboard.profile.headlinePlaceholder')" />
+        </div>
+
+        <div class="field">
+          <label for="bio">{{ t('dashboard.profile.bio') }}</label>
+          <textarea id="bio" name="bio" maxlength="280" [ngModel]="bio()" (ngModelChange)="bio.set($event)"
+            [placeholder]="t('dashboard.profile.bioPlaceholder')"></textarea>
+          <span class="hint">{{ i18n.formatNumber(bio().length) }}/{{ i18n.formatNumber(280) }}</span>
+        </div>
+
+        <div class="field">
+          <label for="tasteNotes">{{ t('dashboard.profile.taste') }} <span class="opt">{{
+              t('dashboard.profile.tasteOpt') }}</span></label>
+          <textarea id="tasteNotes" name="tasteNotes" maxlength="600" [ngModel]="tasteNotes()"
+            (ngModelChange)="tasteNotes.set($event)" [placeholder]="t('dashboard.profile.tastePlaceholder')"></textarea>
+          <span class="hint">{{ t('dashboard.profile.tasteHint') }}</span>
+        </div>
+
+        @if (saveError(); as message) {
+        <p class="error-box" role="alert">{{ message }}</p>
+        }
+
+      </form>
+
+      <div class="actions profile-actions part-perfil" [class.floating]="dirty()">
+        <button type="button" class="btn btn-secondary" (click)="discard()" [disabled]="!dirty() || saving()">{{
+          t('common.discard') }}</button>
+        <button type="submit" form="profileForm" class="btn btn-primary" appMagnetic [magneticStrength]="0.2"
+          [disabled]="!dirty() || saving()">
+          {{ saving() ? t('common.saving') : t('dashboard.profile.save') }}
+        </button>
+      </div>
+
+      <app-profile-section class="part-planos" [links]="links()" [pageUrl]="pageUrl()" [displayName]="displayName()"
+        (back)="toggleProfileView()" (createVideo)="startAiVideo()">
+        <label class="publish-state" publishSlot [style.--switch-on]="accentColor()">
+          <strong>{{ isPublished() ? t('dashboard.profile.publishedOn') : t('dashboard.profile.publishedOff')
+            }}</strong>
+          <span class="switch">
+            <input type="checkbox" [checked]="isPublished()" (change)="isPublished.set($any($event.target).checked)" />
+            <span></span>
+          </span>
+        </label>
+      </app-profile-section>
+
+    </div>
+    } @else {
+    <div class="stats pane pane-redes pane-perfil swap">
+      <div class="stat"><span class="value" [appCountUp]="profile()!.views">0</span><span class="label micro">{{
+          t('dashboard.stats.views') }}</span></div>
+      <div class="stat"><span class="value" [appCountUp]="totalClicks()">0</span><span class="label micro">{{
+          t('dashboard.stats.clicks') }}</span></div>
+      <div class="stat"><span class="value" [appCountUp]="links().length">0</span><span class="label micro">{{
+          t('dashboard.stats.networks') }}</span></div>
+    </div>
+
+    <div class="deck pane pane-redes pane-perfil swap">
+      <div class="deck-tabs" role="tablist" [attr.aria-label]="t('dashboard.tabs.aria')">
+        <span class="deck-marker" [style.--index]="deckIndex()" aria-hidden="true"></span>
+        @for (item of decks; track item.key) {
+        <button type="button" role="tab" class="deck-tab" [class.on]="deck() === item.key"
+          [attr.aria-selected]="deck() === item.key" [attr.aria-label]="t(item.labelKey)" (click)="setDeck(item.key)">
+          <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path [attr.d]="item.icon" fill="currentColor" />
+          </svg>
+          <span class="tab-text">{{ t(item.labelKey) }}</span>
+          @if (item.key === 'redes' && links().length > 0) {
+          <i class="count">{{ i18n.formatNumber(links().length) }}</i>
           }
-        </section>
+        </button>
+        }
+        <button type="button" class="deck-help" [attr.aria-label]="t('guide.aria')" [attr.aria-expanded]="guideOpen()"
+          (click)="guideOpen.set(true)">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M9.4 9.2a2.7 2.7 0 115.2 1c0 1.8-2.6 2.1-2.6 4" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" />
+            <circle cx="12" cy="17.6" r="1.1" fill="currentColor" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="deck-body" #deckBody>
+        @if (deck() === 'redes') {
+        <ng-container [ngTemplateOutlet]="redesBlock" />
         }
 
         @if (deck() === 'galeria') {
@@ -178,262 +246,272 @@
         </section>
         }
 
-        @if (deck() === 'perfil' || deck() === 'visual') {
-        <form class="card block" (ngSubmit)="saveProfile()">
+        @if (deck() === 'visual') {
+        <form id="visualForm" class="card block" (ngSubmit)="saveProfile()">
           <div class="block-head">
-            <h2>{{ deck() === 'visual' ? t('dashboard.tabs.visual') : t('dashboard.profile.title') }}</h2>
+            <h2>{{ t('dashboard.tabs.visual') }}</h2>
             @if (dirty()) {
-              <span class="unsaved micro">{{ t('dashboard.profile.unsaved') }}</span>
+            <span class="unsaved micro">{{ t('dashboard.profile.unsaved') }}</span>
             }
           </div>
 
-          @if (deck() === 'perfil') {
-          <div class="grid-2">
-            <div class="field">
-              <label for="displayName">{{ t('dashboard.profile.name') }}</label>
-              <input id="displayName" name="displayName" type="text" maxlength="60" required autocomplete="name" [ngModel]="displayName()" (ngModelChange)="displayName.set($event)" />
-            </div>
-            <div class="field">
-              <label for="username">{{ t('dashboard.profile.url') }}</label>
-              <input id="username" name="username" type="text" maxlength="30" autocapitalize="none" autocorrect="off" spellcheck="false" required [ngModel]="username()" (ngModelChange)="username.set($event)" />
-            </div>
-          </div>
-
-          <div class="field">
-            <label for="headline">{{ t('dashboard.profile.headline') }}</label>
-            <input id="headline" name="headline" type="text" maxlength="90" [ngModel]="headline()" (ngModelChange)="headline.set($event)" [placeholder]="t('dashboard.profile.headlinePlaceholder')" />
-          </div>
-
-          <div class="field">
-            <label for="bio">{{ t('dashboard.profile.bio') }}</label>
-            <textarea id="bio" name="bio" maxlength="280" [ngModel]="bio()" (ngModelChange)="bio.set($event)" [placeholder]="t('dashboard.profile.bioPlaceholder')"></textarea>
-            <span class="hint">{{ i18n.formatNumber(bio().length) }}/{{ i18n.formatNumber(280) }}</span>
-          </div>
-
-          <div class="field">
-            <label for="tasteNotes">{{ t('dashboard.profile.taste') }} <span class="opt">{{ t('dashboard.profile.tasteOpt') }}</span></label>
-            <textarea id="tasteNotes" name="tasteNotes" maxlength="600" [ngModel]="tasteNotes()" (ngModelChange)="tasteNotes.set($event)" [placeholder]="t('dashboard.profile.tastePlaceholder')"></textarea>
-            <span class="hint">{{ t('dashboard.profile.tasteHint') }}</span>
-          </div>
-
-          <div class="field bg-field">
-            <label>{{ t('dashboard.profile.backgroundColors') }}</label>
-            <div class="bg-colors">
-              @for (i of [0, 1, 2]; track i) {
-                <label class="color-chip" [class.muted-chip]="background().style === 'SOLID' && i > 0">
-                  <span class="dot" [style.background]="backgroundColor(i)"></span>
-                  <span>{{ t('dashboard.profile.backgroundColor', { index: i + 1 }) }}</span>
-                  <input type="color" [value]="backgroundColor(i)" (input)="setBackgroundColor(i, $any($event.target).value)" />
-                </label>
-              }
-            </div>
-            <span class="hint">{{ t('dashboard.profile.backgroundColorsHint') }}</span>
-          </div>
-
-          <div class="field">
-            <label>{{ t('dashboard.profile.avatar') }}</label>
-            <app-image-picker kind="avatar" shape="round" [placeholder]="t('dashboard.profile.avatarPlaceholder')" [value]="avatarUrl() || null" (valueChange)="avatarUrl.set($event ?? '')" />
-            <span class="hint">{{ t('dashboard.profile.avatarHint', { size: maxImageSize() }) }}</span>
-          </div>
-
-          }
-
-          @if (deck() === 'visual') {
           <app-premium-gate capability="VISUAL_EDITING">
-          <app-model-picker
-            [accent]="accentColor()"
-            [displayName]="displayName()"
-            [active]="activeModel()"
-            (pick)="pickModel($event)"
-          />
+            <app-model-picker [accent]="accentColor()" [displayName]="displayName()" [active]="activeModel()"
+              (pick)="pickModel($event)" />
 
-          <div class="grid-2">
-            <div class="field">
-              <label>{{ t('dashboard.profile.accent') }}</label>
-              <div class="swatches" role="radiogroup" [attr.aria-label]="t('dashboard.profile.accent')">
-                @for (color of accents; track color) {
-                  <button type="button" class="swatch" role="radio" [attr.aria-checked]="accentColor().toUpperCase() === color" [class.active]="accentColor().toUpperCase() === color" [style.background]="color" (click)="accentColor.set(color)" [attr.aria-label]="color"></button>
-                }
-                <label class="swatch custom" [style.background]="accentColor()" [attr.aria-label]="t('dashboard.profile.customColor')">
-                  <input type="color" [value]="accentColor()" (input)="accentColor.set($any($event.target).value.toUpperCase())" />
-                </label>
-              </div>
-            </div>
-            <div class="field">
-              <label>{{ t('dashboard.profile.theme') }}</label>
-              <div class="segmented" role="radiogroup" [attr.aria-label]="t('dashboard.profile.theme')">
-                @for (option of themes; track option.value) {
-                  <button type="button" role="radio" [attr.aria-checked]="theme() === option.value" [class.active]="theme() === option.value" (click)="theme.set(option.value)">{{ t(option.labelKey) }}</button>
-                }
-              </div>
-            </div>
-          </div>
+            <app-accent-picker [value]="accentColor()" [colors]="accents" (pick)="accentColor.set($event)" />
 
-          <div class="field bg-field">
-            <label>{{ t('dashboard.profile.background') }}</label>
-            <div class="bg-styles" role="radiogroup" [attr.aria-label]="t('dashboard.profile.backgroundStyle')">
-              @for (option of backgroundStyles; track option.value) {
-                <button
-                  type="button"
-                  role="radio"
-                  class="bg-style"
+            <div class="field bg-field">
+              <label>{{ t('dashboard.profile.background') }}</label>
+              <div class="bg-styles" role="radiogroup" [attr.aria-label]="t('dashboard.profile.backgroundStyle')">
+                @for (option of backgroundStyles; track option.value) {
+                <button type="button" role="radio" class="bg-style"
                   [attr.aria-checked]="background().style === option.value"
-                  [class.active]="background().style === option.value"
-                  (click)="setBackgroundStyle(option.value)"
-                >
+                  [class.active]="background().style === option.value" (click)="setBackgroundStyle(option.value)">
                   <span class="bg-style-thumb">
-                    <app-bio-background [background]="styleSample(option.value)" [accent]="accentColor()" [interactive]="false" [still]="true" />
+                    <app-bio-background [background]="styleSample(option.value)" [accent]="accentColor()"
+                      [interactive]="false" [still]="true" />
                   </span>
                   <span class="bg-style-name">{{ t(option.labelKey) }}</span>
                 </button>
+                }
+              </div>
+              <div class="bg-preview" aria-hidden="true">
+                <app-bio-background [background]="background()" [accent]="accentColor()" [interactive]="false" />
+              </div>
+              <div class="bg-presets">
+                @for (preset of backgroundPresets; track preset.nameKey) {
+                <button type="button" class="preset" [title]="t(preset.nameKey)" [attr.aria-label]="t(preset.nameKey)"
+                  (click)="applyPreset(preset.colors)"
+                  [style.background]="'linear-gradient(135deg,' + preset.colors.join(',') + ')'"></button>
+                }
+              </div>
+              @if (background().style === 'IMAGE') {
+              <app-image-picker kind="background" [placeholder]="t('dashboard.profile.backgroundImage')"
+                [value]="background().imageUrl" (valueChange)="setBackgroundImage($event ?? '')" />
               }
+              <div class="bg-colors">
+                @for (i of [0, 1, 2]; track i) {
+                <label class="color-chip" [class.muted-chip]="background().style === 'SOLID' && i > 0">
+                  <span class="dot" [style.background]="backgroundColor(i)"></span>
+                  <span>{{ t('dashboard.profile.backgroundColor', { index: i + 1 }) }}</span>
+                  <input type="color" [value]="backgroundColor(i)"
+                    (input)="setBackgroundColor(i, $any($event.target).value)" />
+                </label>
+                }
+              </div>
+              <label class="range">
+                <span class="range-head">
+                  <svg class="range-icon ang" viewBox="0 0 24 24" aria-hidden="true" [style.--lr-ang]="background().angle + 'deg'">
+                    <circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.3" />
+                    <g class="arm">
+                      <path d="M12 12V4.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" fill="none" />
+                    </g>
+                    <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+                  </svg>
+                  {{ t('dashboard.profile.angle', { value: i18n.formatNumber(background().angle) }) }}
+                </span>
+                <app-liquid-range class="flush" glyph="none" [min]="0" [max]="360" [step]="5" [value]="background().angle"
+                  [ariaLabel]="t('dashboard.profile.angleAria')" (valueChange)="setBackgroundAngle($event)" />
+              </label>
+              <label class="range">
+                <span class="range-head">
+                  <svg class="range-icon dark" viewBox="0 0 24 24" aria-hidden="true" [style.--lr-dark]="background().overlay">
+                    <path d="M12 2.25a.75.75 0 0 1 .75.75v2.25a.75.75 0 0 1-1.5 0V3a.75.75 0 0 1 .75-.75ZM7.5 12a4.5 4.5 0 1 1 9 0 4.5 4.5 0 0 1-9 0ZM18.894 6.166a.75.75 0 0 0-1.06-1.06l-1.591 1.59a.75.75 0 1 0 1.06 1.061l1.591-1.59ZM21.75 12a.75.75 0 0 1-.75.75h-2.25a.75.75 0 0 1 0-1.5H21a.75.75 0 0 1 .75.75ZM17.834 18.894a.75.75 0 0 0 1.06-1.06l-1.59-1.591a.75.75 0 1 0-1.061 1.06l1.59 1.591ZM12 18a.75.75 0 0 1 .75.75V21a.75.75 0 0 1-1.5 0v-2.25A.75.75 0 0 1 12 18ZM7.758 17.303a.75.75 0 0 0-1.061-1.06l-1.591 1.59a.75.75 0 0 0 1.06 1.061l1.591-1.59ZM6 12a.75.75 0 0 1-.75.75H3a.75.75 0 0 1 0-1.5h2.25A.75.75 0 0 1 6 12ZM6.697 7.757a.75.75 0 0 0 1.06-1.06l-1.59-1.591a.75.75 0 0 0-1.061 1.06l1.59 1.591Z" fill="currentColor" />
+                  </svg>
+                  {{ t('dashboard.profile.darken', { value: i18n.formatPercent(background().overlay) }) }}
+                </span>
+                <app-liquid-range class="flush" glyph="none" [min]="0" [max]="0.9" [step]="0.05" [value]="background().overlay"
+                  [ariaLabel]="t('dashboard.profile.darkenAria')" (valueChange)="setBackgroundOverlay($event)" />
+              </label>
+              <span class="hint">{{ t('dashboard.profile.backgroundHint') }}</span>
             </div>
-            <div class="bg-preview" aria-hidden="true">
-              <app-bio-background [background]="background()" [accent]="accentColor()" [interactive]="false" />
-            </div>
-            <div class="bg-presets">
-              @for (preset of backgroundPresets; track preset.nameKey) {
-                <button type="button" class="preset" [title]="t(preset.nameKey)" [attr.aria-label]="t(preset.nameKey)" (click)="applyPreset(preset.colors)" [style.background]="'linear-gradient(135deg,' + preset.colors.join(',') + ')'"></button>
-              }
-            </div>
-            @if (background().style === 'IMAGE') {
-              <app-image-picker kind="background" [placeholder]="t('dashboard.profile.backgroundImage')" [value]="background().imageUrl" (valueChange)="setBackgroundImage($event ?? '')" />
-            }
-            <label class="range">
-              <span>{{ t('dashboard.profile.angle', { value: i18n.formatNumber(background().angle) }) }}</span>
-              <app-liquid-range glyph="angle" [min]="0" [max]="360" [step]="5" [value]="background().angle" [ariaLabel]="t('dashboard.profile.angleAria')" (valueChange)="setBackgroundAngle($event)" />
-            </label>
-            <label class="range">
-              <span>{{ t('dashboard.profile.darken', { value: i18n.formatPercent(background().overlay) }) }}</span>
-              <app-liquid-range [min]="0" [max]="0.9" [step]="0.05" [value]="background().overlay" [ariaLabel]="t('dashboard.profile.darkenAria')" (valueChange)="setBackgroundOverlay($event)" />
-            </label>
-            <span class="hint">{{ t('dashboard.profile.backgroundHint') }}</span>
-          </div>
 
-          <app-layout-studio
-            [layout]="layout()"
-            [background]="background()"
-            [accent]="accentColor()"
-            [links]="preview().links"
-            [displayName]="displayName()"
-            [focusSlot]="focusSlot()"
-            [theme]="theme()"
-            [activeModel]="activeModel()"
-            (themeChange)="theme.set($event)"
-            (layoutChange)="layout.set($event)"
-            (backgroundChange)="background.set($event)"
-            (generate)="onSlotGenerate($event)"
-          />
+            <app-layout-studio sections="page" [layout]="layout()" [background]="background()" [accent]="accentColor()"
+              [links]="preview().links" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
+              [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
+              (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
           </app-premium-gate>
-          }
 
-          @if (deck() === 'perfil') {
-          <label class="publish">
-            <span>
-              <strong>{{ t('dashboard.profile.published') }}</strong>
-              <span class="muted">{{ t('dashboard.profile.publishedHint') }}</span>
-            </span>
-            <span class="switch">
-              <input type="checkbox" [checked]="isPublished()" (change)="isPublished.set($any($event.target).checked)" />
-              <span></span>
-            </span>
-          </label>
-          }
 
           @if (saveError(); as message) {
-            <p class="error-box" role="alert">{{ message }}</p>
+          <p class="error-box" role="alert">{{ message }}</p>
           }
 
-          <div class="actions" [class.floating]="dirty()">
-            <button type="button" class="btn btn-secondary" (click)="discard()" [disabled]="!dirty() || saving()">{{ t('common.discard') }}</button>
-            <button type="submit" class="btn btn-primary" appMagnetic [magneticStrength]="0.2" [disabled]="!dirty() || saving()">
-              {{ saving() ? t('common.saving') : t('dashboard.profile.save') }}
-            </button>
-          </div>
         </form>
-        }
-          </div>
-        </div>
-      }
-    </section>
 
-    <aside class="preview pane pane-telas">
-      <div class="sticky">
-        <div class="edit-bar desktop-only">
-          <button type="button" class="btn btn-sm" [class.btn-primary]="editMode()" [class.btn-glass]="!editMode()" (click)="toggleEdit()" appMagnetic [magneticStrength]="0.2">
-            {{ editMode() ? t('common.done') : t('dashboard.preview.editLayout') }}
+        <div class="actions visual-actions" [class.floating]="dirty()">
+          <button type="button" class="btn btn-secondary" (click)="discard()" [disabled]="!dirty() || saving()">{{
+            t('common.discard') }}</button>
+          <button type="submit" form="visualForm" class="btn btn-primary" appMagnetic [magneticStrength]="0.2"
+            [disabled]="!dirty() || saving()">
+            {{ saving() ? t('common.saving') : t('dashboard.profile.save') }}
           </button>
         </div>
 
-        @if (compact()) {
-          <div class="stage" [class.editing]="editMode()">
-            <app-bio-screen
-              [data]="preview()"
-              [editable]="editMode()"
-              [bare]="true"
-              (share)="sharePage()"
-              (copy)="copyUrl()"
-              (reorder)="onGalleryReorder($event)"
-              (cycleSize)="onGalleryCycleSize($event)"
-              (remove)="onGalleryRemove($event)"
-              (trailerRequest)="onGalleryTrailer($event)"
-              (edit)="onGalleryEdit($event)"
-              (slotPick)="onSlotPick($event)"
-              (add)="openEditor()"
-            />
-          </div>
-          <div class="stage-actions">
-            <button type="button" class="action" [class.active]="editMode()" (click)="toggleEdit()">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17v3zm11.7-13.2l1.5 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              {{ editMode() ? t('common.done') : t('common.edit') }}
-            </button>
-            <button type="button" class="action primary" (click)="openEditor()">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
-              {{ t('common.add') }}
-            </button>
-            <button type="button" class="action" (click)="sharePage()" [attr.aria-label]="t('common.share')">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l4 4h-3v8h-2V7H8l4-4zm-7 9h2v7h10v-7h2v9H5v-9z" fill="currentColor"/></svg>
-              {{ t('common.send') }}
-            </button>
-            <a class="action" [href]="pageUrl()" target="_blank" rel="noopener">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              {{ t('common.open') }}
-            </a>
-          </div>
-        } @else {
-          <div appTilt [tiltMax]="editMode() ? 0 : 7" [tiltFloat]="!editMode()">
-            <app-device-frame [width]="330">
-              <app-bio-screen
-                [data]="preview()"
-                [editable]="editMode()"
-                (share)="sharePage()"
-                (copy)="copyUrl()"
-                (reorder)="onGalleryReorder($event)"
-                (cycleSize)="onGalleryCycleSize($event)"
-                (remove)="onGalleryRemove($event)"
-                (trailerRequest)="onGalleryTrailer($event)"
-                (edit)="onGalleryEdit($event)"
-                (slotPick)="onSlotPick($event)"
-                (add)="openEditor()"
-              />
-            </app-device-frame>
-          </div>
-          <p class="muted preview-hint">{{ editMode() ? t('dashboard.preview.hintEditing') : t('dashboard.preview.hint') }}</p>
+        <app-quick-peek [data]="preview()" />
         }
       </div>
-    </aside>
+    </div>
+    }
+  </section>
+
+  <aside class="preview pane pane-telas">
+    <div class="sticky">
+      <div class="edit-bar desktop-only">
+        <button type="button" class="btn btn-sm" [class.btn-primary]="editMode()" [class.btn-glass]="!editMode()"
+          (click)="toggleEdit()" appMagnetic [magneticStrength]="0.2">
+          {{ editMode() ? t('common.done') : t('dashboard.preview.editLayout') }}
+        </button>
+      </div>
+
+      @if (compact()) {
+      <div class="stage" [class.editing]="editMode()">
+        <app-bio-screen [data]="preview()" [editable]="editMode()" [bare]="true" (share)="sharePage()"
+          (copy)="copyUrl()" (reorder)="onGalleryReorder($event)" (cycleSize)="onGalleryCycleSize($event)"
+          (remove)="onGalleryRemove($event)" (trailerRequest)="onGalleryTrailer($event)" (edit)="onGalleryEdit($event)"
+          (slotPick)="onSlotPick($event)" (add)="openEditor()" />
+      </div>
+      <div class="stage-actions">
+        <button type="button" class="action" [class.active]="editMode()" (click)="toggleEdit()">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17v3zm11.7-13.2l1.5 1.5" fill="none" stroke="currentColor"
+              stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          {{ editMode() ? t('common.done') : t('common.edit') }}
+        </button>
+        <button type="button" class="action primary" (click)="openEditor()">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+          </svg>
+          {{ t('common.add') }}
+        </button>
+        <button type="button" class="action" (click)="sharePage()" [attr.aria-label]="t('common.share')">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3l4 4h-3v8h-2V7H8l4-4zm-7 9h2v7h10v-7h2v9H5v-9z" fill="currentColor" />
+          </svg>
+          {{ t('common.send') }}
+        </button>
+        <a class="action" [href]="pageUrl()" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 17L17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
+          {{ t('common.open') }}
+        </a>
+      </div>
+
+      <section class="card block fold studio-fold" [class.open]="studioOpen()">
+        <button type="button" class="fold-head" [attr.aria-expanded]="studioOpen()" (click)="studioOpen.set(!studioOpen())">
+          <span class="fold-title">{{ t('dashboard.studio.title') }}</span>
+          <span class="fold-url">{{ t('dashboard.studio.hint') }}</span>
+          <svg class="fold-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        @if (studioOpen()) {
+        <div class="fold-body studio-body">
+          <app-page-theme [value]="theme()" (pick)="setPageTheme($event)" />
+          <app-layout-studio sections="media" [layout]="layout()" [background]="background()" [accent]="accentColor()"
+            [links]="preview().links" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
+            [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
+            (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
+        </div>
+        }
+      </section>
+      } @else {
+      <div appTilt [tiltMax]="editMode() ? 0 : 7" [tiltFloat]="!editMode()">
+        <app-device-frame [width]="330">
+          <app-bio-screen [data]="preview()" [editable]="editMode()" (share)="sharePage()" (copy)="copyUrl()"
+            (reorder)="onGalleryReorder($event)" (cycleSize)="onGalleryCycleSize($event)"
+            (remove)="onGalleryRemove($event)" (trailerRequest)="onGalleryTrailer($event)"
+            (edit)="onGalleryEdit($event)" (slotPick)="onSlotPick($event)" (add)="openEditor()" />
+        </app-device-frame>
+      </div>
+      <p class="muted preview-hint">{{ editMode() ? t('dashboard.preview.hintEditing') : t('dashboard.preview.hint') }}
+      </p>
+      }
+    </div>
+  </aside>
 
   }
 </main>
 
 @if (guideOpen()) {
-  <app-visual-guide (close)="guideOpen.set(false)" />
+<app-visual-guide (close)="guideOpen.set(false)" />
 }
 
 @if (trailerLink(); as link) {
-  <app-trailer-sheet [link]="link" [claude]="claudeEnabled()" [busy]="trailerBusy()" [error]="trailerError()" (generate)="generateTrailer($event.notes, $event.mode)" (remove)="removeTrailer()" (cancel)="closeTrailer()" />
+<app-trailer-sheet [link]="link" [claude]="claudeEnabled()" [busy]="trailerBusy()" [error]="trailerError()"
+  (generate)="generateTrailer($event.notes, $event.mode)" (remove)="removeTrailer()" (cancel)="closeTrailer()" />
 }
 
 @if (editorOpen()) {
-  <app-link-editor [link]="editingLink()" [busy]="editorBusy()" [error]="editorError()" (save)="handleEditorSave($event)" (cancel)="closeEditor()" />
+<app-link-editor [link]="editingLink()" [busy]="editorBusy()" [error]="editorError()" (save)="handleEditorSave($event)"
+  (cancel)="closeEditor()" />
 }
+
+<ng-template #redesBlock>
+  <section class="card block">
+    <div class="block-head">
+      <h2>{{ t('dashboard.links.title') }}</h2>
+    </div>
+
+    @if (links().length === 0) {
+    <!-- <div class="empty">
+              <p>{{ t('dashboard.links.empty') }}</p>
+              <button type="button" class="btn btn-secondary" (click)="openEditor()">{{ t('dashboard.links.addFirst') }}</button>
+            </div> -->
+    } @else {
+    <ul class="link-list" cdkDropList (cdkDropListDropped)="drop($event)">
+      @for (link of links(); track link.id) {
+      <li class="link-row" [attr.data-id]="link.id" cdkDrag [cdkDragDisabled]="busyLinkId() !== null"
+        [cdkDragStartDelay]="dragDelay" [class.inactive]="!link.isActive" [class.busy]="busyLinkId() === link.id">
+        <button type="button" class="handle" cdkDragHandle [attr.aria-label]="t('dashboard.links.dragAria')">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M9 6a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm6 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3zM9 13.5a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm6 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3zM9 21a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm6 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3z" />
+          </svg>
+        </button>
+        <app-platform-icon [platform]="link.platform" [size]="44" />
+        <div class="link-text">
+          <span class="link-label">{{ labelFor(link) }}</span>
+          <span class="link-handle muted">{{ handleFor(link) }}</span>
+        </div>
+        <span class="clicks muted" [title]="t('dashboard.links.clicks', { count: link.clicks })">{{
+          i18n.formatNumber(link.clicks) }}</span>
+        <label class="switch" [attr.aria-label]="link.isActive ? t('dashboard.links.hide') : t('dashboard.links.show')">
+          <input type="checkbox" [checked]="link.isActive" (change)="toggleLink(link)"
+            [disabled]="busyLinkId() !== null" />
+          <span></span>
+        </label>
+        <div class="row-actions">
+          <button type="button" class="icon-btn magic" [class.has]="link.trailer?.status === 'READY'"
+            (click)="openTrailer(link)" [attr.aria-label]="t('dashboard.links.trailer')"
+            [title]="t('dashboard.links.trailer')">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8L12 3zm6.5 10l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3z"
+                fill="currentColor" />
+            </svg>
+          </button>
+          <button type="button" class="icon-btn" (click)="openEditor(link)" [attr.aria-label]="t('common.edit')">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17v3zm11.7-13.2l1.5 1.5" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <button type="button" class="icon-btn danger" (click)="removeLink(link)"
+            [attr.aria-label]="t('common.remove')">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 7h14M9 7V4h6v3m-7 3v8m4-8v8M6 7l1 13h10l1-13" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </div>
+      </li>
+      }
+    </ul>
+    }
+  </section>
+</ng-template>

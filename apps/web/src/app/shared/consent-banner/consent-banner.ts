@@ -69,19 +69,6 @@ interface CategoryOption {
 
         <p class="legal micro">{{ t('consent.legal') }}</p>
       </section>
-    } @else {
-      <button type="button" class="handle" [attr.aria-label]="t('consent.manage')" [title]="t('consent.manage')" (click)="manage()">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            d="M12 3l7 3v5.4c0 4.3-2.9 8.2-7 9.6-4.1-1.4-7-5.3-7-9.6V6l7-3z"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linejoin="round"
-          />
-          <path d="M9 12.2l2.1 2.1L15 10.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      </button>
     }
   `,
   styles: `
@@ -208,33 +195,6 @@ interface CategoryOption {
       line-height: 1.7;
       letter-spacing: 0.1em;
       color: var(--text-3);
-    }
-    .handle {
-      position: fixed;
-      z-index: 60;
-      inset-inline-start: clamp(14px, 2.4vw, 26px);
-      bottom: max(14px, env(safe-area-inset-bottom));
-      display: inline-grid;
-      place-items: center;
-      width: 38px;
-      height: 38px;
-      border-radius: var(--radius-pill);
-      background: var(--glass);
-      backdrop-filter: blur(26px) saturate(180%);
-      -webkit-backdrop-filter: blur(26px) saturate(180%);
-      box-shadow: var(--edge-soft), inset 0 1px 0 var(--film-edge), var(--shadow-s);
-      color: var(--text-3);
-      opacity: 0.7;
-      transition: color 0.35s var(--ease), opacity 0.35s var(--ease);
-    }
-    .handle:hover {
-      color: var(--text);
-      opacity: 1;
-    }
-    .handle svg {
-      width: 17px;
-      height: 17px;
-      display: block;
     }
     @keyframes consent-in {
       from {

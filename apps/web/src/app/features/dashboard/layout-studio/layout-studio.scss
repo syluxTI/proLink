@@ -173,6 +173,30 @@ app-premium-gate {
   gap: 7px;
 }
 
+.shape-chips {
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(var(--fg-rgb), 0.05);
+  box-shadow: var(--edge-soft);
+
+  .chip {
+    flex: 1 1 0;
+    min-width: 0;
+    background: none;
+    box-shadow: none;
+  }
+}
+
+.extra-chips {
+  margin-top: 8px;
+
+  .chip.toggle.on {
+    color: var(--text);
+    background: none;
+    box-shadow: 0 0 0 1px var(--border-strong), var(--edge-soft);
+  }
+}
+
 .chip {
   font-size: 12px;
   padding: 8px 13px;
@@ -514,6 +538,10 @@ app-premium-gate {
     animation: pop-in 0.24s var(--ease) both;
   }
 
+  &.above:popover-open {
+    animation-name: pop-in-above;
+  }
+
   &::backdrop {
     background: transparent;
   }
@@ -523,6 +551,19 @@ app-premium-gate {
   from {
     opacity: 0;
     translate: -50% -6px;
+    scale: 0.97;
+  }
+  to {
+    opacity: 1;
+    translate: -50% 0;
+    scale: 1;
+  }
+}
+
+@keyframes pop-in-above {
+  from {
+    opacity: 0;
+    translate: -50% 6px;
     scale: 0.97;
   }
   to {

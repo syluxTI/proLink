@@ -93,9 +93,9 @@ export interface BioData {
         <p class="bio">{{ data().bio }}</p>
       }
 
-      @if (slots().length > 0) {
+      @if (visibleSlots().length > 0) {
         <div class="slots">
-          @for (slot of slots(); track slot.id) {
+          @for (slot of visibleSlots(); track slot.id) {
             <button
               type="button"
               class="slot"
@@ -289,6 +289,11 @@ export class BioScreen {
   readonly heroImage = computed(() => this.layout()?.hero.imageUrl ?? null);
   readonly brandText = computed(() => this.layout()?.title.text?.trim() || null);
   readonly slots = computed<MediaSlot[]>(() => this.layout()?.slots ?? []);
+  readonly visibleSlots = computed<MediaSlot[]>(() => {
+    const slots = this.slots();
+    if (this.editable()) return slots;
+    return slots.filter((slot) => slot.mediaUrl !== null || this.slotLink(slot) !== null);
+  });
   readonly icons = computed(
     () => this.layout()?.icons ?? { background: 'rgba(255,255,255,0.1)', fill: '#FFFFFF', shape: 'SQUIRCLE' as const, outline: true, items: [] },
   );

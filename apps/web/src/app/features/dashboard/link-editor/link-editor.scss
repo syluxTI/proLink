@@ -30,7 +30,11 @@
   max-height: min(88svh, 760px);
   overflow-y: auto;
   background: linear-gradient(170deg, var(--film-1) 0%, var(--film-2) 100%), var(--ground-2);
-  box-shadow: var(--edge-soft), inset 0 1px 0 var(--film-edge), var(--shadow-l);
+  box-shadow:
+    var(--edge-soft),
+    inset 0 1px 0 var(--film-edge),
+    0 -2px 14px rgba(var(--shadow-rgb), var(--shadow-a-05, 0.32)),
+    0 -20px 60px rgba(var(--shadow-rgb), var(--shadow-a-065, 0.55));
   border-bottom: 0;
   backdrop-filter: blur(18px) saturate(180%);
   -webkit-backdrop-filter: blur(18px) saturate(180%);

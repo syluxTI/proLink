@@ -907,3 +907,9 @@ label {
     font-size: 16px !important;
   }
 }
+
+@media (max-width: 900px) {
+  body:has(.profile-actions.floating) app-toasts .stack {
+    --toast-offset: calc(88px + env(safe-area-inset-bottom));
+  }
+}

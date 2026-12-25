@@ -1,5 +1,8 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, afterRenderEffect, computed, inject, input, output, signal, untracked } from '@angular/core';
 import { animate, spring, stagger, utils } from 'animejs';
+import { closeSheet, openSheet } from '../../../shared/motion/sheet-anim';
+
+const OPEN_SPRING = { stiffness: 128, damping: 24, mass: 1.08 };
 import { MotionService } from '../../../core/motion/motion';
 import { FormsModule } from '@angular/forms';
 import type { CreateLinkPayload, Link, Platform } from '../../../core/api/api.types';
@@ -23,10 +26,10 @@ export interface LinkEditorResult {
   imports: [FormsModule, PlatformIcon, ImagePicker, PremiumGate],
   host: {
     popover: 'manual',
-    '(keydown.escape)': 'cancel.emit()',
+    '(keydown.escape)': 'dismiss()',
   },
   template: `
-    <div class="scrim" (click)="cancel.emit()"></div>
+    <div class="scrim" (click)="dismiss()"></div>
     <div class="sheet" role="dialog" aria-modal="true" [attr.aria-label]="t(link() ? 'linkEditor.aria.edit' : 'linkEditor.aria.add')">
       <span class="grabber" aria-hidden="true"></span>
       @if (!platform()) {
@@ -97,7 +100,7 @@ export interface LinkEditorResult {
           }
 
           <div class="actions">
-            <button type="button" class="btn btn-secondary" (click)="cancel.emit()">{{ t('common.cancel') }}</button>
+            <button type="button" class="btn btn-secondary" (click)="dismiss()">{{ t('common.cancel') }}</button>
             <button type="submit" class="btn btn-primary" [disabled]="!canSubmit() || busy()">
               {{ busy() ? t('common.saving') : link() ? t('common.save') : t('common.add') }}
             </button>
@@ -154,14 +157,29 @@ export class LinkEditor {
     return this.handle().trim().length > 0 || this.url().trim().length > 0;
   });
 
+  private fechando = false;
+
+  dismiss(): void {
+    if (this.fechando) return;
+    this.fechando = true;
+    const root = this.host.nativeElement;
+    const scrim = root.querySelector('.scrim');
+    const sheet = root.querySelector('.sheet');
+    const done = (): void => this.cancel.emit();
+    if (this.motion.reducedMotion()) {
+      done();
+      return;
+    }
+    closeSheet(scrim, sheet, done);
+  }
+
   constructor() {
     afterNextRender(() => {
       if (this.motion.reducedMotion()) return;
       const root = this.host.nativeElement;
       const scrim = root.querySelector('.scrim');
       const sheet = root.querySelector('.sheet');
-      if (scrim) animate(scrim, { opacity: [0, 1], duration: 300, ease: 'outQuad' });
-      if (sheet) animate(sheet, { opacity: [0, 1], translateY: [80, 0], scale: [0.97, 1], duration: 700, ease: spring({ stiffness: 190, damping: 22 }) });
+      openSheet(scrim, sheet);
     });
     afterRenderEffect(() => {
       const platform = this.platform();

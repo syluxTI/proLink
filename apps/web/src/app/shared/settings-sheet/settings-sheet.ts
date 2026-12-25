@@ -2,24 +2,22 @@ import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, output } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { animate, spring } from 'animejs';
+import { closeSheet, openSheet } from '../motion/sheet-anim';
 import { ReferralsService } from '../../core/api/referrals.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { ConsentService } from '../../core/consent/consent.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { LocalizedRoutes } from '../../core/i18n/localized-routes';
 import { MotionService } from '../../core/motion/motion';
 import { ProfileViewIntent } from '../../core/ui/profile-view.intent';
-import { LocaleSwitch } from '../locale-switch/locale-switch';
-import { ThemeSwitch } from '../theme-switch/theme-switch';
 
-const OPEN_SPRING = { stiffness: 128, damping: 24, mass: 1.08 };
-const CLOSE_MS = 260;
 const DISMISS_RATIO = 0.28;
 const FLICK_VELOCITY = 0.55;
 
 @Component({
   selector: 'app-settings-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ThemeSwitch, LocaleSwitch],
+  imports: [RouterLink],
   host: {
     popover: 'manual',
     '(keydown.escape)': 'dismiss()',
@@ -33,6 +31,7 @@ export class SettingsSheet {
   readonly auth = inject(AuthService);
   readonly urls = inject(LocalizedRoutes);
   private readonly referrals = inject(ReferralsService);
+  private readonly consent = inject(ConsentService);
   private readonly profileView = inject(ProfileViewIntent);
   private readonly router = inject(Router);
   readonly i18n = inject(I18nService);
@@ -79,14 +78,7 @@ export class SettingsSheet {
       if (sheet) sheet.style.transform = 'translateY(0)';
       return;
     }
-    if (scrim) animate(scrim, { opacity: [0, 1], duration: 420, ease: 'outQuad' });
-    if (sheet) {
-      animate(sheet, {
-        translateY: ['100%', '0%'],
-        duration: 760,
-        ease: spring(OPEN_SPRING),
-      });
-    }
+    openSheet(scrim, sheet);
   }
 
   dismiss(): void {
@@ -99,13 +91,7 @@ export class SettingsSheet {
       done();
       return;
     }
-    if (scrim) animate(scrim, { opacity: 0, duration: CLOSE_MS, ease: 'outQuad' });
-    animate(sheet, {
-      translateY: '100%',
-      duration: CLOSE_MS,
-      ease: 'inQuad',
-      onComplete: done,
-    });
+    closeSheet(scrim, sheet, done);
   }
 
   onPointerDown(event: PointerEvent): void {
@@ -153,6 +139,11 @@ export class SettingsSheet {
   openCredit(): void {
     this.profileView.request();
     void this.router.navigateByUrl(this.urls.dashboard());
+    this.dismiss();
+  }
+
+  openPrivacy(): void {
+    this.consent.openPreferences();
     this.dismiss();
   }
 
