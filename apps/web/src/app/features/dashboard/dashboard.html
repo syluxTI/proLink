@@ -25,6 +25,50 @@
     <a [routerLink]="urls.onboarding()" class="btn btn-primary">{{ t('onboarding.submit') }}</a>
   </div>
   } @else {
+  @if (compact()) {
+  <div class="arts-bar pane pane-telas">
+    <button type="button" class="arts-trigger liquid-glass rich" [class.on]="studioOpen()"
+      [attr.aria-expanded]="studioOpen()" (click)="studioOpen.set(!studioOpen())">
+      <span class="arts-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M12 3.2c-4.86 0-8.8 3.5-8.8 7.8 0 4.3 3.94 7.8 8.8 7.8h1.1a1.9 1.9 0 0 0 1.35-3.25 1.9 1.9 0 0 1 1.35-3.25h1.3a3.9 3.9 0 0 0 3.7-4.1c0-2.8-3.6-5-8.8-5z"
+            stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+          <circle cx="7.9" cy="11.4" r="1.15" fill="currentColor" />
+          <circle cx="10.3" cy="7.9" r="1.15" fill="currentColor" />
+          <circle cx="14.6" cy="7.9" r="1.15" fill="currentColor" />
+        </svg>
+      </span>
+      <span class="arts-label">{{ t('dashboard.studio.title') }}</span>
+      <svg class="arts-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </button>
+
+    @if (studioOpen()) {
+    <div class="arts-scrim" (click)="studioOpen.set(false)"></div>
+    <section class="arts-panel liquid-glass rich" role="dialog" [attr.aria-label]="t('dashboard.studio.title')">
+      <header class="arts-head">
+        <span class="arts-text">
+          <strong>{{ t('dashboard.studio.title') }}</strong>
+          <span class="arts-hint">{{ t('dashboard.studio.hint') }}</span>
+        </span>
+        <button type="button" class="arts-close" (click)="studioOpen.set(false)" [attr.aria-label]="t('common.close')">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </button>
+      </header>
+      <div class="arts-body">
+        <app-page-theme [value]="theme()" (pick)="setPageTheme($event)" />
+        <app-layout-studio sections="icons" [layout]="layout()" [background]="background()" [accent]="accentColor()"
+          [links]="preview().links" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
+          [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
+          (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
+      </div>
+    </section>
+    }
+  </div>
+  }
   <section class="editor">
     <header class="page-head pane pane-redes pane-perfil">
       <div>
@@ -222,112 +266,6 @@
           <app-media-gallery />
         </section>
         }
-
-        @if (deck() === 'visual') {
-        <form id="visualForm" class="card block" (ngSubmit)="saveProfile()">
-          <div class="block-head">
-            <h2>{{ t('dashboard.tabs.visual') }}</h2>
-            @if (dirty()) {
-            <span class="unsaved micro">{{ t('dashboard.profile.unsaved') }}</span>
-            }
-          </div>
-
-          <app-premium-gate capability="VISUAL_EDITING">
-            <app-model-picker [accent]="accentColor()" [displayName]="displayName()" [active]="activeModel()"
-              (pick)="pickModel($event)" />
-
-            <app-accent-picker [value]="accentColor()" [colors]="accents" (pick)="accentColor.set($event)" />
-
-            <div class="field bg-field">
-              <label>{{ t('dashboard.profile.background') }}</label>
-              <div class="bg-preview" aria-hidden="true">
-                <app-bio-background [background]="background()" [accent]="accentColor()" [interactive]="false" />
-              </div>
-              <div class="bg-presets">
-                @for (preset of backgroundPresets; track preset.nameKey) {
-                <button type="button" class="preset" [title]="t(preset.nameKey)" [attr.aria-label]="t(preset.nameKey)"
-                  (click)="applyPreset(preset.colors)"
-                  [style.background]="'linear-gradient(135deg,' + preset.colors.join(',') + ')'"></button>
-                }
-              </div>
-              <div class="bg-colors">
-                @for (i of [0, 1, 2]; track i) {
-                <label class="color-chip" [class.muted-chip]="background().style === 'SOLID' && i > 0">
-                  <span class="dot" [style.background]="backgroundColor(i)"></span>
-                  <span>{{ t('dashboard.profile.backgroundColor', { index: i + 1 }) }}</span>
-                  <input type="color" [value]="backgroundColor(i)"
-                    (input)="setBackgroundColor(i, $any($event.target).value)" />
-                </label>
-                }
-              </div>
-              <div class="bg-styles" role="radiogroup" [attr.aria-label]="t('dashboard.profile.backgroundStyle')">
-                @for (option of backgroundStyles; track option.value) {
-                <button type="button" role="radio" class="bg-style"
-                  [attr.aria-checked]="background().style === option.value"
-                  [class.active]="background().style === option.value" (click)="setBackgroundStyle(option.value)">
-                  <span class="bg-style-thumb">
-                    <app-bio-background [background]="styleSample(option.value)" [accent]="accentColor()"
-                      [interactive]="false" [still]="true" />
-                  </span>
-                  <span class="bg-style-name">{{ t(option.labelKey) }}</span>
-                </button>
-                }
-              </div>
-              @if (background().style === 'IMAGE') {
-              <app-image-picker kind="background" [placeholder]="t('dashboard.profile.backgroundImage')"
-                [value]="background().imageUrl" (valueChange)="setBackgroundImage($event ?? '')" />
-              }
-              <label class="range">
-                <span class="range-head">
-                  <svg class="range-icon ang" viewBox="0 0 24 24" aria-hidden="true" [style.--lr-ang]="background().angle + 'deg'">
-                    <circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.3" />
-                    <g class="arm">
-                      <path d="M12 12V4.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" fill="none" />
-                    </g>
-                    <circle cx="12" cy="12" r="1.6" fill="currentColor" />
-                  </svg>
-                  {{ t('dashboard.profile.angle', { value: i18n.formatNumber(background().angle) }) }}
-                </span>
-                <app-liquid-range class="flush" glyph="none" [min]="0" [max]="360" [step]="5" [value]="background().angle"
-                  [ariaLabel]="t('dashboard.profile.angleAria')" (valueChange)="setBackgroundAngle($event)" />
-              </label>
-              <label class="range">
-                <span class="range-head">
-                  <svg class="range-icon dark" viewBox="0 0 24 24" aria-hidden="true" [style.--lr-dark]="background().overlay">
-                    <path d="M12 2.25a.75.75 0 0 1 .75.75v2.25a.75.75 0 0 1-1.5 0V3a.75.75 0 0 1 .75-.75ZM7.5 12a4.5 4.5 0 1 1 9 0 4.5 4.5 0 0 1-9 0ZM18.894 6.166a.75.75 0 0 0-1.06-1.06l-1.591 1.59a.75.75 0 1 0 1.06 1.061l1.591-1.59ZM21.75 12a.75.75 0 0 1-.75.75h-2.25a.75.75 0 0 1 0-1.5H21a.75.75 0 0 1 .75.75ZM17.834 18.894a.75.75 0 0 0 1.06-1.06l-1.59-1.591a.75.75 0 1 0-1.061 1.06l1.59 1.591ZM12 18a.75.75 0 0 1 .75.75V21a.75.75 0 0 1-1.5 0v-2.25A.75.75 0 0 1 12 18ZM7.758 17.303a.75.75 0 0 0-1.061-1.06l-1.591 1.59a.75.75 0 0 0 1.06 1.061l1.591-1.59ZM6 12a.75.75 0 0 1-.75.75H3a.75.75 0 0 1 0-1.5h2.25A.75.75 0 0 1 6 12ZM6.697 7.757a.75.75 0 0 0 1.06-1.06l-1.59-1.591a.75.75 0 0 0-1.061 1.06l1.59 1.591Z" fill="currentColor" />
-                  </svg>
-                  {{ t('dashboard.profile.darken', { value: i18n.formatPercent(background().overlay) }) }}
-                </span>
-                <app-liquid-range class="flush" glyph="none" [min]="0" [max]="0.9" [step]="0.05" [value]="background().overlay"
-                  [ariaLabel]="t('dashboard.profile.darkenAria')" (valueChange)="setBackgroundOverlay($event)" />
-              </label>
-              <span class="hint">{{ t('dashboard.profile.backgroundHint') }}</span>
-            </div>
-
-            <app-layout-studio sections="page" [layout]="layout()" [background]="background()" [accent]="accentColor()"
-              [links]="preview().links" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
-              [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
-              (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
-          </app-premium-gate>
-
-
-          @if (saveError(); as message) {
-          <p class="error-box" role="alert">{{ message }}</p>
-          }
-
-        </form>
-
-        <div class="actions visual-actions" [class.floating]="dirty()">
-          <button type="button" class="btn btn-secondary" (click)="discard()" [disabled]="!dirty() || saving()">{{
-            t('common.discard') }}</button>
-          <button type="submit" form="visualForm" class="btn btn-primary" appMagnetic [magneticStrength]="0.2"
-            [disabled]="!dirty() || saving()">
-            {{ saving() ? t('common.saving') : t('dashboard.profile.save') }}
-          </button>
-        </div>
-
-        <app-quick-peek [data]="preview()" />
-        }
       </div>
     </div>
 
@@ -403,25 +341,6 @@
         </a>
       </div>
 
-      <section class="card block fold studio-fold" [class.open]="studioOpen()">
-        <button type="button" class="fold-head" [attr.aria-expanded]="studioOpen()" (click)="studioOpen.set(!studioOpen())">
-          <span class="fold-title">{{ t('dashboard.studio.title') }}</span>
-          <span class="fold-url">{{ t('dashboard.studio.hint') }}</span>
-          <svg class="fold-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </button>
-        @if (studioOpen()) {
-        <div class="fold-body studio-body">
-          <app-page-theme [value]="theme()" (pick)="setPageTheme($event)" />
-          <app-layout-studio sections="media" [layout]="layout()" [background]="background()" [accent]="accentColor()"
-            [links]="preview().links" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
-            [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
-            (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
-        </div>
-        }
-      </section>
-
       <div class="canvas-bar">
         <nav class="canvas-switch" role="radiogroup" [attr.aria-label]="t('layout.panel.title')">
           <span class="canvas-marker" [style.--index]="canvasIndex()" aria-hidden="true"></span>
@@ -436,6 +355,112 @@
           }
         </nav>
       </div>
+
+      <section class="canvas-panel card block">
+        @switch (canvasLayer()) {
+        @case ('texto') {
+        <app-layout-studio sections="title" [layout]="layout()" [background]="background()" [accent]="accentColor()"
+          [links]="preview().links" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
+          [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
+          (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
+        }
+        @case ('imagem') {
+        <app-layout-studio sections="hero" [layout]="layout()" [background]="background()" [accent]="accentColor()"
+          [links]="preview().links" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
+          [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
+          (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
+        }
+        @case ('icones') {
+        <app-layout-studio sections="slots" [layout]="layout()" [background]="background()" [accent]="accentColor()"
+          [links]="preview().links" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
+          [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
+          (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
+        }
+        @case ('fundos') {
+        <app-premium-gate capability="VISUAL_EDITING">
+          <app-model-picker [accent]="accentColor()" [displayName]="displayName()" [active]="activeModel()"
+            (pick)="pickModel($event)" />
+          <div class="field bg-field">
+            <label>{{ t('dashboard.profile.background') }}</label>
+            <div class="bg-presets">
+              @for (preset of backgroundPresets; track preset.nameKey) {
+              <button type="button" class="preset" [title]="t(preset.nameKey)" [attr.aria-label]="t(preset.nameKey)"
+                (click)="applyPreset(preset.colors)"
+                [style.background]="'linear-gradient(135deg,' + preset.colors.join(',') + ')'"></button>
+              }
+            </div>
+            <div class="bg-colors">
+              @for (i of [0, 1, 2]; track i) {
+              <label class="color-chip" [class.muted-chip]="background().style === 'SOLID' && i > 0">
+                <span class="dot" [style.background]="backgroundColor(i)"></span>
+                <span>{{ t('dashboard.profile.backgroundColor', { index: i + 1 }) }}</span>
+                <input type="color" [value]="backgroundColor(i)"
+                  (input)="setBackgroundColor(i, $any($event.target).value)" />
+              </label>
+              }
+            </div>
+            <div class="bg-styles" role="radiogroup" [attr.aria-label]="t('dashboard.profile.backgroundStyle')">
+              @for (option of backgroundStyles; track option.value) {
+              <button type="button" role="radio" class="bg-style"
+                [attr.aria-checked]="background().style === option.value"
+                [class.active]="background().style === option.value" (click)="setBackgroundStyle(option.value)">
+                <span class="bg-style-thumb">
+                  <app-bio-background [background]="styleSample(option.value)" [accent]="accentColor()"
+                    [interactive]="false" [still]="true" />
+                </span>
+                <span class="bg-style-name">{{ t(option.labelKey) }}</span>
+              </button>
+              }
+            </div>
+            @if (background().style === 'IMAGE') {
+            <app-image-picker kind="background" [placeholder]="t('dashboard.profile.backgroundImage')"
+              [value]="background().imageUrl" (valueChange)="setBackgroundImage($event ?? '')" />
+            }
+            <label class="range">
+              <span class="range-head">
+                <svg class="range-icon ang" viewBox="0 0 24 24" aria-hidden="true" [style.--lr-ang]="background().angle + 'deg'">
+                  <circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.3" />
+                  <g class="arm">
+                    <path d="M12 12V4.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" fill="none" />
+                  </g>
+                  <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+                </svg>
+                {{ t('dashboard.profile.angle', { value: i18n.formatNumber(background().angle) }) }}
+              </span>
+              <app-liquid-range class="flush" glyph="none" [min]="0" [max]="360" [step]="5" [value]="background().angle"
+                [ariaLabel]="t('dashboard.profile.angleAria')" (valueChange)="setBackgroundAngle($event)" />
+            </label>
+            <label class="range">
+              <span class="range-head">
+                <svg class="range-icon dark" viewBox="0 0 24 24" aria-hidden="true" [style.--lr-dark]="background().overlay">
+                  <path d="M12 2.25a.75.75 0 0 1 .75.75v2.25a.75.75 0 0 1-1.5 0V3a.75.75 0 0 1 .75-.75ZM7.5 12a4.5 4.5 0 1 1 9 0 4.5 4.5 0 0 1-9 0ZM18.894 6.166a.75.75 0 0 0-1.06-1.06l-1.591 1.59a.75.75 0 1 0 1.06 1.061l1.591-1.59ZM21.75 12a.75.75 0 0 1-.75.75h-2.25a.75.75 0 0 1 0-1.5H21a.75.75 0 0 1 .75.75ZM17.834 18.894a.75.75 0 0 0 1.06-1.06l-1.59-1.591a.75.75 0 1 0-1.061 1.06l1.59 1.591ZM12 18a.75.75 0 0 1 .75.75V21a.75.75 0 0 1-1.5 0v-2.25A.75.75 0 0 1 12 18ZM7.758 17.303a.75.75 0 0 0-1.061-1.06l-1.591 1.59a.75.75 0 0 0 1.06 1.061l1.591-1.59ZM6 12a.75.75 0 0 1-.75.75H3a.75.75 0 0 1 0-1.5h2.25A.75.75 0 0 1 6 12ZM6.697 7.757a.75.75 0 0 0 1.06-1.06l-1.59-1.591a.75.75 0 0 0-1.061 1.06l1.59 1.591Z" fill="currentColor" />
+                </svg>
+                {{ t('dashboard.profile.darken', { value: i18n.formatPercent(background().overlay) }) }}
+              </span>
+              <app-liquid-range class="flush" glyph="none" [min]="0" [max]="0.9" [step]="0.05" [value]="background().overlay"
+                [ariaLabel]="t('dashboard.profile.darkenAria')" (valueChange)="setBackgroundOverlay($event)" />
+            </label>
+            <span class="hint">{{ t('dashboard.profile.backgroundHint') }}</span>
+          </div>
+        </app-premium-gate>
+        }
+        }
+      </section>
+
+      @if (saveError(); as message) {
+      <p class="error-box" role="alert">{{ message }}</p>
+      }
+
+      @if (dirty()) {
+      <div class="actions canvas-actions">
+        <button type="button" class="btn btn-secondary" (click)="discard()" [disabled]="saving()">{{
+          t('common.discard') }}</button>
+        <button type="button" class="btn btn-primary" (click)="saveProfile()" [disabled]="saving()" appMagnetic
+          [magneticStrength]="0.2">
+          {{ saving() ? t('common.saving') : t('dashboard.profile.save') }}
+        </button>
+      </div>
+      }
       } @else {
       <div appTilt [tiltMax]="editMode() ? 0 : 7" [tiltFloat]="!editMode()">
         <app-device-frame [width]="330">

@@ -22,6 +22,8 @@ import { LiquidRange } from '../../../shared/liquid-range/liquid-range';
 import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
 import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
 
+export type StudioSection = 'all' | 'page' | 'media' | 'hero' | 'title' | 'slots' | 'icons';
+
 const POP_W = 236;
 const POP_H = 300;
 const GLASS_BG = 'rgba(255,255,255,0.1)';
@@ -35,14 +37,16 @@ const SOLID_BG = '#FFFFFF';
     <section class="studio">
       <app-premium-gate capability="VISUAL_EDITING">
         <div class="panel liquid-glass">
-          <header class="panel-head">
-            <p class="label">{{ t('layout.panel.title') }}</p>
-            @if (activeLabel(); as name) {
-              <span class="active-model">{{ name }}</span>
-            }
-          </header>
+          @if (grouped()) {
+            <header class="panel-head">
+              <p class="label">{{ t('layout.panel.title') }}</p>
+              @if (activeLabel(); as name) {
+                <span class="active-model">{{ name }}</span>
+              }
+            </header>
+          }
 
-          @if (showPage()) {
+          @if (showHero()) {
           <section class="block">
             <header class="block-head">
               <p class="label">{{ t('layout.hero.title') }}</p>
@@ -113,7 +117,7 @@ const SOLID_BG = '#FFFFFF';
           </section>
           }
 
-          @if (showPage()) {
+          @if (showTitle()) {
           <section class="block">
             <header class="block-head">
               <p class="label">{{ t('layout.title.title') }}</p>
@@ -162,7 +166,7 @@ const SOLID_BG = '#FFFFFF';
           </section>
           }
 
-          @if (showMedia()) {
+          @if (showSlots()) {
           <section class="block">
             <header class="block-head">
               <p class="label">{{ t('layout.slots.title') }}</p>
@@ -244,7 +248,7 @@ const SOLID_BG = '#FFFFFF';
           </section>
           }
 
-          @if (showMedia()) {
+          @if (showIcons()) {
           <section class="block">
             <header class="block-head">
               <p class="label">{{ t('layout.icons.title') }}</p>
@@ -387,9 +391,14 @@ const SOLID_BG = '#FFFFFF';
   styleUrl: './layout-studio.scss',
 })
 export class LayoutStudio {
-  readonly sections = input<'all' | 'page' | 'media'>('all');
-  readonly showPage = computed(() => this.sections() !== 'media');
-  readonly showMedia = computed(() => this.sections() !== 'page');
+  readonly sections = input<StudioSection>('all');
+  readonly grouped = computed(() => this.sections() === 'all' || this.sections() === 'page' || this.sections() === 'media');
+  private readonly page = computed(() => this.sections() === 'all' || this.sections() === 'page');
+  private readonly media = computed(() => this.sections() === 'all' || this.sections() === 'media');
+  readonly showHero = computed(() => this.page() || this.sections() === 'hero');
+  readonly showTitle = computed(() => this.page() || this.sections() === 'title');
+  readonly showSlots = computed(() => this.media() || this.sections() === 'slots');
+  readonly showIcons = computed(() => this.media() || this.sections() === 'icons');
   readonly layout = input.required<PageLayout>();
   readonly background = input.required<PageBackground>();
   readonly accent = input('#0066FF');

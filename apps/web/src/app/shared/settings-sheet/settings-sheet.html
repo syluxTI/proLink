@@ -70,6 +70,45 @@
       </nav>
     </section>
 
+    <section class="group">
+      <p class="label">{{ t('locale.label') }}</p>
+      <nav class="links locales" role="radiogroup" [attr.aria-label]="t('locale.aria')">
+        <button type="button" class="row locale" role="radio" [attr.aria-checked]="automatic()" (click)="pickAutomaticLocale()">
+          <span class="locale-text">
+            <span>{{ t('locale.auto') }}</span>
+            <span class="locale-hint">{{ t('locale.autoHint') }}</span>
+          </span>
+          @if (automatic()) {
+            <span class="tick" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M5 12.6l4.4 4.4L19 7.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </span>
+          }
+        </button>
+        @for (option of i18n.available; track option.code) {
+          <button
+            type="button"
+            class="row locale"
+            role="radio"
+            [attr.aria-checked]="option.code === i18n.locale()"
+            [attr.lang]="option.code"
+            [dir]="option.dir"
+            (click)="pickLocale(option.code)"
+          >
+            <span class="locale-text">
+              <span>{{ option.endonym }}</span>
+              <span class="locale-hint">{{ option.code }}</span>
+            </span>
+            @if (option.code === i18n.locale()) {
+              <span class="tick" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M5 12.6l4.4 4.4L19 7.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </span>
+            }
+          </button>
+        }
+      </nav>
+      <p class="region micro">{{ t('locale.regionLabel') }}: <strong>{{ regionLabel() }}</strong></p>
+    </section>
+
     <footer class="foot">
       @if (auth.isAuthenticated()) {
         <button type="button" class="btn btn-danger wide" (click)="logout()">{{ t('nav.logout') }}</button>

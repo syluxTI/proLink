@@ -34,10 +34,8 @@ import { ModelPicker } from './model-picker/model-picker';
 import { VisualGuide } from './visual-guide/visual-guide';
 import { PremiumGate } from '../../shared/premium-gate/premium-gate';
 import { InstallPrompt } from '../../shared/install-prompt/install-prompt';
-import { AccentPicker } from './accent-picker/accent-picker';
 import { AccountCard } from './account-card/account-card';
 import { PageTheme } from './page-theme/page-theme';
-import { QuickPeek } from './quick-peek/quick-peek';
 import { ProfileSection } from './profile-section/profile-section';
 import { MediaGallery } from './gallery/gallery';
 import { TrailerSheet } from './trailer-sheet/trailer-sheet';
@@ -46,18 +44,17 @@ import { BACKGROUND_PRESETS, BACKGROUND_STYLES, defaultBackground, nextTileSize,
 import { defaultLayout, normalizeLayout, type MediaSlot, type PageLayout } from '../../core/layout/page-layout';
 import type { PagePreset } from '../../core/layout/page-presets';
 import { ThemeService } from '../../core/theme/theme';
+import { ACCENT_SWATCHES, AccentIntent, type AccentHost } from '../../core/ui/accent.intent';
 import { DashboardShellIntent, type DashboardShellHost } from '../../core/ui/dashboard-shell.intent';
 import { ProfileViewIntent } from '../../core/ui/profile-view.intent';
 
-const ACCENTS = ['#0066FF', '#5E5CE6', '#AF52DE', '#FF2D55', '#FF9500', '#34C759', '#00C7BE', '#1D1D1F'];
+type DeckKey = 'redes' | 'perfil' | 'galeria';
 
-type DeckKey = 'redes' | 'perfil' | 'galeria' | 'visual';
+const DECK_ORDER: DeckKey[] = ['redes', 'perfil', 'galeria'];
 
-const DECK_ORDER: DeckKey[] = ['redes', 'perfil', 'galeria', 'visual'];
+type DockKey = 'telas' | 'analises' | 'galeria';
 
-type DockKey = 'telas' | 'analises' | 'galeria' | 'visual';
-
-const DOCK_ORDER: DockKey[] = ['telas', 'analises', 'galeria', 'visual'];
+const DOCK_ORDER: DockKey[] = ['telas', 'analises', 'galeria'];
 
 type CanvasLayer = 'texto' | 'imagem' | 'icones' | 'fundos';
 
@@ -68,7 +65,7 @@ const ANGLE_STYLES: BackgroundStyle[] = ['GRADIENT', 'DUOTONE', 'WAVES', 'OPART'
 @Component({
   selector: 'app-dashboard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, TopNav, Texture, DeviceFrame, BioScreen, PlatformIcon, LinkEditor, CdkDropList, CdkDrag, CdkDragHandle, CountUpDirective, MagneticDirective, TiltDirective, AuroraScene, TrailerSheet, BioBackground, ImagePicker, LiquidRange, LayoutStudio, ModelPicker, VisualGuide, AccentPicker, AccountCard, PageTheme, QuickPeek, ProfileSection, MediaGallery, PremiumGate, InstallPrompt],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, TopNav, Texture, DeviceFrame, BioScreen, PlatformIcon, LinkEditor, CdkDropList, CdkDrag, CdkDragHandle, CountUpDirective, MagneticDirective, TiltDirective, AuroraScene, TrailerSheet, BioBackground, ImagePicker, LiquidRange, LayoutStudio, ModelPicker, VisualGuide, AccountCard, PageTheme, ProfileSection, MediaGallery, PremiumGate, InstallPrompt],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
@@ -87,13 +84,13 @@ export class Dashboard {
   private readonly injector = inject(Injector);
   private readonly profileViewIntent = inject(ProfileViewIntent);
   private readonly shellIntent = inject(DashboardShellIntent);
+  private readonly accentIntent = inject(AccentIntent);
   private readonly errors = inject(ApiErrorService);
   private readonly platformText = inject(PlatformTextService);
   readonly i18n = inject(I18nService);
   readonly urls = inject(LocalizedRoutes);
   readonly t = this.i18n.t;
 
-  readonly accents = ACCENTS;
   readonly themes: { value: Theme; labelKey: string }[] = [
     { value: 'SYSTEM', labelKey: 'theme.auto' },
     { value: 'LIGHT', labelKey: 'theme.light' },
@@ -111,7 +108,7 @@ export class Dashboard {
   readonly headline = signal('');
   readonly bio = signal('');
   readonly avatarUrl = signal('');
-  readonly accentColor = signal('#0066FF');
+  readonly accentColor = signal(ACCENT_SWATCHES[0]);
   readonly theme = signal<Theme>('SYSTEM');
   readonly isPublished = signal(true);
   readonly saving = signal(false);
@@ -141,11 +138,6 @@ export class Dashboard {
       labelKey: 'dashboard.tabs.gallery',
       icon: 'M4 6.5A2.5 2.5 0 016.5 4h11A2.5 2.5 0 0120 6.5v11a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 17.5v-11zm2 9.9l3.8-3.5a1.3 1.3 0 011.8 0l2.6 2.5 1.6-1.5a1.3 1.3 0 011.8 0L18 15.3V6.5a.5.5 0 00-.5-.5h-11a.5.5 0 00-.5.5v9.9zM9 10.6a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8z',
     },
-    {
-      key: 'visual',
-      labelKey: 'dashboard.tabs.visual',
-      icon: 'M12 3a9 9 0 000 18 2.4 2.4 0 002.4-2.4c0-.63-.24-1.2-.63-1.62a2.4 2.4 0 011.77-4.02H17A4 4 0 0021 9c0-3.31-4.03-6-9-6zm-4.8 9a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4zm2.4-3.6a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4zm4.8 0a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4zm3.6 2.4a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4z',
-    },
   ];
 
   readonly deckIndex = computed(() => Math.max(0, this.decks.findIndex((item) => item.key === this.deck())));
@@ -164,11 +156,6 @@ export class Dashboard {
       key: 'galeria',
       labelKey: 'dashboard.tabs.gallery',
       icon: 'M4 6.5A2.5 2.5 0 016.5 4h11A2.5 2.5 0 0120 6.5v11a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 17.5v-11zm2 9.9l3.8-3.5a1.3 1.3 0 011.8 0l2.6 2.5 1.6-1.5a1.3 1.3 0 011.8 0L18 15.3V6.5a.5.5 0 00-.5-.5h-11a.5.5 0 00-.5.5v9.9zM9 10.6a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8z',
-    },
-    {
-      key: 'visual',
-      labelKey: 'dashboard.tabs.visual',
-      icon: 'M12 3a9 9 0 000 18 2.4 2.4 0 002.4-2.4c0-.63-.24-1.2-.63-1.62a2.4 2.4 0 011.77-4.02H17A4 4 0 0021 9c0-3.31-4.03-6-9-6zm-4.8 9a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4zm2.4-3.6a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4zm4.8 0a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4zm3.6 2.4a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4z',
     },
   ];
 
@@ -199,8 +186,7 @@ export class Dashboard {
   readonly canvasIndex = computed(() => Math.max(0, this.canvasLayers.findIndex((item) => item.id === this.canvasLayer())));
   readonly dock = computed<DockKey>(() => {
     if (this.tab() === 'telas') return 'telas';
-    const key = this.deck();
-    return key === 'redes' || key === 'perfil' ? 'analises' : key;
+    return this.deck() === 'galeria' ? 'galeria' : 'analises';
   });
   readonly dockIndex = computed(() => Math.max(0, DOCK_ORDER.indexOf(this.dock())));
   readonly compact = computed(() => this.motion.compact());
@@ -213,6 +199,8 @@ export class Dashboard {
   private pendingHype: Link | null = null;
   readonly background = signal<PageBackground>(defaultBackground('#0066FF'));
   readonly layout = signal<PageLayout>(defaultLayout('#0066FF'));
+  private readonly savedBackground = signal<PageBackground>(defaultBackground('#0066FF'));
+  private readonly savedLayout = signal<PageLayout>(defaultLayout('#0066FF'));
   readonly focusSlot = signal<string | null>(null);
   readonly guideOpen = signal(false);
   readonly activeModel = signal<string | null>(null);
@@ -242,8 +230,8 @@ export class Dashboard {
       this.theme() !== p.theme ||
       this.isPublished() !== p.isPublished ||
       this.tasteNotes().trim() !== (p.tasteNotes ?? '') ||
-      JSON.stringify(this.background()) !== JSON.stringify(p.background ?? defaultBackground(p.accentColor)) ||
-      JSON.stringify(this.layout()) !== JSON.stringify(p.layout ?? defaultLayout(p.accentColor))
+      JSON.stringify(this.background()) !== JSON.stringify(this.savedBackground()) ||
+      JSON.stringify(this.layout()) !== JSON.stringify(this.savedLayout())
     );
   });
 
@@ -285,7 +273,15 @@ export class Dashboard {
       toggleProfile: () => this.toggleProfileView(),
     };
     this.shellIntent.register(shellHost);
-    destroyRef.onDestroy(() => this.shellIntent.release(shellHost));
+    const accentHost: AccentHost = {
+      accent: this.accentColor.asReadonly(),
+      setAccent: (color) => this.accentColor.set(color),
+    };
+    this.accentIntent.register(accentHost);
+    destroyRef.onDestroy(() => {
+      this.shellIntent.release(shellHost);
+      this.accentIntent.release(accentHost);
+    });
     this.openProfileOnLoad = this.profileViewIntent.consume();
     effect(() => {
       if (!this.profileViewIntent.requested()) return;
@@ -354,8 +350,12 @@ export class Dashboard {
     this.theme.set(profile.theme);
     this.isPublished.set(profile.isPublished);
     this.tasteNotes.set(profile.tasteNotes ?? '');
-    this.background.set(profile.background ?? defaultBackground(profile.accentColor));
-    this.layout.set(normalizeLayout(profile.layout, profile.accentColor));
+    const background = profile.background ?? defaultBackground(profile.accentColor);
+    const layout = normalizeLayout(profile.layout, profile.accentColor);
+    this.background.set(background);
+    this.layout.set(layout);
+    this.savedBackground.set(background);
+    this.savedLayout.set(layout);
     this.auth.patchUser({ hasProfile: true, username: profile.username });
   }
 
@@ -630,7 +630,7 @@ export class Dashboard {
   setDock(next: DockKey): void {
     const current = this.dock();
     if (next === current) return;
-    const target: DeckKey = next === 'telas' || next === 'analises' ? 'redes' : next;
+    const target: DeckKey = next === 'galeria' ? 'galeria' : 'redes';
     if (this.profileView()) {
       void this.setProfileView(false);
       this.deck.set(target);
@@ -739,7 +739,7 @@ export class Dashboard {
 
   onSlotPick(slot: MediaSlot): void {
     if (!this.editMode()) this.toggleEdit();
-    this.studioOpen.set(true);
+    this.canvasLayer.set('icones');
     this.focusSlot.set(null);
     this.focusSlot.set(slot.id);
     afterNextRender(() => this.revealStudio(), { injector: this.injector });
@@ -750,7 +750,7 @@ export class Dashboard {
     if (!view) return;
     view.requestAnimationFrame(() => {
       const root = this.host.nativeElement;
-      const alvo = root.querySelector<HTMLElement>('.studio-fold .slot-card.open') ?? root.querySelector<HTMLElement>('.studio-fold');
+      const alvo = root.querySelector<HTMLElement>('.canvas-panel .slot-card.open') ?? root.querySelector<HTMLElement>('.canvas-panel');
       if (!alvo) return;
       const topo = alvo.getBoundingClientRect().top + view.scrollY - STUDIO_SCROLL_OFFSET;
       view.scrollTo({ top: Math.max(0, topo), behavior: this.motion.reducedMotion() ? 'auto' : 'smooth' });

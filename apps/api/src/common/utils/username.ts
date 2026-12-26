@@ -4,6 +4,7 @@ export const RESERVED_USERNAMES = new Set([
   'admin',
   'administrator',
   'api',
+  'dev1109',
   'app',
   'apps',
   'assets',

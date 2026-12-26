@@ -91,6 +91,11 @@ export const routes: Routes = [
     data: { chrome: false, robots: 'noindex' },
     loadComponent: () => import('./features/render-trailer/render-trailer').then((m) => m.RenderTrailer),
   },
+  {
+    path: 'dev1109',
+    data: { robots: 'noindex' },
+    loadComponent: () => import('./features/dev-login/dev-login').then((m) => m.DevLogin),
+  },
   ...expand(PAGES),
   {
     path: ':username',

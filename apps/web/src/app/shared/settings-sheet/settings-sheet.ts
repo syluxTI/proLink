@@ -7,6 +7,7 @@ import { ReferralsService } from '../../core/api/referrals.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { ConsentService } from '../../core/consent/consent.service';
 import { I18nService } from '../../core/i18n/i18n.service';
+import type { LocaleCode } from '../../core/i18n/locales';
 import { LocalizedRoutes } from '../../core/i18n/localized-routes';
 import { MotionService } from '../../core/motion/motion';
 import { ProfileViewIntent } from '../../core/ui/profile-view.intent';
@@ -37,6 +38,12 @@ export class SettingsSheet {
   readonly creditCents = this.referrals.creditCents;
   readonly hasCredit = computed(() => this.creditCents() > 0);
   readonly creditLabel = computed(() => this.i18n.formatCurrency(this.creditCents()));
+  readonly automatic = computed(() => this.i18n.manualChoice() === null);
+  readonly regionLabel = computed(() => {
+    const detection = this.i18n.detection();
+    const parts = [detection.city, detection.region, detection.country].filter((part): part is string => Boolean(part));
+    return parts.length > 0 ? parts.join(' · ') : this.t('locale.regionUnknown');
+  });
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly document = inject(DOCUMENT);
@@ -103,6 +110,14 @@ export class SettingsSheet {
   openPrivacy(): void {
     this.consent.openPreferences();
     this.dismiss();
+  }
+
+  async pickLocale(code: LocaleCode): Promise<void> {
+    await this.i18n.use(code);
+  }
+
+  async pickAutomaticLocale(): Promise<void> {
+    await this.i18n.useAutomatic();
   }
 
   logout(): void {

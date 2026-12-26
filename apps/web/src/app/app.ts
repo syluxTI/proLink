@@ -5,19 +5,25 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
 import { Toasts } from './shared/toast/toast';
 import { ThemeSwitch } from './shared/theme-switch/theme-switch';
+import { AccentSwitch } from './shared/accent-switch/accent-switch';
 import { LocaleSwitch } from './shared/locale-switch/locale-switch';
 import { ConsentBanner } from './shared/consent-banner/consent-banner';
+import { MotionService } from './core/motion/motion';
 import { SeoService } from './core/i18n/seo.service';
 import { LocalizedRoutes } from './core/i18n/localized-routes';
 
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, Toasts, ThemeSwitch, LocaleSwitch, ConsentBanner],
+  imports: [RouterOutlet, Toasts, ThemeSwitch, AccentSwitch, LocaleSwitch, ConsentBanner],
   template: `
     @if (showChrome()) {
       <app-theme-switch />
-      <app-locale-switch />
+      @if (compact()) {
+        <app-accent-switch />
+      } @else {
+        <app-locale-switch />
+      }
     }
     <router-outlet />
     @if (!bare) {
@@ -32,6 +38,7 @@ export class App {
   private readonly document = inject(DOCUMENT);
   private readonly seo = inject(SeoService);
   private readonly urls = inject(LocalizedRoutes);
+  readonly compact = inject(MotionService).compact;
 
   private readonly navigation = toSignal(
     this.router.events.pipe(
