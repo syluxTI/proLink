@@ -20,7 +20,9 @@ import { LocalizedRoutes } from './core/i18n/localized-routes';
     @if (showChrome()) {
       <app-theme-switch />
       @if (compact()) {
-        <app-accent-switch />
+        @defer (on idle) {
+          <app-accent-switch />
+        }
       } @else {
         <app-locale-switch />
       }

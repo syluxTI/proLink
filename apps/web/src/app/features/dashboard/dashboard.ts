@@ -32,6 +32,8 @@ import { LinkEditor, type LinkEditorResult } from './link-editor/link-editor';
 import { LayoutStudio } from './layout-studio/layout-studio';
 import { ModelPicker } from './model-picker/model-picker';
 import { VisualGuide } from './visual-guide/visual-guide';
+import { AccentPicker } from './accent-picker/accent-picker';
+import { QuickPeek } from './quick-peek/quick-peek';
 import { PremiumGate } from '../../shared/premium-gate/premium-gate';
 import { InstallPrompt } from '../../shared/install-prompt/install-prompt';
 import { AccountCard } from './account-card/account-card';
@@ -48,9 +50,9 @@ import { ACCENT_SWATCHES, AccentIntent, type AccentHost } from '../../core/ui/ac
 import { DashboardShellIntent, type DashboardShellHost } from '../../core/ui/dashboard-shell.intent';
 import { ProfileViewIntent } from '../../core/ui/profile-view.intent';
 
-type DeckKey = 'redes' | 'perfil' | 'galeria';
+type DeckKey = 'redes' | 'perfil' | 'galeria' | 'visual';
 
-const DECK_ORDER: DeckKey[] = ['redes', 'perfil', 'galeria'];
+const DECK_ORDER: DeckKey[] = ['redes', 'perfil', 'galeria', 'visual'];
 
 type DockKey = 'telas' | 'analises' | 'galeria';
 
@@ -65,7 +67,7 @@ const ANGLE_STYLES: BackgroundStyle[] = ['GRADIENT', 'DUOTONE', 'WAVES', 'OPART'
 @Component({
   selector: 'app-dashboard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, TopNav, Texture, DeviceFrame, BioScreen, PlatformIcon, LinkEditor, CdkDropList, CdkDrag, CdkDragHandle, CountUpDirective, MagneticDirective, TiltDirective, AuroraScene, TrailerSheet, BioBackground, ImagePicker, LiquidRange, LayoutStudio, ModelPicker, VisualGuide, AccountCard, PageTheme, ProfileSection, MediaGallery, PremiumGate, InstallPrompt],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, TopNav, Texture, DeviceFrame, BioScreen, PlatformIcon, LinkEditor, CdkDropList, CdkDrag, CdkDragHandle, CountUpDirective, MagneticDirective, TiltDirective, AuroraScene, TrailerSheet, BioBackground, ImagePicker, LiquidRange, LayoutStudio, ModelPicker, VisualGuide, AccentPicker, AccountCard, PageTheme, QuickPeek, ProfileSection, MediaGallery, PremiumGate, InstallPrompt],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
@@ -108,6 +110,7 @@ export class Dashboard {
   readonly headline = signal('');
   readonly bio = signal('');
   readonly avatarUrl = signal('');
+  readonly accents = ACCENT_SWATCHES;
   readonly accentColor = signal(ACCENT_SWATCHES[0]);
   readonly theme = signal<Theme>('SYSTEM');
   readonly isPublished = signal(true);
@@ -137,6 +140,11 @@ export class Dashboard {
       key: 'galeria',
       labelKey: 'dashboard.tabs.gallery',
       icon: 'M4 6.5A2.5 2.5 0 016.5 4h11A2.5 2.5 0 0120 6.5v11a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 17.5v-11zm2 9.9l3.8-3.5a1.3 1.3 0 011.8 0l2.6 2.5 1.6-1.5a1.3 1.3 0 011.8 0L18 15.3V6.5a.5.5 0 00-.5-.5h-11a.5.5 0 00-.5.5v9.9zM9 10.6a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8z',
+    },
+    {
+      key: 'visual',
+      labelKey: 'dashboard.tabs.visual',
+      icon: 'M12 3a9 9 0 000 18 2.4 2.4 0 002.4-2.4c0-.63-.24-1.2-.63-1.62a2.4 2.4 0 011.77-4.02H17A4 4 0 0021 9c0-3.31-4.03-6-9-6zm-4.8 9a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4zm2.4-3.6a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4zm4.8 0a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4zm3.6 2.4a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4z',
     },
   ];
 
@@ -199,8 +207,6 @@ export class Dashboard {
   private pendingHype: Link | null = null;
   readonly background = signal<PageBackground>(defaultBackground('#0066FF'));
   readonly layout = signal<PageLayout>(defaultLayout('#0066FF'));
-  private readonly savedBackground = signal<PageBackground>(defaultBackground('#0066FF'));
-  private readonly savedLayout = signal<PageLayout>(defaultLayout('#0066FF'));
   readonly focusSlot = signal<string | null>(null);
   readonly guideOpen = signal(false);
   readonly activeModel = signal<string | null>(null);
@@ -230,8 +236,8 @@ export class Dashboard {
       this.theme() !== p.theme ||
       this.isPublished() !== p.isPublished ||
       this.tasteNotes().trim() !== (p.tasteNotes ?? '') ||
-      JSON.stringify(this.background()) !== JSON.stringify(this.savedBackground()) ||
-      JSON.stringify(this.layout()) !== JSON.stringify(this.savedLayout())
+      JSON.stringify(this.background()) !== JSON.stringify(p.background ?? defaultBackground(p.accentColor)) ||
+      JSON.stringify(this.layout()) !== JSON.stringify(p.layout ?? defaultLayout(p.accentColor))
     );
   });
 
@@ -350,12 +356,8 @@ export class Dashboard {
     this.theme.set(profile.theme);
     this.isPublished.set(profile.isPublished);
     this.tasteNotes.set(profile.tasteNotes ?? '');
-    const background = profile.background ?? defaultBackground(profile.accentColor);
-    const layout = normalizeLayout(profile.layout, profile.accentColor);
-    this.background.set(background);
-    this.layout.set(layout);
-    this.savedBackground.set(background);
-    this.savedLayout.set(layout);
+    this.background.set(profile.background ?? defaultBackground(profile.accentColor));
+    this.layout.set(normalizeLayout(profile.layout, profile.accentColor));
     this.auth.patchUser({ hasProfile: true, username: profile.username });
   }
 

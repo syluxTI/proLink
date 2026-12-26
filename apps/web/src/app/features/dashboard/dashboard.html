@@ -266,6 +266,112 @@
           <app-media-gallery />
         </section>
         }
+
+        @if (deck() === 'visual') {
+        <form id="visualForm" class="card block" (ngSubmit)="saveProfile()">
+          <div class="block-head">
+            <h2>{{ t('dashboard.tabs.visual') }}</h2>
+            @if (dirty()) {
+            <span class="unsaved micro">{{ t('dashboard.profile.unsaved') }}</span>
+            }
+          </div>
+
+          <app-premium-gate capability="VISUAL_EDITING">
+            <app-model-picker [accent]="accentColor()" [displayName]="displayName()" [active]="activeModel()"
+              (pick)="pickModel($event)" />
+
+            <app-accent-picker [value]="accentColor()" [colors]="accents" (pick)="accentColor.set($event)" />
+
+            <div class="field bg-field">
+              <label>{{ t('dashboard.profile.background') }}</label>
+              <div class="bg-preview" aria-hidden="true">
+                <app-bio-background [background]="background()" [accent]="accentColor()" [interactive]="false" />
+              </div>
+              <div class="bg-presets">
+                @for (preset of backgroundPresets; track preset.nameKey) {
+                <button type="button" class="preset" [title]="t(preset.nameKey)" [attr.aria-label]="t(preset.nameKey)"
+                  (click)="applyPreset(preset.colors)"
+                  [style.background]="'linear-gradient(135deg,' + preset.colors.join(',') + ')'"></button>
+                }
+              </div>
+              <div class="bg-colors">
+                @for (i of [0, 1, 2]; track i) {
+                <label class="color-chip" [class.muted-chip]="background().style === 'SOLID' && i > 0">
+                  <span class="dot" [style.background]="backgroundColor(i)"></span>
+                  <span>{{ t('dashboard.profile.backgroundColor', { index: i + 1 }) }}</span>
+                  <input type="color" [value]="backgroundColor(i)"
+                    (input)="setBackgroundColor(i, $any($event.target).value)" />
+                </label>
+                }
+              </div>
+              <div class="bg-styles" role="radiogroup" [attr.aria-label]="t('dashboard.profile.backgroundStyle')">
+                @for (option of backgroundStyles; track option.value) {
+                <button type="button" role="radio" class="bg-style"
+                  [attr.aria-checked]="background().style === option.value"
+                  [class.active]="background().style === option.value" (click)="setBackgroundStyle(option.value)">
+                  <span class="bg-style-thumb">
+                    <app-bio-background [background]="styleSample(option.value)" [accent]="accentColor()"
+                      [interactive]="false" [still]="true" />
+                  </span>
+                  <span class="bg-style-name">{{ t(option.labelKey) }}</span>
+                </button>
+                }
+              </div>
+              @if (background().style === 'IMAGE') {
+              <app-image-picker kind="background" [placeholder]="t('dashboard.profile.backgroundImage')"
+                [value]="background().imageUrl" (valueChange)="setBackgroundImage($event ?? '')" />
+              }
+              <label class="range">
+                <span class="range-head">
+                  <svg class="range-icon ang" viewBox="0 0 24 24" aria-hidden="true" [style.--lr-ang]="background().angle + 'deg'">
+                    <circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.3" />
+                    <g class="arm">
+                      <path d="M12 12V4.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" fill="none" />
+                    </g>
+                    <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+                  </svg>
+                  {{ t('dashboard.profile.angle', { value: i18n.formatNumber(background().angle) }) }}
+                </span>
+                <app-liquid-range class="flush" glyph="none" [min]="0" [max]="360" [step]="5" [value]="background().angle"
+                  [ariaLabel]="t('dashboard.profile.angleAria')" (valueChange)="setBackgroundAngle($event)" />
+              </label>
+              <label class="range">
+                <span class="range-head">
+                  <svg class="range-icon dark" viewBox="0 0 24 24" aria-hidden="true" [style.--lr-dark]="background().overlay">
+                    <path d="M12 2.25a.75.75 0 0 1 .75.75v2.25a.75.75 0 0 1-1.5 0V3a.75.75 0 0 1 .75-.75ZM7.5 12a4.5 4.5 0 1 1 9 0 4.5 4.5 0 0 1-9 0ZM18.894 6.166a.75.75 0 0 0-1.06-1.06l-1.591 1.59a.75.75 0 1 0 1.06 1.061l1.591-1.59ZM21.75 12a.75.75 0 0 1-.75.75h-2.25a.75.75 0 0 1 0-1.5H21a.75.75 0 0 1 .75.75ZM17.834 18.894a.75.75 0 0 0 1.06-1.06l-1.59-1.591a.75.75 0 1 0-1.061 1.06l1.59 1.591ZM12 18a.75.75 0 0 1 .75.75V21a.75.75 0 0 1-1.5 0v-2.25A.75.75 0 0 1 12 18ZM7.758 17.303a.75.75 0 0 0-1.061-1.06l-1.591 1.59a.75.75 0 0 0 1.06 1.061l1.591-1.59ZM6 12a.75.75 0 0 1-.75.75H3a.75.75 0 0 1 0-1.5h2.25A.75.75 0 0 1 6 12ZM6.697 7.757a.75.75 0 0 0 1.06-1.06l-1.59-1.591a.75.75 0 0 0-1.061 1.06l1.59 1.591Z" fill="currentColor" />
+                  </svg>
+                  {{ t('dashboard.profile.darken', { value: i18n.formatPercent(background().overlay) }) }}
+                </span>
+                <app-liquid-range class="flush" glyph="none" [min]="0" [max]="0.9" [step]="0.05" [value]="background().overlay"
+                  [ariaLabel]="t('dashboard.profile.darkenAria')" (valueChange)="setBackgroundOverlay($event)" />
+              </label>
+              <span class="hint">{{ t('dashboard.profile.backgroundHint') }}</span>
+            </div>
+
+            <app-layout-studio sections="page" [layout]="layout()" [background]="background()" [accent]="accentColor()"
+              [links]="preview().links" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
+              [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
+              (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
+          </app-premium-gate>
+
+
+          @if (saveError(); as message) {
+          <p class="error-box" role="alert">{{ message }}</p>
+          }
+
+        </form>
+
+        <div class="actions visual-actions" [class.floating]="dirty()">
+          <button type="button" class="btn btn-secondary" (click)="discard()" [disabled]="!dirty() || saving()">{{
+            t('common.discard') }}</button>
+          <button type="submit" form="visualForm" class="btn btn-primary" appMagnetic [magneticStrength]="0.2"
+            [disabled]="!dirty() || saving()">
+            {{ saving() ? t('common.saving') : t('dashboard.profile.save') }}
+          </button>
+        </div>
+
+        <app-quick-peek [data]="preview()" />
+        }
       </div>
     </div>
 
