@@ -198,7 +198,7 @@ import { SettingsSheet } from '../settings-sheet/settings-sheet';
         display: none;
       }
       .nav {
-        padding-block: 10px;
+        padding-block: calc(10px + var(--safe-top, 0px)) 10px;
         pointer-events: none;
       }
       .shell {

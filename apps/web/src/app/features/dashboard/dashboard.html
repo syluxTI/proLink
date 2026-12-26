@@ -12,25 +12,6 @@
 <main class="container page" [class.entered]="entered()" [class.profile-mode]="profileView()"
   [class.tab-telas]="tab() === 'telas'" [class.tab-redes]="tab() === 'redes'" [class.tab-perfil]="tab() === 'perfil'"
   [class.deck-solo]="deck() !== 'redes'" [style.--lr-accent]="accentColor()" [style.--switch-on]="accentColor()">
-  <nav class="tabpills" role="tablist" [attr.aria-label]="t('dashboard.tabs.aria')" [class.hidden]="deck() !== 'redes' || profileView()">
-    @for (item of tabPills; track item.id) {
-    <button type="button" role="tab" class="tabpill"
-      [class.on]="item.id === 'perfil' ? profileView() : !profileView() && tab() === item.id"
-      [attr.aria-selected]="item.id === 'perfil' ? profileView() : !profileView() && tab() === item.id"
-      [attr.aria-label]="item.id === 'perfil' ? t('dashboard.enterProfile') : t(item.labelKey)"
-      (click)="item.id === 'perfil' ? toggleProfileView() : setTab(item.id)">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path [attr.d]="item.icon" fill="currentColor" />
-      </svg>
-      <span>{{ t(item.labelKey) }}</span>
-      @if (item.id === 'redes' && links().length > 0) {
-      <i class="pill-count">{{ i18n.formatNumber(links().length) }}</i>
-      }
-
-    </button>
-    }
-  </nav>
-
   @defer (on idle) {
   <app-aurora-scene class="page-aurora" [accent]="auroraAccent()" [intensity]="0.4" [interactive]="false" />
   }
@@ -349,6 +330,30 @@
         }
       </div>
     </div>
+
+    <nav class="dock" role="tablist" [attr.aria-label]="t('dashboard.tabs.aria')">
+      <span class="dock-marker" [style.--index]="dockIndex()" aria-hidden="true"></span>
+      @for (item of docks; track item.key) {
+      <button type="button" role="tab" class="dock-tab" [class.on]="dock() === item.key"
+        [attr.aria-selected]="dock() === item.key" [attr.aria-label]="t(item.labelKey)" (click)="setDock(item.key)">
+        <svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path [attr.d]="item.icon" fill="currentColor" fill-rule="evenodd" />
+        </svg>
+        <span class="dock-text">{{ t(item.labelKey) }}</span>
+        @if (item.key === 'analises' && links().length > 0) {
+        <i class="dock-count">{{ i18n.formatNumber(links().length) }}</i>
+        }
+      </button>
+      }
+      <button type="button" class="dock-help" [attr.aria-label]="t('guide.aria')" [attr.aria-expanded]="guideOpen()"
+        (click)="guideOpen.set(true)">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M9.4 9.2a2.7 2.7 0 115.2 1c0 1.8-2.6 2.1-2.6 4" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" />
+          <circle cx="12" cy="17.6" r="1.1" fill="currentColor" />
+        </svg>
+      </button>
+    </nav>
     }
   </section>
 
@@ -369,31 +374,32 @@
           (slotPick)="onSlotPick($event)" (add)="openEditor()" />
       </div>
       <div class="stage-actions">
-        <button type="button" class="action" [class.active]="editMode()" (click)="toggleEdit()">
+        <button type="button" class="action" [class.active]="editMode()" (click)="toggleEdit()"
+          [attr.aria-label]="editMode() ? t('common.done') : t('common.edit')"
+          [attr.title]="editMode() ? t('common.done') : t('common.edit')">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17v3zm11.7-13.2l1.5 1.5" fill="none" stroke="currentColor"
               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
-          {{ editMode() ? t('common.done') : t('common.edit') }}
         </button>
-        <button type="button" class="action primary" (click)="openEditor()">
+        <button type="button" class="action primary" (click)="openEditor()" [attr.aria-label]="t('common.add')"
+          [attr.title]="t('common.add')">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
           </svg>
-          {{ t('common.add') }}
         </button>
-        <button type="button" class="action" (click)="sharePage()" [attr.aria-label]="t('common.share')">
+        <button type="button" class="action" (click)="sharePage()" [attr.aria-label]="t('common.share')"
+          [attr.title]="t('common.share')">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 3l4 4h-3v8h-2V7H8l4-4zm-7 9h2v7h10v-7h2v9H5v-9z" fill="currentColor" />
           </svg>
-          {{ t('common.send') }}
         </button>
-        <a class="action" [href]="pageUrl()" target="_blank" rel="noopener">
+        <a class="action" [href]="pageUrl()" target="_blank" rel="noopener" [attr.aria-label]="t('common.open')"
+          [attr.title]="t('common.open')">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M7 17L17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"
               stroke-linejoin="round" />
           </svg>
-          {{ t('common.open') }}
         </a>
       </div>
 
@@ -415,6 +421,21 @@
         </div>
         }
       </section>
+
+      <div class="canvas-bar">
+        <nav class="canvas-switch" role="radiogroup" [attr.aria-label]="t('layout.panel.title')">
+          <span class="canvas-marker" [style.--index]="canvasIndex()" aria-hidden="true"></span>
+          @for (layer of canvasLayers; track layer.id) {
+          <button type="button" role="radio" class="canvas-chip" [class.on]="canvasLayer() === layer.id"
+            [attr.aria-checked]="canvasLayer() === layer.id" [attr.aria-label]="t(layer.labelKey)"
+            [attr.title]="t(layer.labelKey)" (click)="canvasLayer.set(layer.id)">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path [attr.d]="layer.icon" fill="currentColor" fill-rule="evenodd" />
+            </svg>
+          </button>
+          }
+        </nav>
+      </div>
       } @else {
       <div appTilt [tiltMax]="editMode() ? 0 : 7" [tiltFloat]="!editMode()">
         <app-device-frame [width]="330">

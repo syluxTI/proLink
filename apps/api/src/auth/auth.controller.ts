@@ -58,11 +58,12 @@ export class AuthController {
       throw new NotFoundException();
     }
     this.assertSameOriginRequest(req);
+    const email = this.devEmail(dto.email);
     const session = await this.auth.loginWithIdentity(
       {
         provider: 'GOOGLE',
-        providerUserId: `dev:${dto.email.toLowerCase()}`,
-        email: dto.email.toLowerCase(),
+        providerUserId: `dev:${email}`,
+        email,
         emailVerified: true,
         name: dto.name,
       },
@@ -120,6 +121,17 @@ export class AuthController {
   async logoutAll(@CurrentUser() user: AuthenticatedUser, @Res({ passthrough: true }) res: Response) {
     await this.auth.logoutEverywhere(user.id);
     this.clearRefreshCookie(res);
+  }
+
+  private devEmail(raw: string): string {
+    const value = raw.trim().toLowerCase();
+    const at = value.lastIndexOf('@');
+    const localPart = at > 0 ? value.slice(0, at) : value;
+    const hostPart = at > 0 ? value.slice(at + 1) : '';
+    const local = localPart.replace(/[^a-z0-9._+-]/g, '') || 'dev';
+    const host = hostPart.replace(/[^a-z0-9.-]/g, '').replace(/^\.+|\.+$/g, '');
+    if (!host) return `${local}@dev.local`;
+    return host.includes('.') ? `${local}@${host}` : `${local}@${host}.local`;
   }
 
   private respond(res: Response, session: SessionResult) {

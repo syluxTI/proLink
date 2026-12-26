@@ -1,4 +1,4 @@
-import { IsEmail, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
+import { IsOptional, IsString, Length, Matches } from 'class-validator';
 
 export class SocialLoginDto {
   @IsOptional()
@@ -25,8 +25,8 @@ export class DevLoginDto {
   @Matches(/^[A-Za-z0-9]+$/, { message: 'referralCode must be alphanumeric' })
   referralCode?: string;
 
-  @IsEmail()
-  @MaxLength(254)
+  @IsString()
+  @Length(1, 254)
   email!: string;
 
   @IsOptional()

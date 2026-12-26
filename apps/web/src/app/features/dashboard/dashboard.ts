@@ -55,6 +55,12 @@ type DeckKey = 'redes' | 'perfil' | 'galeria' | 'visual';
 
 const DECK_ORDER: DeckKey[] = ['redes', 'perfil', 'galeria', 'visual'];
 
+type DockKey = 'telas' | 'analises' | 'galeria' | 'visual';
+
+const DOCK_ORDER: DockKey[] = ['telas', 'analises', 'galeria', 'visual'];
+
+type CanvasLayer = 'texto' | 'imagem' | 'icones' | 'fundos';
+
 const COPIED_MS = 1800;
 const STUDIO_SCROLL_OFFSET = 118;
 const ANGLE_STYLES: BackgroundStyle[] = ['GRADIENT', 'DUOTONE', 'WAVES', 'OPART', 'GLASS', 'GRAIN', 'HALFTONE', 'KRAFT', 'AURORA', 'GRID', 'LOWPOLY', 'ISOMETRIC'];
@@ -124,19 +130,6 @@ export class Dashboard {
   readonly editMode = signal(false);
   readonly tab = signal<'telas' | 'redes' | 'perfil'>('telas');
   readonly deck = signal<DeckKey>('redes');
-  readonly tabPills: { id: 'telas' | 'redes' | 'perfil'; labelKey: string; icon: string }[] = [
-    {
-      id: 'telas',
-      labelKey: 'dashboard.tabs.screens',
-      icon: 'M4 5a2 2 0 012-2h5v8H4V5zm9-2h5a2 2 0 012 2v4h-7V3zM4 13h7v8H6a2 2 0 01-2-2v-6zm9-2h7v8a2 2 0 01-2 2h-5V11z',
-    },
-    {
-      id: 'redes',
-      labelKey: 'dashboard.tabs.analytics',
-      icon: 'M4.5 20a1.5 1.5 0 01-1.5-1.5V5a1 1 0 112 0v13h13a1 1 0 110 2H4.5zm3-4a1 1 0 01-.78-1.63l3.3-4.1a1.6 1.6 0 012.3-.2l1.9 1.66 3.1-4.1a1 1 0 011.6 1.2l-3.6 4.78a1.6 1.6 0 01-2.33.2l-1.9-1.66-2.8 3.48A1 1 0 017.5 16z',
-    },
-  ];
-
   readonly decks: { key: DeckKey; labelKey: string; icon: string }[] = [
     {
       key: 'redes',
@@ -156,6 +149,60 @@ export class Dashboard {
   ];
 
   readonly deckIndex = computed(() => Math.max(0, this.decks.findIndex((item) => item.key === this.deck())));
+  readonly docks: { key: DockKey; labelKey: string; icon: string }[] = [
+    {
+      key: 'telas',
+      labelKey: 'dashboard.tabs.screens',
+      icon: 'M4 5a2 2 0 012-2h5v8H4V5zm9-2h5a2 2 0 012 2v4h-7V3zM4 13h7v8H6a2 2 0 01-2-2v-6zm9-2h7v8a2 2 0 01-2 2h-5V11z',
+    },
+    {
+      key: 'analises',
+      labelKey: 'dashboard.tabs.analytics',
+      icon: 'M4.5 20a1.5 1.5 0 01-1.5-1.5V5a1 1 0 112 0v13h13a1 1 0 110 2H4.5zm3-4a1 1 0 01-.78-1.63l3.3-4.1a1.6 1.6 0 012.3-.2l1.9 1.66 3.1-4.1a1 1 0 011.6 1.2l-3.6 4.78a1.6 1.6 0 01-2.33.2l-1.9-1.66-2.8 3.48A1 1 0 017.5 16z',
+    },
+    {
+      key: 'galeria',
+      labelKey: 'dashboard.tabs.gallery',
+      icon: 'M4 6.5A2.5 2.5 0 016.5 4h11A2.5 2.5 0 0120 6.5v11a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 17.5v-11zm2 9.9l3.8-3.5a1.3 1.3 0 011.8 0l2.6 2.5 1.6-1.5a1.3 1.3 0 011.8 0L18 15.3V6.5a.5.5 0 00-.5-.5h-11a.5.5 0 00-.5.5v9.9zM9 10.6a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8z',
+    },
+    {
+      key: 'visual',
+      labelKey: 'dashboard.tabs.visual',
+      icon: 'M12 3a9 9 0 000 18 2.4 2.4 0 002.4-2.4c0-.63-.24-1.2-.63-1.62a2.4 2.4 0 011.77-4.02H17A4 4 0 0021 9c0-3.31-4.03-6-9-6zm-4.8 9a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4zm2.4-3.6a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4zm4.8 0a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4zm3.6 2.4a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4z',
+    },
+  ];
+
+  readonly canvasLayer = signal<CanvasLayer>('texto');
+  readonly canvasLayers: { id: CanvasLayer; labelKey: string; icon: string }[] = [
+    {
+      id: 'texto',
+      labelKey: 'layout.title.title',
+      icon: 'M11.02 4.86a1.06 1.06 0 011.96 0l5.2 13.3a1.06 1.06 0 01-1.97.77l-1.23-3.14H9.02l-1.23 3.14a1.06 1.06 0 01-1.97-.77l5.2-13.3zM12 8.3l-2.15 5.49h4.3L12 8.3z',
+    },
+    {
+      id: 'imagem',
+      labelKey: 'layout.hero.title',
+      icon: 'M4 6.5A2.5 2.5 0 016.5 4h11A2.5 2.5 0 0120 6.5v11a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 17.5v-11zm2 9.9l3.8-3.5a1.3 1.3 0 011.8 0l2.6 2.5 1.6-1.5a1.3 1.3 0 011.8 0L18 15.3V6.5a.5.5 0 00-.5-.5h-11a.5.5 0 00-.5.5v9.9zM9 10.6a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8z',
+    },
+    {
+      id: 'icones',
+      labelKey: 'layout.slots.title',
+      icon: 'M5 4h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2zm0 2v12h14V6H5zm4 4.4a1.5 1.5 0 100-3 1.5 1.5 0 000 3zm6 0a1.5 1.5 0 100-3 1.5 1.5 0 000 3zm-6 6.2a1.5 1.5 0 100-3 1.5 1.5 0 000 3zm6 0a1.5 1.5 0 100-3 1.5 1.5 0 000 3z',
+    },
+    {
+      id: 'fundos',
+      labelKey: 'dashboard.profile.background',
+      icon: 'M9 3.6h9.4a2 2 0 012 2V15a2 2 0 01-2 2H9a2 2 0 01-2-2V5.6a2 2 0 012-2zm.1 1.9a.1.1 0 00-.1.1V15c0 .06.04.1.1.1h9.2a.1.1 0 00.1-.1V5.6a.1.1 0 00-.1-.1H9.1zM4.6 7.4a.95.95 0 01.95.95v9.1c0 .5.4.9.9.9h8.3a.95.95 0 110 1.9H6.4a2.75 2.75 0 01-2.75-2.75V8.35A.95.95 0 014.6 7.4z',
+    },
+  ];
+
+  readonly canvasIndex = computed(() => Math.max(0, this.canvasLayers.findIndex((item) => item.id === this.canvasLayer())));
+  readonly dock = computed<DockKey>(() => {
+    if (this.tab() === 'telas') return 'telas';
+    const key = this.deck();
+    return key === 'redes' || key === 'perfil' ? 'analises' : key;
+  });
+  readonly dockIndex = computed(() => Math.max(0, DOCK_ORDER.indexOf(this.dock())));
   readonly compact = computed(() => this.motion.compact());
   readonly dragDelay = { touch: 180, mouse: 0 };
   readonly claudeEnabled = signal(false);
@@ -580,15 +627,24 @@ export class Dashboard {
     return colors[index] ?? colors[colors.length - 1] ?? '#000000';
   }
 
-  setTab(tab: 'telas' | 'redes' | 'perfil'): void {
-    if (tab === 'redes') this.deck.set('redes');
+  setDock(next: DockKey): void {
+    const current = this.dock();
+    if (next === current) return;
+    const target: DeckKey = next === 'telas' || next === 'analises' ? 'redes' : next;
     if (this.profileView()) {
       void this.setProfileView(false);
-      this.tab.set(tab);
+      this.deck.set(target);
+      this.tab.set(next === 'telas' ? 'telas' : 'redes');
       return;
     }
-    this.tab.set(tab);
+    const body = this.host.nativeElement.querySelector<HTMLElement>('.deck-body');
+    const from = body?.offsetHeight ?? 0;
+    const forward = DOCK_ORDER.indexOf(next) > DOCK_ORDER.indexOf(current);
+    this.tab.set(next === 'telas' ? 'telas' : 'redes');
+    this.deck.set(target);
     this.document.defaultView?.scrollTo({ top: 0, behavior: 'smooth' });
+    if (!body || next === 'telas' || this.motion.reducedMotion()) return;
+    afterNextRender(() => this.slideDeck(body, from, forward), { injector: this.injector });
   }
 
   pickModel(model: PagePreset): void {

@@ -49,7 +49,7 @@
           <p class="dev-title micro">{{ t('login.dev.title') }}</p>
           <div class="field">
             <label for="dev-email">{{ t('login.dev.email') }}</label>
-            <input id="dev-email" type="email" name="email" required autocomplete="off" [ngModel]="devEmail()" (ngModelChange)="devEmail.set($event)" [placeholder]="t('placeholder.email')" />
+            <input id="dev-email" type="text" inputmode="email" name="email" required autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" [ngModel]="devEmail()" (ngModelChange)="devEmail.set($event)" [placeholder]="t('placeholder.email')" />
           </div>
           <div class="field">
             <label for="dev-name">{{ t('login.dev.name') }}</label>
