@@ -196,6 +196,14 @@ export class Landing {
           .to(sides, { y: 220, autoAlpha: 0, duration: 0.45, stagger: 0.05 }, 0)
           .to(hint, { autoAlpha: 0, duration: 0.2 }, 0)
           .to(center, { x: () => measure().x, y: () => measure().y, scale: () => measure().scale, transformOrigin: '50% 50%', duration: 1 }, 0.05);
+      } else if (showcase && center) {
+        gsap
+          .timeline({
+            defaults: { ease: 'none' },
+            scrollTrigger: { trigger: showcase, start: 'top 72%', end: 'bottom 28%', scrub: 0.9, invalidateOnRefresh: true },
+          })
+          .fromTo(center, { y: 40, scale: 0.94 }, { y: -26, scale: 1.06, transformOrigin: '50% 50%', duration: 1 }, 0)
+          .to(hint, { autoAlpha: 0, duration: 0.3 }, 0.5);
       }
 
       if (story) {

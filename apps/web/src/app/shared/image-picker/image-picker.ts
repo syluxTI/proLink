@@ -64,7 +64,7 @@ export function isVideoUrl(url: string | null | undefined): boolean {
         </button>
       }
       <div class="controls">
-        <button type="button" class="btn btn-secondary btn-sm" (click)="urlMode.set(!urlMode())">{{ t(urlMode() ? 'picker.closeUrl' : 'picker.useUrl') }}</button>
+        <button type="button" class="btn btn-secondary btn-sm url-toggle" [class.on]="urlMode()" (click)="urlMode.set(!urlMode())">{{ t(urlMode() ? 'picker.closeUrl' : 'picker.useUrl') }}</button>
         <ng-content />
         @if (value()) {
           <button type="button" class="btn btn-ghost btn-sm danger" (click)="clear()">{{ t('common.remove') }}</button>
@@ -174,7 +174,7 @@ export function isVideoUrl(url: string | null | undefined): boolean {
 
       .sub {
         font-size: 12px;
-        color: #000;
+        color: var(--text-2);
       }
 
       .broken {
@@ -235,6 +235,22 @@ export function isVideoUrl(url: string | null | undefined): boolean {
 
       .danger {
         color: var(--danger);
+      }
+
+      .url-toggle {
+        color: var(--text);
+        background: var(--surface-3);
+        box-shadow: inset 0 0 0 1px var(--border-strong), var(--edge-soft);
+        transition:
+          color 0.3s var(--ease),
+          background 0.3s var(--ease),
+          box-shadow 0.3s var(--ease);
+      }
+
+      .url-toggle.on {
+        color: var(--accent-contrast);
+        background: var(--text);
+        box-shadow: var(--edge-soft);
       }
     }
     .url {

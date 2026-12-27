@@ -12,7 +12,9 @@ import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
       <section class="picker">
         <header class="picker-head">
           <p class="label">{{ t('layout.models.pickTitle') }}</p>
-          <span class="note soft">{{ activeLabel() ?? t('layout.models.pickHint') }}</span>
+          @if (activeLabel(); as atual) {
+          <span class="note soft">{{ atual }}</span>
+          }
         </header>
 
         <div class="rail" #rail role="radiogroup" [attr.aria-label]="t('layout.models.railAria')">

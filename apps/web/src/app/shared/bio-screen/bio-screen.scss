@@ -92,7 +92,7 @@
   display: flex;
   flex-direction: column;
   padding: 58px 14px 104px;
-  overflow-y: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
   transition: transform 0.45s var(--ease), opacity 0.45s var(--ease), filter 0.45s var(--ease);
   transform-origin: 50% 40%;

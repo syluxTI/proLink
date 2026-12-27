@@ -59,6 +59,7 @@ import { SettingsSheet } from '../settings-sheet/settings-sheet';
             }
           </nav>
         </div>
+        <div class="tools">
         @if (auth.isAuthenticated()) {
           <app-notification-bell class="bell-slot" />
         }
@@ -96,6 +97,7 @@ import { SettingsSheet } from '../settings-sheet/settings-sheet';
             />
           </svg>
         </button>
+        </div>
       </div>
     </header>
 
@@ -117,6 +119,15 @@ import { SettingsSheet } from '../settings-sheet/settings-sheet';
     }
     .bell-slot {
       flex: none;
+    }
+    .tools {
+      position: fixed;
+      top: calc(17px + var(--safe-top, 0px));
+      inset-inline-end: clamp(14px, 2.4vw, 26px);
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
     .pill {
       flex: 1;
@@ -204,7 +215,14 @@ import { SettingsSheet } from '../settings-sheet/settings-sheet';
       .shell {
         gap: 8px;
         justify-content: flex-end;
+        min-height: 38px;
         pointer-events: none;
+      }
+      .tools {
+        top: calc(10px + var(--safe-top, 0px));
+        inset-inline-end: 16px;
+        gap: 8px;
+        pointer-events: auto;
       }
       .shell > * {
         pointer-events: auto;

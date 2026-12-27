@@ -446,7 +446,7 @@
         </button>
         }
 
-        <section class="canvas-panel card block">
+        <section class="canvas-panel card block" [class.liquid-glass]="canvasLifted()" [class.rich]="canvasLifted()">
             @switch (canvasLayer()) {
             @case ('texto') {
             <app-layout-studio sections="title" [layout]="layout()" [background]="background()" [accent]="accentColor()"
