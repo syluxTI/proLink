@@ -48,9 +48,9 @@
       </div>
     </header>
 
-    @if (slots().length > 0) {
+    @if (visibleSlots().length > 0) {
       <section class="slots" [attr.aria-label]="t('layout.slots.title')">
-        @for (slot of slots(); track slot.id) {
+        @for (slot of visibleSlots(); track slot.id) {
           <div class="slot">
             @if (slot.mediaUrl; as media) {
               @if (slot.source === 'VIDEO') {
@@ -90,7 +90,7 @@
     @if (iconStyle(); as icons) {
       @if (iconItems().length > 0) {
         <nav class="social-row" [attr.aria-label]="t('layout.icons.aria')">
-          @for (item of iconItems(); track $index) {
+          @for (item of iconItems(); track item.id) {
             <a
               class="social"
               [href]="item.url || '#'"
@@ -135,7 +135,6 @@
   @if (opened(); as link) {
     <section
       class="app-screen"
-      [class.light]="sheetLight()"
       [style.--brand]="brandFor(link)"
       [style.--brand-solid]="metaFor(link).color"
       [style.--brand-grad]="metaFor(link).gradient"

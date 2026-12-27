@@ -6,6 +6,13 @@ import type { BackgroundDto, CreateProfileDto, LayoutDto, UpdateProfileDto } fro
 import { Prisma } from '../generated/prisma/client.js';
 import type { Theme } from '../generated/prisma/enums.js';
 
+export const socialIconSelect = {
+  id: true,
+  platform: true,
+  url: true,
+  position: true,
+} satisfies Prisma.SocialIconSelect;
+
 export const profileSelect = {
   id: true,
   username: true,
@@ -20,6 +27,7 @@ export const profileSelect = {
   layout: true,
   isPublished: true,
   views: true,
+  socialIcons: { select: socialIconSelect, orderBy: { position: 'asc' } },
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.ProfileSelect;
@@ -109,7 +117,15 @@ function layoutPremiumChange(next: LayoutDto | null | undefined, stored: Prisma.
   if (next === undefined || next === null) return false;
   const normalized = normalizeLayout(next);
   if (isBlankLayout(stored)) return !isBlankLayout(normalized);
-  return JSON.stringify(normalized) !== JSON.stringify(stored);
+  return JSON.stringify(withoutIconItems(normalized)) !== JSON.stringify(withoutIconItems(stored));
+}
+
+function withoutIconItems(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const layout = value as Record<string, unknown>;
+  const icons = layout['icons'];
+  if (!icons || typeof icons !== 'object' || Array.isArray(icons)) return layout;
+  return { ...layout, icons: { ...(icons as Record<string, unknown>), items: [] } };
 }
 
 export function isBlankLayout(value: unknown): boolean {
@@ -117,15 +133,12 @@ export function isBlankLayout(value: unknown): boolean {
   const layout = value as Record<string, unknown>;
   const hero = (layout['hero'] ?? {}) as Record<string, unknown>;
   const title = (layout['title'] ?? {}) as Record<string, unknown>;
-  const icons = (layout['icons'] ?? {}) as Record<string, unknown>;
   const slots = Array.isArray(layout['slots']) ? (layout['slots'] as Record<string, unknown>[]) : [];
-  const items = Array.isArray(icons['items']) ? (icons['items'] as unknown[]) : [];
   const heroImage = typeof hero['imageUrl'] === 'string' ? hero['imageUrl'] : '';
   const titleText = typeof title['text'] === 'string' ? title['text'] : '';
   return (
     heroImage.length === 0 &&
     titleText.length === 0 &&
-    items.length === 0 &&
     slots.every((slot) => {
       const mediaUrl = typeof slot?.['mediaUrl'] === 'string' ? slot['mediaUrl'] : '';
       return mediaUrl.length === 0 && (slot?.['platform'] ?? null) === null;

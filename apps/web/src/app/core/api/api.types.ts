@@ -68,6 +68,13 @@ export interface Link {
   updatedAt: string;
 }
 
+export interface SavedSocialIcon {
+  id: string;
+  platform: Platform;
+  url: string;
+  position: number;
+}
+
 export interface Profile {
   id: string;
   username: string;
@@ -85,6 +92,7 @@ export interface Profile {
   createdAt: string;
   updatedAt: string;
   links: Link[];
+  socialIcons: SavedSocialIcon[];
 }
 
 export interface PublicLink {
@@ -114,6 +122,7 @@ export interface PublicPage {
   background: PageBackground | null;
   layout: PageLayout | null;
   links: PublicLink[];
+  socialIcons: SavedSocialIcon[];
 }
 
 export interface CreateProfilePayload {

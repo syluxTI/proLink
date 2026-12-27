@@ -295,9 +295,23 @@ model Profile {
   isPublished Boolean  @default(true)
   views       Int      @default(0)
   links       Link[]
+  socialIcons SocialIcon[]
   adVisits    AdVisit[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+model SocialIcon {
+  id        String   @id @default(uuid()) @db.Uuid
+  profileId String   @db.Uuid
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  platform  Platform
+  url       String
+  position  Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([profileId, position])
 }
 
 model Link {

@@ -1,11 +1,12 @@
 import { CdkDrag, CdkDropList, type CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
 import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input, output, signal, untracked } from '@angular/core';
 import { animate, spring, stagger, utils } from 'animejs';
-import type { PublicLink, Theme } from '../../core/api/api.types';
-import type { MediaSlot, PageLayout } from '../../core/layout/page-layout';
+import type { PublicLink, SavedSocialIcon, Theme } from '../../core/api/api.types';
+import { slotHasMedia, type MediaSlot, type PageLayout } from '../../core/layout/page-layout';
 import type { PageBackground } from '../../core/api/trailer.types';
 import { BioBackground } from '../bio-background/bio-background';
 import { BrandTitle } from '../brand-title/brand-title';
+import { SocialDock } from '../social-dock/social-dock';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { MotionService } from '../../core/motion/motion';
 import { PlatformTextService } from '../../core/platforms/platform-text';
@@ -24,14 +25,14 @@ export interface BioData {
   background?: PageBackground | null;
   layout?: PageLayout | null;
   links: PublicLink[];
+  socialIcons?: SavedSocialIcon[];
 }
 
 @Component({
   selector: 'app-bio-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PlatformIcon, MiniScreen, CdkDropList, CdkDrag, BioBackground, BrandTitle],
+  imports: [PlatformIcon, MiniScreen, CdkDropList, CdkDrag, BioBackground, BrandTitle, SocialDock],
   host: {
-    '[class.light]': 'isLight()',
     '[class.editing]': 'editable()',
     '[class.bare]': 'bare()',
     '[class.locked]': 'lockScroll()',
@@ -181,9 +182,11 @@ export interface BioData {
         </div>
       }
 
-      @if (iconItems().length > 0) {
+      @if (editable()) {
+        <app-social-dock [icons]="icons()" [items]="savedIcons()" (iconsChange)="patchIcons($event)" (itemsChange)="iconsSaved.emit($event)" />
+      } @else if (savedIcons().length > 0) {
         <nav class="social-row" [attr.aria-label]="i18n.t('layout.icons.aria')">
-          @for (item of iconItems(); track $index) {
+          @for (item of savedIcons(); track item.id) {
             <a
               class="social"
               [href]="item.url || '#'"
@@ -308,32 +311,39 @@ export class BioScreen {
   readonly edit = output<PublicLink>();
   readonly add = output<void>();
   readonly slotPick = output<MediaSlot>();
+  readonly layoutChange = output<PageLayout>();
+  readonly iconsSaved = output<SavedSocialIcon[]>();
 
   readonly opened = signal<PublicLink | null>(null);
   readonly origin = signal('50% 60%');
   readonly time = computed(() => this.i18n.formatTime(this.clock()));
   private readonly clock = signal(new Date());
 
-  readonly isLight = computed(() => this.data().theme === 'LIGHT');
   readonly layout = computed(() => this.data().layout ?? null);
   readonly heroImage = computed(() => this.layout()?.hero.imageUrl ?? null);
   readonly brandText = computed(() => this.layout()?.title.text?.trim() || null);
   readonly slots = computed<MediaSlot[]>(() => this.layout()?.slots ?? []);
+  readonly savedIcons = computed<SavedSocialIcon[]>(() => this.data().socialIcons ?? []);
   readonly visibleSlots = computed<MediaSlot[]>(() => {
     const slots = this.slots();
     if (this.editable()) return slots;
-    return slots.filter((slot) => slot.mediaUrl !== null || this.slotLink(slot) !== null);
+    return slots.filter((slot) => slotHasMedia(slot) || this.slotLink(slot) !== null);
   });
   readonly icons = computed(
     () => this.layout()?.icons ?? { background: 'rgba(255,255,255,0.1)', fill: '#FFFFFF', shape: 'SQUIRCLE' as const, outline: true, items: [] },
   );
-  readonly iconItems = computed(() => this.icons().items ?? []);
   readonly iconRadius = computed(() => {
     const shape = this.icons().shape;
     if (shape === 'ROUND') return '999px';
     return shape === 'SQUARE' ? '8px' : '30%';
   });
   readonly socialLinks = computed(() => (this.layout() ? this.data().links : []));
+  patchIcons(part: Partial<PageLayout['icons']>): void {
+    const layout = this.layout();
+    if (!layout) return;
+    this.layoutChange.emit({ ...layout, icons: { ...layout.icons, ...part } });
+  }
+
   slotLink(slot: MediaSlot): PublicLink | null {
     if (slot.source !== 'AI' || !slot.platform) return null;
     return this.data().links.find((link) => link.platform === slot.platform && link.trailer) ?? null;

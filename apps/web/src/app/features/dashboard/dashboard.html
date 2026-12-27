@@ -25,50 +25,6 @@
     <a [routerLink]="urls.onboarding()" class="btn btn-primary">{{ t('onboarding.submit') }}</a>
   </div>
   } @else {
-  @if (compact()) {
-  <div class="arts-bar pane pane-telas">
-    <button type="button" class="arts-trigger liquid-glass rich" [class.on]="studioOpen()"
-      [attr.aria-expanded]="studioOpen()" (click)="studioOpen.set(!studioOpen())">
-      <span class="arts-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none">
-          <path d="M12 3.2c-4.86 0-8.8 3.5-8.8 7.8 0 4.3 3.94 7.8 8.8 7.8h1.1a1.9 1.9 0 0 0 1.35-3.25 1.9 1.9 0 0 1 1.35-3.25h1.3a3.9 3.9 0 0 0 3.7-4.1c0-2.8-3.6-5-8.8-5z"
-            stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
-          <circle cx="7.9" cy="11.4" r="1.15" fill="currentColor" />
-          <circle cx="10.3" cy="7.9" r="1.15" fill="currentColor" />
-          <circle cx="14.6" cy="7.9" r="1.15" fill="currentColor" />
-        </svg>
-      </span>
-      <span class="arts-label">{{ t('dashboard.studio.title') }}</span>
-      <svg class="arts-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-    </button>
-
-    @if (studioOpen()) {
-    <div class="arts-scrim" (click)="studioOpen.set(false)"></div>
-    <section class="arts-panel liquid-glass rich" role="dialog" [attr.aria-label]="t('dashboard.studio.title')">
-      <header class="arts-head">
-        <span class="arts-text">
-          <strong>{{ t('dashboard.studio.title') }}</strong>
-          <span class="arts-hint">{{ t('dashboard.studio.hint') }}</span>
-        </span>
-        <button type="button" class="arts-close" (click)="studioOpen.set(false)" [attr.aria-label]="t('common.close')">
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-          </svg>
-        </button>
-      </header>
-      <div class="arts-body">
-        <app-page-theme [value]="theme()" (pick)="setPageTheme($event)" />
-        <app-layout-studio sections="icons" [layout]="layout()" [background]="background()" [accent]="accentColor()"
-          [links]="preview().links" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
-          [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
-          (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
-      </div>
-    </section>
-    }
-  </div>
-  }
   <section class="editor">
     <header class="page-head pane pane-redes pane-perfil">
       <div>
@@ -401,7 +357,8 @@
         <app-bio-screen [data]="preview()" [editable]="true" [bare]="true" (share)="sharePage()"
           (copy)="copyUrl()" (reorder)="onGalleryReorder($event)" (cycleSize)="onGalleryCycleSize($event)"
           (remove)="onGalleryRemove($event)" (trailerRequest)="onGalleryTrailer($event)" (edit)="onGalleryEdit($event)"
-          (slotPick)="onSlotPick($event)" (add)="openEditor()" />
+          (slotPick)="onSlotPick($event)" (add)="openEditor()" (layoutChange)="layout.set($event)"
+          (iconsSaved)="socialIcons.set($event)" />
       </div>
       <div class="canvas-dock">
         <div class="canvas-bar">
@@ -549,7 +506,8 @@
           <app-bio-screen [data]="preview()" [editable]="editMode()" (share)="sharePage()" (copy)="copyUrl()"
             (reorder)="onGalleryReorder($event)" (cycleSize)="onGalleryCycleSize($event)"
             (remove)="onGalleryRemove($event)" (trailerRequest)="onGalleryTrailer($event)"
-            (edit)="onGalleryEdit($event)" (slotPick)="onSlotPick($event)" (add)="openEditor()" />
+            (edit)="onGalleryEdit($event)" (slotPick)="onSlotPick($event)" (add)="openEditor()"
+            (layoutChange)="layout.set($event)" (iconsSaved)="socialIcons.set($event)" />
         </app-device-frame>
       </div>
       <p class="muted preview-hint">{{ editMode() ? t('dashboard.preview.hintEditing') : t('dashboard.preview.hint') }}
@@ -639,6 +597,11 @@
       }
     </ul>
     }
+
+    <app-layout-studio sections="icons" [layout]="layout()" [background]="background()" [accent]="accentColor()"
+      [links]="preview().links" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
+      [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
+      (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
   </section>
 </ng-template>
 

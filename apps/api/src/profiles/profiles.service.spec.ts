@@ -115,6 +115,21 @@ describe('premiumVisualChanges', () => {
     expect(isBlankLayout(layout())).toBe(true);
     expect(isBlankLayout({ ...layout(), title: { text: 'Ana' } })).toBe(false);
   });
+
+  it('no longer looks at the social icons that left the layout', () => {
+    const withIcons = layout({
+      icons: {
+        background: 'rgba(255,255,255,0.1)',
+        fill: '#FFFFFF',
+        shape: 'SQUIRCLE',
+        outline: true,
+        items: [{ platform: 'INSTAGRAM', url: 'https://instagram.com/ana' }],
+      },
+    } as Partial<LayoutDto>);
+    expect(isBlankLayout(withIcons)).toBe(true);
+    expect(premiumVisualChanges({ layout: withIcons }, stored())).toEqual([]);
+    expect(premiumVisualChanges({ layout: layout() }, stored({ layout: asJson(withIcons) }))).toEqual([]);
+  });
 });
 
 describe('ProfilesService.update', () => {

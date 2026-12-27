@@ -64,6 +64,10 @@ export function emptySlot(): MediaSlot {
   return { id: slotId(), platform: null, source: 'AI', mediaUrl: null };
 }
 
+export function slotHasMedia(slot: MediaSlot): boolean {
+  return typeof slot.mediaUrl === 'string' && slot.mediaUrl.trim().length > 0;
+}
+
 export function defaultLayout(accent: string): PageLayout {
   return {
     hero: { imageUrl: null, scale: 1, offsetX: 0, offsetY: 0, shadow: 0.4 },

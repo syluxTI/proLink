@@ -9,7 +9,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { SeoService } from '../../core/i18n/seo.service';
 import { PlatformTextService } from '../../core/platforms/platform-text';
 import { defaultBackground } from '../../core/api/trailer.types';
-import { normalizeLayout, type MediaSlot } from '../../core/layout/page-layout';
+import { normalizeLayout, slotHasMedia, type MediaSlot } from '../../core/layout/page-layout';
 import { BrandTitle } from '../../shared/brand-title/brand-title';
 import { MotionService } from '../../core/motion/motion';
 import { brandLine, displayHandle, platformMeta } from '../../core/platforms/platforms';
@@ -68,12 +68,6 @@ export class PublicPage {
   readonly cols = signal(this.measureCols());
   readonly tracks = computed(() => this.cols() * COLUMN_RESOLUTION);
   readonly layout = computed(() => centeredTileLayout(this.page()?.links ?? [], this.cols()));
-  readonly sheetLight = computed(() => {
-    const theme = this.page()?.theme ?? 'DARK';
-    if (theme === 'LIGHT') return true;
-    if (theme === 'DARK') return false;
-    return this.document.defaultView?.matchMedia?.('(prefers-color-scheme: light)').matches ?? false;
-  });
   readonly pageUrl = computed(() => `${this.document.location.origin}/${this.page()?.username ?? this.username()}`);
   readonly lightSurface = computed(() => {
     const data = this.page();
@@ -91,8 +85,11 @@ export class PublicPage {
   readonly heroImage = computed(() => this.pageLayout()?.hero.imageUrl ?? null);
   readonly brandText = computed(() => this.pageLayout()?.title.text?.trim() || null);
   readonly slots = computed<MediaSlot[]>(() => this.pageLayout()?.slots ?? []);
+  readonly visibleSlots = computed<MediaSlot[]>(() =>
+    this.slots().filter((slot) => slotHasMedia(slot) || this.slotLink(slot) !== null),
+  );
   readonly iconStyle = computed(() => this.pageLayout()?.icons ?? null);
-  readonly iconItems = computed(() => this.pageLayout()?.icons.items ?? []);
+  readonly iconItems = computed(() => this.page()?.socialIcons ?? []);
   slotLink(slot: MediaSlot) {
     if (slot.source !== 'AI' || !slot.platform) return null;
     return this.page()?.links.find((link) => link.platform === slot.platform && link.trailer) ?? null;

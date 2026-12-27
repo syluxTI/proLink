@@ -1,21 +1,17 @@
-import { DOCUMENT } from '@angular/common';
-import { placeAbove } from '../../../shared/motion/anchor-pop';
-import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { Platform, PublicLink, Theme } from '../../../core/api/api.types';
 import type { PageBackground } from '../../../core/api/trailer.types';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import {
   ICON_SHAPES,
-  MAX_ICONS,
   SLOT_SOURCES,
   type MediaSlot,
   type PageLayout,
 } from '../../../core/layout/page-layout';
-import { PAGE_PRESETS, type PagePreset } from '../../../core/layout/page-presets';
+import { PAGE_PRESETS } from '../../../core/layout/page-presets';
 import { TITLE_PRESETS } from '../../../core/layout/title-presets';
 import { PLATFORM_LIST } from '../../../core/platforms/platforms';
-import { BioBackground } from '../../../shared/bio-background/bio-background';
 import { BrandTitle } from '../../../shared/brand-title/brand-title';
 import { ImagePicker } from '../../../shared/image-picker/image-picker';
 import { LiquidRange } from '../../../shared/liquid-range/liquid-range';
@@ -24,15 +20,13 @@ import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
 
 export type StudioSection = 'all' | 'page' | 'media' | 'hero' | 'title' | 'slots' | 'icons';
 
-const POP_W = 236;
-const POP_H = 300;
 const GLASS_BG = 'rgba(255,255,255,0.1)';
 const SOLID_BG = '#FFFFFF';
 
 @Component({
   selector: 'app-layout-studio',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, BioBackground, BrandTitle, ImagePicker, LiquidRange, PlatformIcon, PremiumGate],
+  imports: [FormsModule, BrandTitle, ImagePicker, LiquidRange, PlatformIcon, PremiumGate],
   template: `
     <section class="studio">
       <app-premium-gate capability="VISUAL_EDITING">
@@ -254,134 +248,40 @@ const SOLID_BG = '#FFFFFF';
               <p class="label">{{ t('layout.icons.title') }}</p>
               <span class="note soft">{{ t('layout.icons.hint') }}</span>
             </header>
-            <div class="icon-row">
-              @for (item of layout().icons.items; track $index) {
-                <span class="icon-cell">
-                  <button
-                    type="button"
-                    class="icon-shell"
-                    [style.background]="layout().icons.background"
-                    [style.border-radius]="iconRadius()"
-                    [class.outlined]="layout().icons.outline"
-                    [style.--shell-fill]="layout().icons.fill"
-                    [attr.aria-expanded]="openIcon() === $index"
-                    [attr.aria-label]="platformName(item.platform)"
-                    (click)="toggleIcon($index, $event)"
-                  >
-                    <app-platform-icon [platform]="item.platform" [size]="26" [bg]="'transparent'" [fill]="layout().icons.fill" />
-                  </button>
-                  <button
-                    type="button"
-                    class="icon-drop"
-                    [attr.aria-label]="t('layout.icons.remove', { network: platformName(item.platform) })"
-                    (click)="removeIcon($index)"
-                  >
-                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
-                  </button>
-                </span>
-              }
-
-              @if (layout().icons.items.length < maxIcons) {
-                <button type="button" class="icon-add" [attr.aria-label]="t('layout.icons.add')" (click)="addIcon($event)">
-                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
-                </button>
-              }
-            </div>
-
-            <div
-              class="icon-pop liquid-glass rich"
-              #pop
-              popover="auto"
-              role="dialog"
-              [attr.aria-label]="t('layout.icons.pick')"
-              [style.--pop-x.px]="popX()"
-              [style.--pop-y.px]="popY()"
-              [class.above]="popAbove()"
-              (toggle)="onPopToggle($event)"
-            >
-              @if (openItem(); as item) {
-                <div class="pop-grid">
-                  @for (platform of platforms; track platform.key) {
-                    <button
-                      type="button"
-                      class="pop-net"
-                      [class.on]="item.platform === platform.key"
-                      [title]="platform.name"
-                      [attr.aria-label]="platform.name"
-                      (click)="setIconPlatform(openIcon()!, platform.key)"
-                    >
-                      <app-platform-icon [platform]="platform.key" [size]="22" />
-                    </button>
-                  }
-                </div>
-                <div class="field pop-url">
-                  <label for="icon-url">{{ t('layout.icons.url') }}</label>
-                  <input
-                    id="icon-url"
-                    type="url"
-                    inputmode="url"
-                    autocomplete="off"
-                    spellcheck="false"
-                    [placeholder]="placeholderFor(item.platform)"
-                    [ngModel]="item.url"
-                    (ngModelChange)="setIconUrl(openIcon()!, $event)"
-                  />
-                </div>
-                <div class="pop-actions">
-                  <button type="button" class="chip ghost" (click)="removeIcon(openIcon()!)">{{ t('common.remove') }}</button>
-                  <button type="button" class="chip" (click)="closePop()">{{ t('common.done') }}</button>
-                </div>
-              }
-            </div>
-
-            <div class="duo-colors">
-              <label class="color-chip">
-                <span class="dot" [style.background]="layout().icons.background"></span>
-                <span>{{ t('layout.icons.bg') }}</span>
-                <input type="color" [value]="iconBgHex()" (input)="patchIcons({ background: $any($event.target).value.toUpperCase() })" />
-              </label>
-              <label class="color-chip">
-                <span class="dot" [style.background]="layout().icons.fill"></span>
-                <span>{{ t('layout.icons.fill') }}</span>
-                <input type="color" [value]="layout().icons.fill" (input)="patchIcons({ fill: upper($any($event.target).value) })" />
-              </label>
-            </div>
-            @if (layout().icons.items.length > 0) {
-              <div class="chips shape-chips" role="radiogroup" [attr.aria-label]="t('layout.icons.shape')">
-                @for (shape of shapes; track shape) {
-                  <button
-                    type="button"
-                    role="radio"
-                    class="chip"
-                    [class.on]="layout().icons.shape === shape"
-                    [attr.aria-checked]="layout().icons.shape === shape"
-                    (click)="patchIcons({ shape })"
-                  >
-                    {{ t('layout.shape.' + shape) }}
-                  </button>
-                }
-              </div>
-              <div class="chips extra-chips">
+            <div class="chips shape-chips" role="radiogroup" [attr.aria-label]="t('layout.icons.shape')">
+              @for (shape of shapes; track shape) {
                 <button
                   type="button"
-                  class="chip toggle"
-                  [class.on]="layout().icons.outline"
-                  [attr.aria-pressed]="layout().icons.outline"
-                  (click)="toggleOutline()"
+                  role="radio"
+                  class="chip"
+                  [class.on]="layout().icons.shape === shape"
+                  [attr.aria-checked]="layout().icons.shape === shape"
+                  (click)="patchIcons({ shape })"
                 >
-                  {{ t('layout.icons.outline') }}
+                  {{ t('layout.shape.' + shape) }}
                 </button>
-                <button
-                  type="button"
-                  class="chip toggle"
-                  [class.on]="glassOn()"
-                  [attr.aria-pressed]="glassOn()"
-                  (click)="toggleGlass()"
-                >
-                  {{ t('layout.icons.glass') }}
-                </button>
-              </div>
-            }
+              }
+            </div>
+            <div class="chips extra-chips">
+              <button
+                type="button"
+                class="chip toggle"
+                [class.on]="layout().icons.outline"
+                [attr.aria-pressed]="layout().icons.outline"
+                (click)="toggleOutline()"
+              >
+                {{ t('layout.icons.outline') }}
+              </button>
+              <button
+                type="button"
+                class="chip toggle"
+                [class.on]="glassOn()"
+                [attr.aria-pressed]="glassOn()"
+                (click)="toggleGlass()"
+              >
+                {{ t('layout.icons.glass') }}
+              </button>
+            </div>
           </section>
           }
         </div>
@@ -412,7 +312,6 @@ export class LayoutStudio {
   readonly backgroundChange = output<PageBackground>();
   readonly generate = output<MediaSlot>();
 
-  private readonly popRef = viewChild<ElementRef<HTMLElement>>('pop');
   readonly i18n = inject(I18nService);
   readonly t = this.i18n.t;
 
@@ -421,19 +320,8 @@ export class LayoutStudio {
   readonly shapes = ICON_SHAPES;
   readonly sources = SLOT_SOURCES;
   readonly platforms = PLATFORM_LIST;
-  readonly maxIcons = MAX_ICONS;
 
   readonly openSlot = signal<string | null>(null);
-  readonly openIcon = signal<number | null>(null);
-  private readonly document = inject(DOCUMENT);
-  readonly popX = signal(0);
-  readonly popY = signal(0);
-  readonly popAbove = signal(false);
-  private anchor: DOMRect | null = null;
-  readonly openItem = computed(() => {
-    const index = this.openIcon();
-    return index === null ? null : (this.layout().icons.items[index] ?? null);
-  });
 
   constructor() {
     effect(() => {
@@ -504,92 +392,6 @@ export class LayoutStudio {
 
   toggleSlot(id: string): void {
     this.openSlot.update((current) => (current === id ? null : id));
-  }
-
-  toggleIcon(index: number, event: MouseEvent): void {
-    if (this.openIcon() === index) {
-      this.closePop();
-      return;
-    }
-    this.anchorPop(event);
-    this.openIcon.set(index);
-    this.showPop();
-  }
-
-  addIcon(event: MouseEvent): void {
-    const items = [...this.layout().icons.items, { platform: 'INSTAGRAM' as Platform, url: '' }];
-    this.patchIcons({ items });
-    this.anchorPop(event);
-    this.openIcon.set(items.length - 1);
-    this.showPop();
-  }
-
-  closePop(): void {
-    this.openIcon.set(null);
-    const pop = this.popRef()?.nativeElement;
-    try {
-      if (pop?.matches(':popover-open')) pop.hidePopover();
-    } catch {
-      return;
-    }
-  }
-
-  onPopToggle(event: Event): void {
-    if ((event as ToggleEvent).newState === 'closed') this.openIcon.set(null);
-  }
-
-  private anchorPop(event: MouseEvent): void {
-    const target = event.currentTarget as HTMLElement | null;
-    if (!target) return;
-    this.anchor = target.getBoundingClientRect();
-    this.placePop();
-  }
-
-  private placePop(): void {
-    const anchor = this.anchor;
-    if (!anchor) return;
-    const view = this.document.defaultView;
-    if (!view) return;
-    const pop = this.popRef()?.nativeElement;
-    const lugar = placeAbove(
-      anchor,
-      pop?.offsetWidth || POP_W,
-      pop?.offsetHeight || POP_H,
-      view.innerWidth,
-      view.innerHeight,
-    );
-    this.popAbove.set(lugar.above);
-    this.popX.set(lugar.x);
-    this.popY.set(lugar.y);
-  }
-
-  private showPop(): void {
-    const pop = this.popRef()?.nativeElement;
-    try {
-      if (pop && !pop.matches(':popover-open')) pop.showPopover();
-    } catch {
-      return;
-    }
-    this.document.defaultView?.requestAnimationFrame(() => this.placePop());
-  }
-
-  setIconPlatform(index: number, platform: Platform): void {
-    const items = this.layout().icons.items.map((item, i) => (i === index ? { ...item, platform } : item));
-    this.patchIcons({ items });
-  }
-
-  setIconUrl(index: number, url: string): void {
-    const items = this.layout().icons.items.map((item, i) => (i === index ? { ...item, url } : item));
-    this.patchIcons({ items });
-  }
-
-  removeIcon(index: number): void {
-    this.closePop();
-    this.patchIcons({ items: this.layout().icons.items.filter((_, i) => i !== index) });
-  }
-
-  placeholderFor(platform: Platform): string {
-    return PLATFORM_LIST.find((item) => item.key === platform)?.urlTemplate?.replace('{handle}', 'usuario') ?? 'https://';
   }
 
   patchSlot(id: string, part: Partial<MediaSlot>): void {

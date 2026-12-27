@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SocialCoverService } from '../social/social-cover.service.js';
+import { socialIconSelect } from '../profiles/profiles.service.js';
 import { USERNAME_PATTERN } from '../common/utils/username.js';
 import { normalizeGclid } from './gclid.js';
 
@@ -35,6 +36,7 @@ export class PublicService {
         background: true,
         layout: true,
         isPublished: true,
+        socialIcons: { select: socialIconSelect, orderBy: { position: 'asc' } },
         links: {
           where: { isActive: true },
           orderBy: { position: 'asc' },

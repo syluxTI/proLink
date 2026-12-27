@@ -57,9 +57,9 @@ export interface LinkEditorResult {
     <div class="scrim" (click)="tapClose()"></div>
 
     @if (!link()) {
-      <div class="layer" [class.behind]="stacked()" (click)="tapClose()">
+      <div class="layer">
         <div class="sheet picker" [class.stacked]="stacked()" role="dialog" aria-modal="true" [attr.aria-label]="t('linkEditor.aria.add')" [attr.inert]="stacked() ? '' : null">
-          <header class="handle">
+          <header class="handle" (pointerdown)="handleDown($event)" (pointermove)="handleMove($event)" (pointerup)="handleUp($event)" (pointercancel)="handleUp($event)">
             <span class="grabber" aria-hidden="true"></span>
           </header>
           <h2>{{ t('linkEditor.chooseTitle') }}</h2>
@@ -77,11 +77,12 @@ export interface LinkEditorResult {
 
     @if (platform(); as current) {
       <div class="layer front">
+        <div class="back-scrim" (click)="tapClose()" aria-hidden="true"></div>
         <div class="sheet form-sheet" role="dialog" aria-modal="true" [attr.aria-label]="t(link() ? 'linkEditor.aria.edit' : 'linkEditor.aria.add')">
-          <header class="handle">
-            <span class="grabber" aria-hidden="true"></span>
-          </header>
-          <form (ngSubmit)="submit()" class="form">
+          <div class="topbar" (pointerdown)="handleDown($event)" (pointermove)="handleMove($event)" (pointerup)="handleUp($event)" (pointercancel)="handleUp($event)">
+            <header class="handle">
+              <span class="grabber" aria-hidden="true"></span>
+            </header>
             <div class="head">
               @if (!link()) {
                 <button type="button" class="back" (click)="tapBack()" [attr.aria-label]="t('linkEditor.backToList')">‹</button>
@@ -92,7 +93,8 @@ export interface LinkEditorResult {
                 <p class="muted small">{{ t(link() ? 'linkEditor.subtitleEdit' : 'linkEditor.subtitleNew') }}</p>
               </div>
             </div>
-
+          </div>
+          <form (ngSubmit)="submit()" class="form">
             @if (meta().acceptsHandle) {
               <div class="field">
                 <label for="le-handle">{{ handleLabel() }}</label>
@@ -222,6 +224,21 @@ export class LinkEditor {
     return this.host.nativeElement.querySelector('.sheet.picker');
   }
 
+  handleDown(event: PointerEvent): void {
+    event.stopPropagation();
+    this.drag.handleDown(event);
+  }
+
+  handleMove(event: PointerEvent): void {
+    event.stopPropagation();
+    this.drag.move(event);
+  }
+
+  handleUp(event: PointerEvent): void {
+    event.stopPropagation();
+    this.drag.up(event);
+  }
+
   tapClose(): void {
     if (this.drag.swallowedClick()) return;
     this.closeTop();
@@ -297,7 +314,7 @@ export class LinkEditor {
           utils.set(items, { opacity: 0 });
           animate(items, { opacity: [0, 1], scale: [0.7, 1], delay: stagger(18, { grid: [5, 5], from: 'first' }), duration: 500, ease: 'outBack' });
         } else {
-          const fields = root.querySelectorAll('.form > *');
+          const fields = root.querySelectorAll('.head, .form > *');
           if (fields.length === 0) return;
           utils.set(fields, { opacity: 0 });
           animate(fields, { opacity: [0, 1], translateY: [12, 0], delay: stagger(50), duration: 450, ease: 'outCubic' });

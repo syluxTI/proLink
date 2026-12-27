@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
 import { ProfilesModule } from './profiles/profiles.module.js';
 import { LinksModule } from './links/links.module.js';
+import { SocialIconsModule } from './social-icons/social-icons.module.js';
 import { PublicModule } from './public/public.module.js';
 import { UploadsModule } from './uploads/uploads.module.js';
 import { StorageModule } from './storage/storage.module.js';
@@ -45,6 +46,7 @@ import { TokenService } from './auth/token.service.js';
     UsersModule,
     ProfilesModule,
     LinksModule,
+    SocialIconsModule,
     PublicModule,
     StorageModule,
     UploadsModule,

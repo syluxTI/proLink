@@ -93,8 +93,18 @@
   display: grid;
   place-items: center;
   cursor: pointer;
-  color: var(--brand);
-  background: rgba(var(--fg-rgb), 0.1);
+  color: var(--accent-contrast);
+  background: var(--text);
+  box-shadow: var(--edge-soft);
+  transition: opacity 0.3s var(--ease), transform 0.35s var(--ease);
+
+  &:hover {
+    opacity: 0.84;
+  }
+
+  &:active {
+    transform: scale(0.94);
+  }
 
   svg {
     width: 17px;

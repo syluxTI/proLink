@@ -12,7 +12,7 @@ import { ImagePicker } from '../../shared/image-picker/image-picker';
 import { LiquidRange } from '../../shared/liquid-range/liquid-range';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import type { Link, Profile, Theme } from '../../core/api/api.types';
+import type { Link, Profile, SavedSocialIcon, Theme } from '../../core/api/api.types';
 import { ApiErrorService } from '../../core/api/api-errors';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { LocalizedRoutes } from '../../core/i18n/localized-routes';
@@ -37,7 +37,6 @@ import { QuickPeek } from './quick-peek/quick-peek';
 import { PremiumGate } from '../../shared/premium-gate/premium-gate';
 import { InstallPrompt } from '../../shared/install-prompt/install-prompt';
 import { AccountCard } from './account-card/account-card';
-import { PageTheme } from './page-theme/page-theme';
 import { ProfileSection } from './profile-section/profile-section';
 import { MediaGallery } from './gallery/gallery';
 import { TrailerSheet } from './trailer-sheet/trailer-sheet';
@@ -73,7 +72,7 @@ const ANGLE_STYLES: BackgroundStyle[] = ['GRADIENT', 'DUOTONE', 'WAVES', 'OPART'
 @Component({
   selector: 'app-dashboard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, TopNav, Texture, DeviceFrame, BioScreen, PlatformIcon, LinkEditor, CdkDropList, CdkDrag, CdkDragHandle, CountUpDirective, MagneticDirective, TiltDirective, AuroraScene, TrailerSheet, BioBackground, ImagePicker, LiquidRange, LayoutStudio, ModelPicker, VisualGuide, AccentPicker, AccountCard, PageTheme, QuickPeek, ProfileSection, MediaGallery, PremiumGate, InstallPrompt],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, TopNav, Texture, DeviceFrame, BioScreen, PlatformIcon, LinkEditor, CdkDropList, CdkDrag, CdkDragHandle, CountUpDirective, MagneticDirective, TiltDirective, AuroraScene, TrailerSheet, BioBackground, ImagePicker, LiquidRange, LayoutStudio, ModelPicker, VisualGuide, AccentPicker, AccountCard, QuickPeek, ProfileSection, MediaGallery, PremiumGate, InstallPrompt],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
@@ -100,11 +99,6 @@ export class Dashboard {
   readonly urls = inject(LocalizedRoutes);
   readonly t = this.i18n.t;
 
-  readonly themes: { value: Theme; labelKey: string }[] = [
-    { value: 'SYSTEM', labelKey: 'theme.auto' },
-    { value: 'LIGHT', labelKey: 'theme.light' },
-    { value: 'DARK', labelKey: 'theme.dark' },
-  ];
   readonly maxImageSize = computed(() => this.i18n.formatBytes(MAX_UPLOAD_BYTES));
 
   readonly profile = signal<Profile | null>(null);
@@ -127,7 +121,6 @@ export class Dashboard {
   readonly profileView = signal(false);
   readonly profileTab = signal<'perfil' | 'planos'>('perfil');
   readonly previewOpen = signal(false);
-  readonly studioOpen = signal(false);
   readonly entered = signal(false);
   readonly editorOpen = signal(false);
   readonly editingLink = signal<Link | null>(null);
@@ -216,6 +209,7 @@ export class Dashboard {
   private pendingHype: Link | null = null;
   readonly background = signal<PageBackground>(defaultBackground('#0066FF'));
   readonly layout = signal<PageLayout>(defaultLayout('#0066FF'));
+  readonly socialIcons = signal<SavedSocialIcon[]>([]);
   readonly focusSlot = signal<string | null>(null);
   readonly guideOpen = signal(false);
   readonly activeModel = signal<string | null>(null);
@@ -280,6 +274,7 @@ export class Dashboard {
     accentColor: this.accentColor(),
     background: this.background(),
     layout: this.layout(),
+    socialIcons: this.socialIcons(),
     links: this.links()
       .filter((l) => l.isActive)
       .map((l) => ({
@@ -397,7 +392,15 @@ export class Dashboard {
     this.tasteNotes.set(profile.tasteNotes ?? '');
     this.background.set(profile.background ?? defaultBackground(profile.accentColor));
     this.layout.set(normalizeLayout(profile.layout, profile.accentColor));
+    this.socialIcons.set(profile.socialIcons ?? []);
     this.auth.patchUser({ hasProfile: true, username: profile.username });
+  }
+
+  private revertVisuals(): void {
+    const saved = this.profile();
+    if (!saved) return;
+    this.layout.set(normalizeLayout(saved.layout, saved.accentColor));
+    this.background.set(saved.background ?? defaultBackground(saved.accentColor));
   }
 
   private scheduleProfileSave(delay = PROFILE_SAVE_MS): void {
@@ -443,6 +446,7 @@ export class Dashboard {
       }
       this.saveRetries = 0;
       this.saveError.set(this.errors.message(error, 'dashboard.profile.saveError'));
+      if (status === 403) this.revertVisuals();
     } finally {
       this.lastSaveAt = Date.now();
       this.saving.set(false);
@@ -647,11 +651,6 @@ export class Dashboard {
       }
     }
     await this.copyUrl();
-  }
-
-  setPageTheme(value: Theme): void {
-    if (this.theme() === value) return;
-    this.theme.set(value);
   }
 
   setBackgroundStyle(style: BackgroundStyle): void {

@@ -64,6 +64,17 @@ export class SheetDrag {
     return fresh;
   }
 
+  handleDown(event: PointerEvent): void {
+    if (this.armed || this.active || event.button > 0) return;
+    if (this.options.reducedMotion?.()) return;
+    const origin = event.target as Element | null;
+    if (origin?.closest?.(INTERACTIVE)) return;
+    const sheet = this.options.sheet();
+    if (!sheet) return;
+    this.prime(sheet, event);
+    this.engage(event);
+  }
+
   down(event: PointerEvent): void {
     if (this.armed || this.active || event.button > 0) return;
     if (this.options.reducedMotion?.()) return;
@@ -73,6 +84,13 @@ export class SheetDrag {
     const sheet = this.options.sheet();
     if (!sheet) return;
 
+    this.prime(sheet, event);
+
+    if (this.options.anywhere) this.watch();
+    else this.engage(event);
+  }
+
+  private prime(sheet: HTMLElement, event: PointerEvent): void {
     this.node = sheet;
     this.armed = true;
     this.active = false;
@@ -83,9 +101,6 @@ export class SheetDrag {
     this.lastY = event.clientY;
     this.lastAt = performance.now();
     this.height = Math.max(1, sheet.getBoundingClientRect().height);
-
-    if (this.options.anywhere) this.watch();
-    else this.engage(event);
   }
 
   private watch(): void {
