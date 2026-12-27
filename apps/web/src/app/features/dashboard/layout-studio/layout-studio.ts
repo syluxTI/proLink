@@ -205,7 +205,7 @@ const SOLID_BG = '#FFFFFF';
                             [attr.aria-label]="platform.name"
                             (click)="patchSlot(slot.id, { platform: platform.key })"
                           >
-                            <app-platform-icon [platform]="platform.key" [size]="30" />
+                            <app-platform-icon [platform]="platform.key" [size]="42" />
                           </button>
                         }
                       </div>

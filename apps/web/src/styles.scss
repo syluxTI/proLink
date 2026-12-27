@@ -587,7 +587,7 @@ img {
 }
 
 .liquid-glass.rich {
-  --lg-tint: #ffffffc9;
+  --lg-tint: #ffffffa3 !important;
   box-shadow:
     inset 0 1px 0 var(--lg-spec),
     inset 0 -1px 1px rgba(255, 255, 255, 0.14),
