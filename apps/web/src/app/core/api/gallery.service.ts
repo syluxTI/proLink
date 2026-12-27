@@ -165,6 +165,10 @@ export class GalleryService {
     return URL.createObjectURL(body);
   }
 
+  async remove(id: string): Promise<void> {
+    await firstValueFrom(this.http.delete<void>(`${this.base}/gallery/${encodeURIComponent(id)}`));
+  }
+
   release(url: string | null | undefined): void {
     if (url && url.startsWith('blob:')) URL.revokeObjectURL(url);
   }

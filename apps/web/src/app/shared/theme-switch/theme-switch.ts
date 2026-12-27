@@ -95,7 +95,7 @@ const OPTIONS: Option[] = [
     }
     @media (max-width: 900px) {
       :host {
-        top: 11px;
+        top: calc(11px + var(--safe-top, 0px));
         inset-inline-start: 10px;
       }
       .pill {

@@ -159,6 +159,11 @@ const RING_MS = 1600;
         opacity 0.35s var(--ease),
         border-color 0.4s var(--ease);
     }
+    @media (min-width: 901px) {
+      .bell {
+        color: var(--brand);
+      }
+    }
     .bell:hover {
       transform: translateY(-1px);
       box-shadow: 0 0 0 1px rgba(var(--fg-rgb), 0.28), var(--edge-soft);

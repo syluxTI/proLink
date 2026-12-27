@@ -13,6 +13,7 @@ export interface SheetDragOptions {
   scrim: () => HTMLElement | null;
   close: () => void;
   reducedMotion?: () => boolean;
+  duration?: number;
 }
 
 export class SheetDrag {
@@ -90,9 +91,10 @@ export class SheetDrag {
     }
 
     this.offset = 0;
-    animate(sheet, { translateY: '0%', duration: SHEET_MS, ease: sheetEase });
+    const ms = this.options.duration ?? SHEET_MS;
+    animate(sheet, { translateY: '0%', duration: ms, ease: sheetEase });
     const scrim = this.options.scrim();
-    if (scrim) animate(scrim, { opacity: 1, duration: SHEET_MS, ease: 'outQuad' });
+    if (scrim) animate(scrim, { opacity: 1, duration: ms, ease: 'outQuad' });
   }
 
   private paint(): void {

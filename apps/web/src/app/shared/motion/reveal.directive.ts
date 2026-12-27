@@ -21,8 +21,21 @@ export class RevealDirective {
       const selector = this.revealChildren();
       const targets: Element[] = selector ? Array.from(el.querySelectorAll(selector)) : [el];
       if (targets.length === 0) return;
-      if (this.motion.reducedMotion()) return;
       const gsap = this.motion.gsap;
+      if (this.motion.reducedMotion()) {
+        this.ctx = gsap.context(() => {
+          gsap.set(targets, { opacity: 0 });
+          gsap.to(targets, {
+            opacity: 1,
+            duration: 0.45,
+            delay: this.revealDelay(),
+            stagger: selector ? 0.05 : 0,
+            ease: 'none',
+            scrollTrigger: { trigger: el, start: this.revealStart(), once: true },
+          });
+        });
+        return;
+      }
       this.ctx = gsap.context(() => {
         gsap.set(targets, { opacity: 0, y: this.revealY() });
         gsap.to(targets, {

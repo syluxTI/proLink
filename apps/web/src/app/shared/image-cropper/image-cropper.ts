@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { smartCutout } from '../../core/media/grabcut';
+import { MotionService } from '../../core/motion/motion';
 import { LiquidRange } from '../liquid-range/liquid-range';
+import { PixelWave } from '../motion/pixel-wave';
 
 const MAX_OUTPUT = 1600;
 const MAX_ZOOM = 4;
@@ -10,7 +12,7 @@ const MIN_MELT_MS = 1200;
 @Component({
   selector: 'app-image-cropper',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LiquidRange],
+  imports: [LiquidRange, PixelWave],
   host: { popover: 'manual', '(window:keydown.escape)': 'cancel.emit()' },
   template: `
     <div class="scrim" (click)="cancel.emit()"></div>
@@ -23,7 +25,9 @@ const MIN_MELT_MS = 1200;
       <div
         class="viewport"
         [class.round]="round()"
-        [style.aspect-ratio]="aspect()"
+        [class.fluid]="fluid()"
+        [style.aspect-ratio]="shownAspect()"
+        [style.--shot]="shownAspect()"
         #viewport
         (pointerdown)="grab($event)"
         (pointermove)="drag($event)"
@@ -42,6 +46,10 @@ const MIN_MELT_MS = 1200;
           />
         }
         <span class="frame" aria-hidden="true"></span>
+
+        @if (filtering()) {
+          <app-pixel-wave (done)="finishFilter()" />
+        }
 
         @if (working()) {
           <span class="melt" aria-hidden="true">
@@ -79,9 +87,9 @@ const MIN_MELT_MS = 1200;
         />
       </div>
 
-      <div class="actions">
+      <div class="actions" [class.gone]="filtering()" [attr.aria-hidden]="filtering() ? 'true' : null" [attr.inert]="filtering() ? '' : null">
         <button type="button" class="btn btn-ghost" (click)="cancel.emit()">{{ t('common.cancel') }}</button>
-        <button type="button" class="btn btn-primary" (click)="apply()" [disabled]="!loaded() || working()">
+        <button type="button" class="btn btn-primary" (click)="apply()" [disabled]="!loaded() || working() || filtering()">
           {{ working() ? t('cropper.working') : t('cropper.apply') }}
         </button>
       </div>
@@ -311,6 +319,21 @@ const MIN_MELT_MS = 1200;
       display: flex;
       justify-content: flex-end;
       gap: 8px;
+      transition: opacity 0.28s var(--ease), transform 0.28s var(--ease);
+    }
+    .actions.gone {
+      opacity: 0;
+      transform: translateY(6px);
+      pointer-events: none;
+    }
+    .viewport.fluid {
+      width: min(100%, calc(50svh * var(--shot, 1)));
+      margin-inline: auto;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .actions {
+        transition: none;
+      }
     }
     @media (max-width: 480px) {
       .sheet {
@@ -337,8 +360,16 @@ export class ImageCropper {
   readonly round = input(false);
   readonly cutout = input(false);
   readonly working = signal(false);
+  readonly filtering = signal(false);
   readonly confirm = output<Blob>();
   readonly cancel = output<void>();
+
+  private readonly motion = inject(MotionService);
+  private readonly shotAspect = signal<number | null>(null);
+  readonly fluid = computed(() => this.motion.compact() && !this.round());
+  readonly shownAspect = computed(() => (this.fluid() ? (this.shotAspect() ?? this.aspect()) : this.aspect()));
+  private filtered: Blob | null = null;
+  private waveDone = false;
 
   readonly maxZoom = MAX_ZOOM;
   readonly src = computed(() => URL.createObjectURL(this.file()));
@@ -359,6 +390,12 @@ export class ImageCropper {
 
   ready(event: Event): void {
     const img = event.target as HTMLImageElement;
+    if (!img.naturalWidth || !img.naturalHeight) return;
+    if (this.fluid()) this.shotAspect.set(img.naturalWidth / img.naturalHeight);
+    requestAnimationFrame(() => this.fit(img));
+  }
+
+  private fit(img: HTMLImageElement): void {
     const box = this.viewportRef()?.nativeElement.getBoundingClientRect();
     if (!box) return;
     this.base = Math.max(1, box.height / (box.width * (img.naturalHeight / img.naturalWidth)));
@@ -417,7 +454,10 @@ export class ImageCropper {
   async apply(): Promise<void> {
     const box = this.viewportRef()?.nativeElement.getBoundingClientRect();
     const img = this.imageRef()?.nativeElement;
-    if (!box || !img || this.working()) return;
+    if (!box || !img || this.working() || this.filtering()) return;
+
+    const animated = this.fluid() && !this.cutout() && !this.motion.reducedMotion();
+    if (animated) this.filtering.set(true);
 
     const pxPerSource = (box.width * this.scale()) / img.naturalWidth;
     const sw = box.width / pxPerSource;
@@ -430,15 +470,26 @@ export class ImageCropper {
     canvas.width = Math.round(sw * ratio);
     canvas.height = Math.round(sh * ratio);
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    if (!ctx) {
+      this.filtering.set(false);
+      return;
+    }
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
     const cropped = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-    if (!cropped) return;
+    if (!cropped) {
+      this.filtering.set(false);
+      return;
+    }
 
     if (!this.cutout()) {
-      this.confirm.emit(cropped);
+      if (!animated) {
+        this.confirm.emit(cropped);
+        return;
+      }
+      this.filtered = cropped;
+      this.settle();
       return;
     }
 
@@ -454,6 +505,20 @@ export class ImageCropper {
     const spent = Date.now() - started;
     if (spent < MIN_MELT_MS) await new Promise((resolve) => setTimeout(resolve, MIN_MELT_MS - spent));
     this.working.set(false);
+    this.confirm.emit(output);
+  }
+
+  finishFilter(): void {
+    this.waveDone = true;
+    this.settle();
+  }
+
+  private settle(): void {
+    const output = this.filtered;
+    if (!this.waveDone || !output) return;
+    this.filtered = null;
+    this.waveDone = false;
+    this.filtering.set(false);
     this.confirm.emit(output);
   }
 }

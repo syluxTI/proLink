@@ -18,3 +18,4 @@ export {
   thumbnailKeyFor,
 } from './storage.keys.js';
 export type { MediaKindName } from './storage.keys.js';
+export { IMAGE_URL_MESSAGE, IMAGE_URL_PATTERN, MEDIA_URL_MESSAGE, MEDIA_URL_PATTERN } from './media-url.js';

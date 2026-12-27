@@ -252,6 +252,7 @@
 
   function shouldShow() {
     if (window.__RENDER_ROUTE__) return false;
+    if (isDesktop()) return false;
     if (installed()) return true;
     if (!isAppRoute()) return false;
     try {
@@ -259,6 +260,10 @@
     } catch (error) {
       return true;
     }
+  }
+
+  function isDesktop() {
+    return media('(min-width: 901px)') && media('(pointer: fine)');
   }
 
   function installed() {

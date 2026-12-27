@@ -20,7 +20,9 @@
   border-radius: 50%;
   object-fit: cover;
   flex: 0 0 auto;
-  box-shadow: var(--edge-soft), inset 0 1px 0 rgba(255, 255, 0.4);
+  box-shadow:
+    0 0 0 2px var(--brand),
+    0 6px 18px color-mix(in srgb, var(--brand) 38%, transparent);
   
 }
 
@@ -83,7 +85,7 @@
   position: absolute;
   inset: -4px;
   border-radius: 50%;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 70%, transparent);
   opacity: 0;
   transition: opacity 0.4s var(--ease);
 }

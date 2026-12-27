@@ -79,8 +79,9 @@
 }
 
 .badge.trial {
-  box-shadow: 0 0 0 1px rgba(154, 107, 18, 0.5), var(--edge-soft);
-  color: var(--warn);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 55%, transparent), var(--edge-soft);
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
 }
 
 .credit-value {
@@ -104,6 +105,65 @@
     border-radius: 999px;
     background: linear-gradient(90deg, rgba(var(--fg-rgb), 0.45), var(--text));
     transition: width 0.8s var(--ease);
+  }
+}
+
+.trial-track {
+  position: relative;
+  width: 100%;
+  padding-top: 26px;
+}
+
+.bar.trial {
+  height: 7px;
+
+  i {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--brand) 30%, var(--ground)), var(--brand));
+  }
+}
+
+.trial-tip {
+  position: absolute;
+  top: 0;
+  inset-inline-start: clamp(0%, var(--pos, 0%), 100%);
+  transform: translateX(-50%);
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 14%, var(--surface-solid));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 40%, transparent), var(--edge-soft);
+  transition: inset-inline-start 0.8s var(--ease);
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    inset-inline-start: 50%;
+    width: 2px;
+    height: 7px;
+    transform: translateX(-50%);
+    background: color-mix(in srgb, var(--brand) 55%, transparent);
+  }
+
+  &.start {
+    transform: none;
+
+    &::after {
+      inset-inline-start: 7px;
+    }
+  }
+
+  &.end {
+    transform: translateX(-100%);
+
+    &::after {
+      inset-inline-start: auto;
+      inset-inline-end: 7px;
+    }
   }
 }
 
@@ -162,8 +222,8 @@
   width: 46px;
   height: 46px;
   border-radius: 999px;
-  color: #ff9f0a;
-  background: rgba(255, 159, 10, 0.16);
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 16%, transparent);
   box-shadow: var(--edge-soft);
 
   svg {

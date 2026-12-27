@@ -48,6 +48,7 @@ import type { PagePreset } from '../../core/layout/page-presets';
 import { ThemeService } from '../../core/theme/theme';
 import { ACCENT_SWATCHES, AccentIntent, type AccentHost } from '../../core/ui/accent.intent';
 import { DashboardShellIntent, type DashboardShellHost } from '../../core/ui/dashboard-shell.intent';
+import { BrandAccent } from '../../core/ui/brand-accent';
 import { ProfileViewIntent } from '../../core/ui/profile-view.intent';
 
 type DeckKey = 'redes' | 'perfil' | 'galeria' | 'visual';
@@ -62,6 +63,11 @@ type CanvasLayer = 'texto' | 'imagem' | 'icones' | 'fundos';
 
 const COPIED_MS = 1800;
 const STUDIO_SCROLL_OFFSET = 118;
+const SLOTS_REVEAL_MS = 260;
+const PROFILE_SAVE_MS = 600;
+const PROFILE_MIN_GAP_MS = 1500;
+const PROFILE_RETRY_MS = 2500;
+const PROFILE_MAX_RETRIES = 3;
 const ANGLE_STYLES: BackgroundStyle[] = ['GRADIENT', 'DUOTONE', 'WAVES', 'OPART', 'GLASS', 'GRAIN', 'HALFTONE', 'KRAFT', 'AURORA', 'GRID', 'LOWPOLY', 'ISOMETRIC'];
 
 @Component({
@@ -87,6 +93,7 @@ export class Dashboard {
   private readonly profileViewIntent = inject(ProfileViewIntent);
   private readonly shellIntent = inject(DashboardShellIntent);
   private readonly accentIntent = inject(AccentIntent);
+  private readonly brand = inject(BrandAccent);
   private readonly errors = inject(ApiErrorService);
   private readonly platformText = inject(PlatformTextService);
   readonly i18n = inject(I18nService);
@@ -168,11 +175,11 @@ export class Dashboard {
   ];
 
   readonly canvasLayer = signal<CanvasLayer>('texto');
-  readonly canvasLayers: { id: CanvasLayer; labelKey: string; icon: string }[] = [
+  readonly canvasLayers: { id: CanvasLayer; labelKey: string; icon?: string; text?: string }[] = [
     {
       id: 'texto',
       labelKey: 'layout.title.title',
-      icon: 'M11.02 4.86a1.06 1.06 0 011.96 0l5.2 13.3a1.06 1.06 0 01-1.97.77l-1.23-3.14H9.02l-1.23 3.14a1.06 1.06 0 01-1.97-.77l5.2-13.3zM12 8.3l-2.15 5.49h4.3L12 8.3z',
+      text: 'Aa',
     },
     {
       id: 'imagem',
@@ -182,16 +189,18 @@ export class Dashboard {
     {
       id: 'icones',
       labelKey: 'layout.slots.title',
-      icon: 'M5 4h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2zm0 2v12h14V6H5zm4 4.4a1.5 1.5 0 100-3 1.5 1.5 0 000 3zm6 0a1.5 1.5 0 100-3 1.5 1.5 0 000 3zm-6 6.2a1.5 1.5 0 100-3 1.5 1.5 0 000 3zm6 0a1.5 1.5 0 100-3 1.5 1.5 0 000 3z',
+      icon: 'M12 2Q12 12 22 12 12 12 12 22 12 12 2 12 12 12 12 2z',
     },
     {
       id: 'fundos',
       labelKey: 'dashboard.profile.background',
-      icon: 'M9 3.6h9.4a2 2 0 012 2V15a2 2 0 01-2 2H9a2 2 0 01-2-2V5.6a2 2 0 012-2zm.1 1.9a.1.1 0 00-.1.1V15c0 .06.04.1.1.1h9.2a.1.1 0 00.1-.1V5.6a.1.1 0 00-.1-.1H9.1zM4.6 7.4a.95.95 0 01.95.95v9.1c0 .5.4.9.9.9h8.3a.95.95 0 110 1.9H6.4a2.75 2.75 0 01-2.75-2.75V8.35A.95.95 0 014.6 7.4z',
+      icon: 'M17.6 3.1a2.4 2.4 0 013.3 3.3l-6.6 6.6-3.3-3.3 6.6-6.6zM9.9 10.8l3.3 3.3-4.2 4.2a5 5 0 01-3.1 1.4l-2 .2a1 1 0 01-1.1-1.1l.2-2a5 5 0 011.4-3.1l5.5-2.9z',
     },
   ];
 
   readonly canvasIndex = computed(() => Math.max(0, this.canvasLayers.findIndex((item) => item.id === this.canvasLayer())));
+  readonly canvasLifted = computed(() => this.canvasLayer() === 'icones' && this.compact());
+  private layerBeforeSlots: CanvasLayer = 'texto';
   readonly dock = computed<DockKey>(() => {
     if (this.tab() === 'telas') return 'telas';
     return this.deck() === 'galeria' ? 'galeria' : 'analises';
@@ -220,8 +229,28 @@ export class Dashboard {
   });
   readonly backgroundPresets = BACKGROUND_PRESETS;
   private layoutTimer: ReturnType<typeof setTimeout> | null = null;
+  private profileTimer: ReturnType<typeof setTimeout> | null = null;
+  private saveQueued = false;
+  private lastSaveAt = 0;
+  private saveRetries = 0;
   private openProfileOnLoad = false;
   private swapping = false;
+
+  private readonly profileDraft = computed(() =>
+    JSON.stringify([
+      this.username().trim().toLowerCase(),
+      this.displayName().trim(),
+      this.headline().trim(),
+      this.bio().trim(),
+      this.avatarUrl().trim(),
+      this.accentColor(),
+      this.theme(),
+      this.isPublished(),
+      this.tasteNotes().trim(),
+      this.background(),
+      this.layout(),
+    ]),
+  );
 
   readonly dirty = computed(() => {
     const p = this.profile();
@@ -237,7 +266,7 @@ export class Dashboard {
       this.isPublished() !== p.isPublished ||
       this.tasteNotes().trim() !== (p.tasteNotes ?? '') ||
       JSON.stringify(this.background()) !== JSON.stringify(p.background ?? defaultBackground(p.accentColor)) ||
-      JSON.stringify(this.layout()) !== JSON.stringify(p.layout ?? defaultLayout(p.accentColor))
+      JSON.stringify(this.layout()) !== JSON.stringify(normalizeLayout(p.layout, p.accentColor))
     );
   });
 
@@ -293,6 +322,16 @@ export class Dashboard {
       if (!this.profileViewIntent.requested()) return;
       this.profileViewIntent.consume();
       void this.setProfileView(true);
+    });
+    effect(() => this.brand.set(this.accentColor()));
+    effect(() => {
+      this.profileDraft();
+      if (!this.profile() || !this.dirty()) return;
+      this.scheduleProfileSave();
+    });
+    destroyRef.onDestroy(() => {
+      if (this.profileTimer) clearTimeout(this.profileTimer);
+      if (this.layoutTimer) clearTimeout(this.layoutTimer);
     });
     void this.load();
     this.linksApi
@@ -361,8 +400,18 @@ export class Dashboard {
     this.auth.patchUser({ hasProfile: true, username: profile.username });
   }
 
+  private scheduleProfileSave(delay = PROFILE_SAVE_MS): void {
+    if (this.profileTimer) clearTimeout(this.profileTimer);
+    const wait = Math.max(delay, PROFILE_MIN_GAP_MS - (Date.now() - this.lastSaveAt));
+    this.profileTimer = setTimeout(() => void this.saveProfile(), wait);
+  }
+
   async saveProfile(): Promise<void> {
-    if (!this.dirty() || this.saving()) return;
+    if (!this.dirty()) return;
+    if (this.saving()) {
+      this.saveQueued = true;
+      return;
+    }
     this.saving.set(true);
     this.saveError.set(null);
     try {
@@ -380,17 +429,28 @@ export class Dashboard {
         layout: this.layout(),
       });
       this.applyProfile(updated);
-      this.toast.success(this.t('dashboard.profile.saved'));
+      this.saveRetries = 0;
+      this.saveError.set(null);
     } catch (error) {
+      const status = (error as { status?: number }).status ?? 0;
+      const transitorio = status === 429 || status === 0 || status >= 500;
+      if (transitorio && this.saveRetries < PROFILE_MAX_RETRIES) {
+        this.saveRetries += 1;
+        this.saving.set(false);
+        this.lastSaveAt = Date.now();
+        this.scheduleProfileSave(PROFILE_RETRY_MS * this.saveRetries);
+        return;
+      }
+      this.saveRetries = 0;
       this.saveError.set(this.errors.message(error, 'dashboard.profile.saveError'));
     } finally {
+      this.lastSaveAt = Date.now();
       this.saving.set(false);
+      if (this.saveQueued && this.saveRetries === 0) {
+        this.saveQueued = false;
+        this.scheduleProfileSave();
+      }
     }
-  }
-
-  discard(): void {
-    const profile = this.profile();
-    if (profile) this.applyProfile(profile);
   }
 
   toggleProfileView(): void {
@@ -592,7 +652,6 @@ export class Dashboard {
   setPageTheme(value: Theme): void {
     if (this.theme() === value) return;
     this.theme.set(value);
-    void this.saveProfile();
   }
 
   setBackgroundStyle(style: BackgroundStyle): void {
@@ -739,12 +798,40 @@ export class Dashboard {
     return { ...this.background(), style, imageUrl: style === 'IMAGE' ? this.background().imageUrl : null };
   }
 
+  pickCanvas(layer: CanvasLayer): void {
+    if (layer === 'icones' && !this.canvasLifted()) this.layerBeforeSlots = this.canvasLayer();
+    this.canvasLayer.set(layer);
+  }
+
+  closeLifted(): void {
+    this.focusSlot.set(null);
+    this.canvasLayer.set(this.layerBeforeSlots === 'icones' ? 'texto' : this.layerBeforeSlots);
+  }
+
   onSlotPick(slot: MediaSlot): void {
-    if (!this.editMode()) this.toggleEdit();
-    this.canvasLayer.set('icones');
     this.focusSlot.set(null);
     this.focusSlot.set(slot.id);
+    if (!this.compact()) {
+      this.setDeck('visual');
+      afterNextRender(() => this.revealSlots(), { injector: this.injector });
+      return;
+    }
+    if (!this.editMode()) this.toggleEdit();
+    this.pickCanvas('icones');
+    if (this.canvasLifted()) return;
     afterNextRender(() => this.revealStudio(), { injector: this.injector });
+  }
+
+  private revealSlots(): void {
+    const view = this.document.defaultView;
+    if (!view) return;
+    view.setTimeout(() => {
+      const root = this.host.nativeElement;
+      const alvo = root.querySelector<HTMLElement>('.slots-block .slot-card.open') ?? root.querySelector<HTMLElement>('.slots-block');
+      if (!alvo) return;
+      const topo = alvo.getBoundingClientRect().top + view.scrollY - STUDIO_SCROLL_OFFSET;
+      view.scrollTo({ top: Math.max(0, topo), behavior: this.motion.reducedMotion() ? 'auto' : 'smooth' });
+    }, SLOTS_REVEAL_MS);
   }
 
   private revealStudio(): void {

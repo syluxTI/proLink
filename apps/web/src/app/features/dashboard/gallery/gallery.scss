@@ -335,7 +335,7 @@
   border: 0;
   border-radius: 10px;
   cursor: pointer;
-  color: var(--text-3);
+  color: var(--brand);
   background: rgba(var(--fg-rgb), 0.06);
   transition: color 0.3s var(--ease), background 0.3s var(--ease);
 
@@ -345,13 +345,18 @@
   }
 
   &:hover:not(:disabled) {
-    color: var(--text);
-    background: rgba(var(--fg-rgb), 0.13);
+    color: var(--brand);
+    background: color-mix(in srgb, var(--brand) 16%, transparent);
   }
 
   &:disabled {
     opacity: 0.35;
     cursor: default;
+  }
+
+  &.danger:hover:not(:disabled) {
+    color: #fff;
+    background: var(--hot);
   }
 }
 

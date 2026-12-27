@@ -27,6 +27,7 @@
 .scrim {
   position: absolute;
   inset: 0;
+  opacity: 0;
   background: rgba(var(--shadow-rgb), var(--scrim-a));
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
@@ -34,6 +35,8 @@
 
 .sheet {
   position: relative;
+  transform: translateY(100%);
+  will-change: transform;
   width: min(760px, 100%);
   max-height: min(90svh, 880px);
   overflow-y: auto;
@@ -59,9 +62,21 @@
     padding: 20px 26px 26px;
   }
 
-  .grabber {
+  .handle {
     display: none;
   }
+}
+
+.handle {
+  display: block;
+  padding-block: 2px 4px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.handle:active {
+  cursor: grabbing;
 }
 
 .grabber {
@@ -169,5 +184,11 @@
 
   .actions .btn {
     width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    transform: translateY(0);
   }
 }

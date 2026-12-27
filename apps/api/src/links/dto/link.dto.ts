@@ -1,6 +1,7 @@
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEnum, IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateNested } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { CoverType, Platform, TileSize } from '../../generated/prisma/enums.js';
+import { MEDIA_URL_MESSAGE, MEDIA_URL_PATTERN } from '../../storage/media-url.js';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const emptyToNull = ({ value }: { value: unknown }) => (typeof value === 'string' && value.trim() === '' ? null : trim({ value }));
@@ -37,7 +38,7 @@ export class CreateLinkDto {
 
   @IsOptional()
   @Transform(emptyToNull)
-  @Matches(/^(https:\/\/[^\s]{4,2040}|\/api\/uploads\/(?:avatar|background|cover)-[0-9a-f-]{36}\.(?:webp|mp4|webm))$/, { message: 'media must be an https URL or an uploaded file' })
+  @Matches(MEDIA_URL_PATTERN, { message: MEDIA_URL_MESSAGE })
   coverUrl?: string | null;
 
   @IsOptional()
@@ -82,7 +83,7 @@ export class UpdateLinkDto {
 
   @IsOptional()
   @Transform(emptyToNull)
-  @Matches(/^(https:\/\/[^\s]{4,2040}|\/api\/uploads\/(?:avatar|background|cover)-[0-9a-f-]{36}\.(?:webp|mp4|webm))$/, { message: 'media must be an https URL or an uploaded file' })
+  @Matches(MEDIA_URL_PATTERN, { message: MEDIA_URL_MESSAGE })
   coverUrl?: string | null;
 
   @IsOptional()

@@ -180,6 +180,16 @@ function mergeItems(current: readonly GalleryItem[], fresh: readonly GalleryItem
               >
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v10m0 0l-3.6-3.6M12 14l3.6-3.6M5 18.5h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
               </button>
+              <button
+                type="button"
+                class="icon-btn danger"
+                [disabled]="card.item === null || busyId() === card.item?.id"
+                [attr.aria-label]="t('gallery.delete')"
+                [title]="t('gallery.delete')"
+                (click)="remove(card.item)"
+              >
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3m-7 3v8m4-8v8M6 7l1 13h10l1-13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </button>
             </div>
           </li>
         }
@@ -202,6 +212,7 @@ function mergeItems(current: readonly GalleryItem[], fresh: readonly GalleryItem
         [busy]="busyId() === media.id"
         (close)="closeViewer()"
         (download)="startDownload(media)"
+        (remove)="remove(media)"
       />
     }
   `,
@@ -374,6 +385,23 @@ export class MediaGallery {
       return;
     } finally {
       this.viewerLoading.set(false);
+    }
+  }
+
+  async remove(item: GalleryItem | null): Promise<void> {
+    if (!item || this.busyId() !== null) return;
+    const view = this.document.defaultView;
+    if (!view?.confirm(this.t('gallery.confirmDelete'))) return;
+    this.busyId.set(item.id);
+    try {
+      await this.api.remove(item.id);
+      if (this.viewing()?.id === item.id) this.closeViewer();
+      this.items.update((list) => list.filter((media) => media.id !== item.id));
+      this.toast.show(this.t('gallery.deleted'));
+    } catch (error) {
+      this.toast.error(this.errors.message(error, 'gallery.deleteError'));
+    } finally {
+      this.busyId.set(null);
     }
   }
 

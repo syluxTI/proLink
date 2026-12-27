@@ -68,7 +68,12 @@ function estimatedReach(cents: number): number {
               <span class="badge" [class.trial]="trialing()">{{ trialing() ? t('account.trial') : statusLabel() }}</span>
             </div>
             @if (trialing()) {
-              <div class="bar" aria-hidden="true"><i [style.width.%]="trialProgress()"></i></div>
+              <div class="trial-track" [style.--pos]="trialProgress() + '%'">
+                <span class="trial-tip" [class.start]="tipAnchor() === 'start'" [class.end]="tipAnchor() === 'end'">{{
+                  t('account.trialTip', { count: daysLeft() })
+                }}</span>
+                <div class="bar trial" aria-hidden="true"><i [style.width.%]="trialProgress()"></i></div>
+              </div>
               <p class="micro soft">
                 {{ t('account.trialRemaining', { count: daysLeft(), date: i18n.formatDate(periodEnd(), 'medium') }) }}
               </p>
@@ -476,9 +481,18 @@ export class ProfileSection {
     return status ? this.t(`billing.status.${status}`) : this.t('account.status.default');
   });
 
+  readonly trialDays = computed(() => this.overview()?.plans.find((plan) => plan.code === 'FREE_TRIAL')?.durationDays ?? 30);
+
+  readonly tipAnchor = computed<'start' | 'mid' | 'end'>(() => {
+    const pos = this.trialProgress();
+    if (pos < 22) return 'start';
+    return pos > 78 ? 'end' : 'mid';
+  });
+
   readonly trialProgress = computed(() => {
-    const total = this.overview()?.plans.find((plan) => plan.code === 'FREE_TRIAL')?.durationDays ?? 30;
-    return Math.min(100, Math.max(0, (this.daysLeft() / total) * 100));
+    const total = Math.max(1, this.trialDays());
+    const elapsed = Math.max(0, total - this.daysLeft());
+    return Math.min(100, Math.max(0, (elapsed / total) * 100));
   });
 
   readonly creditCents = computed(() => this.referral()?.creditCents ?? 0);

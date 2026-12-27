@@ -11,15 +11,24 @@
     <span class="grabber" aria-hidden="true"></span>
     <div class="handle-row">
       <h2>{{ t('settings.title') }}</h2>
-      <button type="button" class="close" (click)="dismiss()" [attr.aria-label]="t('common.close')">
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-        </svg>
-      </button>
+      <div class="head-actions">
+        @if (canShare()) {
+          <button type="button" class="close" (click)="share()" [attr.aria-label]="t('common.share')" [attr.title]="t('common.share')">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 3l4 4h-3v8h-2V7H8l4-4zm-7 9h2v7h10v-7h2v9H5v-9z" fill="currentColor" />
+            </svg>
+          </button>
+        }
+        <button type="button" class="close" (click)="dismiss()" [attr.aria-label]="t('common.close')">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
     </div>
   </header>
 
-  <div class="body">
+  <div class="body" #bodyEl>
     @if (hasCredit()) {
       <button type="button" class="credit" (click)="openCredit()">
         <span class="credit-mark" aria-hidden="true">
@@ -67,46 +76,60 @@
           <span>{{ t('nav.plans') }}</span>
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </a>
-      </nav>
-    </section>
-
-    <section class="group">
-      <p class="label">{{ t('locale.label') }}</p>
-      <nav class="links locales" role="radiogroup" [attr.aria-label]="t('locale.aria')">
-        <button type="button" class="row locale" role="radio" [attr.aria-checked]="automatic()" (click)="pickAutomaticLocale()">
-          <span class="locale-text">
-            <span>{{ t('locale.auto') }}</span>
-            <span class="locale-hint">{{ t('locale.autoHint') }}</span>
+        <button
+          type="button"
+          class="row locale-toggle"
+          [class.on]="localeOpen()"
+          [attr.aria-expanded]="localeOpen()"
+          aria-controls="settings-locale-panel"
+          (click)="toggleLocale()"
+        >
+          <span>{{ t('locale.label') }}</span>
+          <span class="toggle-end">
+            <span class="toggle-value">{{ localeLabel() }}</span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </span>
-          @if (automatic()) {
-            <span class="tick" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none"><path d="M5 12.6l4.4 4.4L19 7.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
-            </span>
-          }
         </button>
-        @for (option of i18n.available; track option.code) {
-          <button
-            type="button"
-            class="row locale"
-            role="radio"
-            [attr.aria-checked]="option.code === i18n.locale()"
-            [attr.lang]="option.code"
-            [dir]="option.dir"
-            (click)="pickLocale(option.code)"
-          >
-            <span class="locale-text">
-              <span>{{ option.endonym }}</span>
-              <span class="locale-hint">{{ option.code }}</span>
-            </span>
-            @if (option.code === i18n.locale()) {
-              <span class="tick" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none"><path d="M5 12.6l4.4 4.4L19 7.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
-              </span>
-            }
-          </button>
+        @if (localeOpen()) {
+          <div class="locale-panel" id="settings-locale-panel" [appScrollChain]="bodyEl">
+            <div class="locale-list" role="radiogroup" [attr.aria-label]="t('locale.aria')">
+              <button type="button" class="row locale" role="radio" [attr.aria-checked]="automatic()" (click)="pickAutomaticLocale()">
+                <span class="locale-text">
+                  <span>{{ t('locale.auto') }}</span>
+                  <span class="locale-hint">{{ t('locale.autoHint') }}</span>
+                </span>
+                @if (automatic()) {
+                  <span class="tick" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M5 12.6l4.4 4.4L19 7.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                  </span>
+                }
+              </button>
+              @for (option of i18n.available; track option.code) {
+                <button
+                  type="button"
+                  class="row locale"
+                  role="radio"
+                  [attr.aria-checked]="option.code === i18n.locale()"
+                  [attr.lang]="option.code"
+                  [dir]="option.dir"
+                  (click)="pickLocale(option.code)"
+                >
+                  <span class="locale-text">
+                    <span>{{ option.endonym }}</span>
+                    <span class="locale-hint">{{ option.code }}</span>
+                  </span>
+                  @if (option.code === i18n.locale()) {
+                    <span class="tick" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none"><path d="M5 12.6l4.4 4.4L19 7.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                    </span>
+                  }
+                </button>
+              }
+            </div>
+            <p class="region micro">{{ t('locale.regionLabel') }}: <strong>{{ regionLabel() }}</strong></p>
+          </div>
         }
       </nav>
-      <p class="region micro">{{ t('locale.regionLabel') }}: <strong>{{ regionLabel() }}</strong></p>
     </section>
 
     <footer class="foot">

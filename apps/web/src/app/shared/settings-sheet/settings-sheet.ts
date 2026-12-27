@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, output, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { ScrollChainDirective } from '../motion/scroll-chain.directive';
 import { closeSheet, openSheet } from '../motion/sheet-anim';
 import { SheetDrag } from '../motion/sheet-drag';
 import { ReferralsService } from '../../core/api/referrals.service';
@@ -11,11 +12,12 @@ import type { LocaleCode } from '../../core/i18n/locales';
 import { LocalizedRoutes } from '../../core/i18n/localized-routes';
 import { MotionService } from '../../core/motion/motion';
 import { ProfileViewIntent } from '../../core/ui/profile-view.intent';
+import { ToastService } from '../toast/toast';
 
 @Component({
   selector: 'app-settings-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, ScrollChainDirective],
   host: {
     popover: 'manual',
     '(keydown.escape)': 'dismiss()',
@@ -39,6 +41,13 @@ export class SettingsSheet {
   readonly hasCredit = computed(() => this.creditCents() > 0);
   readonly creditLabel = computed(() => this.i18n.formatCurrency(this.creditCents()));
   readonly automatic = computed(() => this.i18n.manualChoice() === null);
+  readonly localeOpen = signal(false);
+  readonly canShare = computed(() => Boolean(this.auth.user()?.username));
+  readonly localeLabel = computed(() => {
+    if (this.automatic()) return this.t('locale.auto');
+    const active = this.i18n.locale();
+    return this.i18n.available.find((option) => option.code === active)?.endonym ?? active;
+  });
   readonly regionLabel = computed(() => {
     const detection = this.i18n.detection();
     const parts = [detection.city, detection.region, detection.country].filter((part): part is string => Boolean(part));
@@ -48,6 +57,7 @@ export class SettingsSheet {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly document = inject(DOCUMENT);
   private readonly motion = inject(MotionService);
+  private readonly toast = inject(ToastService);
 
   private closing = false;
 
@@ -112,12 +122,45 @@ export class SettingsSheet {
     this.dismiss();
   }
 
+  toggleLocale(): void {
+    const open = !this.localeOpen();
+    this.localeOpen.set(open);
+    if (!open) return;
+    this.document.defaultView?.requestAnimationFrame(() => {
+      const panel = this.host.nativeElement.querySelector('.locale-panel');
+      panel?.scrollIntoView({ block: 'nearest', behavior: this.motion.reducedMotion() ? 'auto' : 'smooth' });
+    });
+  }
+
   async pickLocale(code: LocaleCode): Promise<void> {
     await this.i18n.use(code);
   }
 
   async pickAutomaticLocale(): Promise<void> {
     await this.i18n.useAutomatic();
+  }
+
+  async share(): Promise<void> {
+    const username = this.auth.user()?.username;
+    if (!username) return;
+    const url = `${this.document.location.origin}/${username}`;
+    const title = this.auth.user()?.name ?? username;
+    const view = this.document.defaultView;
+    const nav = view?.navigator as (Navigator & { share?: (data: ShareData) => Promise<void> }) | undefined;
+    if (nav?.share) {
+      try {
+        await nav.share({ title, url });
+      } catch {
+        /* a pessoa cancelou o compartilhamento */
+      }
+      return;
+    }
+    try {
+      await nav?.clipboard.writeText(url);
+      this.toast.success(this.t('dashboard.toast.copied'));
+    } catch {
+      this.toast.error(this.t('dashboard.toast.copyError'));
+    }
   }
 
   logout(): void {

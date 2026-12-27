@@ -13,16 +13,16 @@ export function sheetEase(t: number): number {
 
 type Alvo = Element | null;
 
-export function openSheet(scrim: Alvo, sheet: Alvo): void {
-  if (scrim) animate(scrim, { opacity: [0, 1], duration: SHEET_MS, ease: 'outQuad' });
-  if (sheet) animate(sheet, { translateY: ['100%', '0%'], duration: SHEET_MS, ease: sheetEase });
+export function openSheet(scrim: Alvo, sheet: Alvo, ms: number = SHEET_MS): void {
+  if (scrim) animate(scrim, { opacity: [0, 1], duration: ms, ease: 'outQuad' });
+  if (sheet) animate(sheet, { translateY: ['100%', '0%'], duration: ms, ease: sheetEase });
 }
 
-export function closeSheet(scrim: Alvo, sheet: Alvo, done: () => void): void {
+export function closeSheet(scrim: Alvo, sheet: Alvo, done: () => void, ms: number = SHEET_MS): void {
   if (!sheet) {
     done();
     return;
   }
-  if (scrim) animate(scrim, { opacity: 0, duration: SHEET_MS, ease: 'inOutQuad' });
-  animate(sheet, { translateY: '100%', duration: SHEET_MS, ease: 'inOutQuad', onComplete: done });
+  if (scrim) animate(scrim, { opacity: 0, duration: ms, ease: 'inOutQuad' });
+  animate(sheet, { translateY: '100%', duration: ms, ease: 'inOutQuad', onComplete: done });
 }

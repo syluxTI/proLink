@@ -9,6 +9,7 @@ import { AccentSwitch } from './shared/accent-switch/accent-switch';
 import { LocaleSwitch } from './shared/locale-switch/locale-switch';
 import { ConsentBanner } from './shared/consent-banner/consent-banner';
 import { MotionService } from './core/motion/motion';
+import { BrandAccent } from './core/ui/brand-accent';
 import { SeoService } from './core/i18n/seo.service';
 import { LocalizedRoutes } from './core/i18n/localized-routes';
 
@@ -41,6 +42,7 @@ export class App {
   private readonly seo = inject(SeoService);
   private readonly urls = inject(LocalizedRoutes);
   readonly compact = inject(MotionService).compact;
+  private readonly brand = inject(BrandAccent);
 
   private readonly navigation = toSignal(
     this.router.events.pipe(

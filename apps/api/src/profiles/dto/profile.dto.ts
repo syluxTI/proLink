@@ -1,6 +1,7 @@
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEnum, IsIn, IsNumber, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { Platform, Theme } from '../../generated/prisma/enums.js';
+import { IMAGE_URL_MESSAGE, IMAGE_URL_PATTERN, MEDIA_URL_MESSAGE, MEDIA_URL_PATTERN } from '../../storage/media-url.js';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const emptyToNull = ({ value }: { value: unknown }) => (typeof value === 'string' && value.trim() === '' ? null : trim({ value }));
@@ -42,7 +43,7 @@ export class BackgroundDto {
 
   @IsOptional()
   @Transform(emptyToNull)
-  @Matches(/^(https:\/\/[^\s]{4,2040}|\/api\/uploads\/(?:avatar|background|cover)-[0-9a-f-]{36}\.webp)$/, { message: 'image must be an https URL or an uploaded file' })
+  @Matches(IMAGE_URL_PATTERN, { message: IMAGE_URL_MESSAGE })
   imageUrl?: string | null;
 
   @IsNumber()
@@ -63,12 +64,10 @@ export type IconShape = (typeof ICON_SHAPES)[number];
 export const SLOT_SOURCES = ['AI', 'VIDEO', 'IMAGE'] as const;
 export type SlotSource = (typeof SLOT_SOURCES)[number];
 
-const MEDIA_URL = /^(https:\/\/[^\s]{4,2040}|\/api\/uploads\/(?:avatar|background|cover)-[0-9a-f-]{36}\.webp)$/;
-
 export class HeroPhotoDto {
   @IsOptional()
   @Transform(emptyToNull)
-  @Matches(MEDIA_URL, { message: 'image must be an https URL or an uploaded file' })
+  @Matches(IMAGE_URL_PATTERN, { message: IMAGE_URL_MESSAGE })
   imageUrl?: string | null;
 
   @IsNumber()
@@ -158,7 +157,7 @@ export class MediaSlotDto {
 
   @IsOptional()
   @Transform(emptyToNull)
-  @Matches(MEDIA_URL, { message: 'media must be an https URL or an uploaded file' })
+  @Matches(MEDIA_URL_PATTERN, { message: MEDIA_URL_MESSAGE })
   mediaUrl?: string | null;
 }
 
@@ -207,7 +206,7 @@ export class CreateProfileDto {
 
   @IsOptional()
   @Transform(emptyToNull)
-  @Matches(/^(https:\/\/[^\s]{4,2040}|\/api\/uploads\/(?:avatar|background|cover)-[0-9a-f-]{36}\.webp)$/, { message: 'image must be an https URL or an uploaded file' })
+  @Matches(IMAGE_URL_PATTERN, { message: IMAGE_URL_MESSAGE })
   avatarUrl?: string | null;
 
   @IsOptional()
@@ -266,7 +265,7 @@ export class UpdateProfileDto {
 
   @IsOptional()
   @Transform(emptyToNull)
-  @Matches(/^(https:\/\/[^\s]{4,2040}|\/api\/uploads\/(?:avatar|background|cover)-[0-9a-f-]{36}\.webp)$/, { message: 'image must be an https URL or an uploaded file' })
+  @Matches(IMAGE_URL_PATTERN, { message: IMAGE_URL_MESSAGE })
   avatarUrl?: string | null;
 
   @IsOptional()
