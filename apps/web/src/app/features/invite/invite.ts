@@ -6,6 +6,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { LocalizedRoutes } from '../../core/i18n/localized-routes';
 import { ThemeService } from '../../core/theme/theme';
+import { DEFAULT_TRIAL_DAYS } from '../../core/api/billing.types';
 import { Logo } from '../../shared/brand/logo';
 import { Texture } from '../../shared/texture/texture';
 import { AuroraScene } from '../../shared/scene/aurora-scene';
@@ -131,7 +132,7 @@ export class Invite {
   readonly i18n = inject(I18nService);
   readonly urls = inject(LocalizedRoutes);
   readonly t = this.i18n.t;
-  readonly trialDays = 30;
+  readonly trialDays = DEFAULT_TRIAL_DAYS;
 
   readonly auroraAccent = computed(() => (this.themeService.resolved() === 'light' ? '#0D0D0C' : '#F0EEE6'));
 

@@ -112,8 +112,10 @@ export class ClaudeMediaProvider implements MediaGenerationProvider {
         handle: true,
         url: true,
         preview: true,
+        coverUrl: true,
+        autoCoverUrl: true,
         profile: {
-          select: { displayName: true, headline: true, bio: true, accentColor: true, tasteNotes: true },
+          select: { displayName: true, headline: true, bio: true, accentColor: true, tasteNotes: true, avatarUrl: true },
         },
       },
     });
@@ -234,7 +236,16 @@ export class ClaudeMediaProvider implements MediaGenerationProvider {
       handle: string | null;
       url: string;
       preview: unknown;
-      profile: { displayName: string; headline: string | null; bio: string | null; accentColor: string; tasteNotes: string | null };
+      coverUrl?: string | null;
+      autoCoverUrl?: string | null;
+      profile: {
+        displayName: string;
+        headline: string | null;
+        bio: string | null;
+        accentColor: string;
+        tasteNotes: string | null;
+        avatarUrl?: string | null;
+      };
     },
     request: MediaVideoRequest,
   ): Promise<TrailerScript> {
@@ -256,6 +267,9 @@ export class ClaudeMediaProvider implements MediaGenerationProvider {
       pageText: null,
       notes: notes.length > 0 ? notes : null,
       mode: 'standard',
+      avatarUrl: link.profile.avatarUrl ?? null,
+      coverUrl: link.coverUrl ?? null,
+      autoCoverUrl: link.autoCoverUrl ?? null,
     });
     return result.script;
   }

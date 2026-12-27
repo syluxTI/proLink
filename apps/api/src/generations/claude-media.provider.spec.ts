@@ -63,9 +63,9 @@ function script(): TrailerScript {
     headline: 'Doce Ateliê',
     tagline: 'Bolos sob encomenda',
     scenes: [
-      { kind: 'title', text: 'Doce Ateliê', sub: null, items: null, value: null, emoji: null, durationMs: 5000 },
-      { kind: 'statement', text: 'Bolos autorais', sub: null, items: null, value: null, emoji: null, durationMs: 5000 },
-      { kind: 'cta', text: 'Abrir Instagram', sub: null, items: null, value: null, emoji: null, durationMs: 5000 },
+      { kind: 'title', text: 'Doce Ateliê', sub: null, items: null, value: null, emoji: null, media: null, mediaFit: null, durationMs: 5000 },
+      { kind: 'statement', text: 'Bolos autorais', sub: null, items: null, value: null, emoji: null, media: null, mediaFit: null, durationMs: 5000 },
+      { kind: 'cta', text: 'Abrir Instagram', sub: null, items: null, value: null, emoji: null, media: null, mediaFit: null, durationMs: 5000 },
     ],
     hashtags: [],
   };

@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, inject, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, inject, output, viewChild } from '@angular/core';
 import { animate, spring, stagger, utils } from 'animejs';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { MotionService } from '../../../core/motion/motion';
+import { ScrollLockService } from '../../../core/motion/scroll-lock';
 
 @Component({
   selector: 'app-visual-guide',
@@ -141,11 +142,14 @@ export class VisualGuide {
   readonly close = output<void>();
 
   private readonly motion = inject(MotionService);
+  private readonly scrollLock = inject(ScrollLockService);
   private readonly sheetRef = viewChild<ElementRef<HTMLElement>>('sheet');
   readonly i18n = inject(I18nService);
   readonly t = this.i18n.t;
 
   constructor() {
+    this.scrollLock.lock();
+    inject(DestroyRef).onDestroy(() => this.scrollLock.unlock());
     afterNextRender(() => {
       if (this.motion.reducedMotion()) return;
       const sheet = this.sheetRef()?.nativeElement;

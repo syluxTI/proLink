@@ -9,8 +9,8 @@ function script(overrides: Partial<TrailerScript> = {}): TrailerScript {
     headline: 'Loja aberta',
     tagline: 'Entrega no mesmo dia',
     scenes: [
-      { kind: 'title', text: 'Loja aberta', sub: null, items: null, value: null, emoji: null, durationMs: 5000 },
-      { kind: 'cta', text: 'Ver mais', sub: null, items: null, value: null, emoji: null, durationMs: 10000 },
+      { kind: 'title', text: 'Loja aberta', sub: null, items: null, value: null, emoji: null, media: null, mediaFit: null, durationMs: 5000 },
+      { kind: 'cta', text: 'Ver mais', sub: null, items: null, value: null, emoji: null, media: null, mediaFit: null, durationMs: 10000 },
     ],
     hashtags: ['loja'],
     ...overrides,
@@ -38,6 +38,8 @@ describe('scriptHash', () => {
       hashtags: base.hashtags,
       scenes: base.scenes.map((scene) => ({
         durationMs: scene.durationMs,
+        mediaFit: scene.mediaFit,
+        media: scene.media,
         emoji: scene.emoji,
         value: scene.value,
         items: scene.items,
@@ -61,8 +63,8 @@ describe('scriptHash', () => {
   it('changes when any scene text changes', () => {
     const edited = script({
       scenes: [
-        { kind: 'title', text: 'Loja fechada', sub: null, items: null, value: null, emoji: null, durationMs: 5000 },
-        { kind: 'cta', text: 'Ver mais', sub: null, items: null, value: null, emoji: null, durationMs: 10000 },
+        { kind: 'title', text: 'Loja fechada', sub: null, items: null, value: null, emoji: null, media: null, mediaFit: null, durationMs: 5000 },
+        { kind: 'cta', text: 'Ver mais', sub: null, items: null, value: null, emoji: null, media: null, mediaFit: null, durationMs: 10000 },
       ],
     });
 
@@ -72,8 +74,8 @@ describe('scriptHash', () => {
   it('changes when a scene duration changes', () => {
     const edited = script({
       scenes: [
-        { kind: 'title', text: 'Loja aberta', sub: null, items: null, value: null, emoji: null, durationMs: 6000 },
-        { kind: 'cta', text: 'Ver mais', sub: null, items: null, value: null, emoji: null, durationMs: 9000 },
+        { kind: 'title', text: 'Loja aberta', sub: null, items: null, value: null, emoji: null, media: null, mediaFit: null, durationMs: 6000 },
+        { kind: 'cta', text: 'Ver mais', sub: null, items: null, value: null, emoji: null, media: null, mediaFit: null, durationMs: 9000 },
       ],
     });
 

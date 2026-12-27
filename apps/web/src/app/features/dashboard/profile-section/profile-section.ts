@@ -22,7 +22,7 @@ import { ApiErrorService } from '../../../core/api/api-errors';
 import { BillingService } from '../../../core/api/billing.service';
 import { CampaignsService } from '../../../core/api/campaigns.service';
 import type { Campaign } from '../../../core/api/campaigns.types';
-import type { BillingOverview } from '../../../core/api/billing.types';
+import { DEFAULT_TRIAL_DAYS, type BillingOverview } from '../../../core/api/billing.types';
 import { PlanTextService } from '../../../core/api/plan-text';
 import { ReferralsService } from '../../../core/api/referrals.service';
 import type { ReferralOverview } from '../../../core/api/referrals.types';
@@ -481,7 +481,7 @@ export class ProfileSection {
     return status ? this.t(`billing.status.${status}`) : this.t('account.status.default');
   });
 
-  readonly trialDays = computed(() => this.overview()?.plans.find((plan) => plan.code === 'FREE_TRIAL')?.durationDays ?? 30);
+  readonly trialDays = computed(() => this.overview()?.plans.find((plan) => plan.code === 'FREE_TRIAL')?.durationDays ?? DEFAULT_TRIAL_DAYS);
 
   readonly tipAnchor = computed<'start' | 'mid' | 'end'>(() => {
     const pos = this.trialProgress();

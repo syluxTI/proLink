@@ -302,6 +302,7 @@ export const ptBR = {
   'dashboard.trailer.generatedAi': 'LoopGate AI montou seu trailer.',
   'dashboard.trailer.generatedClaude': 'Trailer gerado com o Claude.',
   'dashboard.trailer.generated': 'Trailer gerado.',
+  'dashboard.trailer.busy': 'Espere o trailer atual terminar de ser gerado.',
   'dashboard.trailer.removed': 'Trailer removido.',
   'dashboard.trailer.error': 'Não foi possível gerar o trailer.',
 
@@ -381,9 +382,13 @@ export const ptBR = {
   'trailer.pace': 'Ritmo',
   'trailer.paceAria': 'Ritmo do trailer',
   'trailer.pace.fast': '⚡ LoopGate AI rápido',
-  'trailer.pace.classic': 'Clássico',
-  'trailer.paceHint':
-    'O rápido tem 9 a 12 cenas de menos de 1,3 s, estilo brainrot: em segundos a pessoa entende toda a sua página.',
+  'trailer.pace.classic': 'IA clássica',
+  'trailer.pace.fastDesc':
+    'Nove a doze cenas de menos de 1,3 s, no ritmo de quem passa o dedo rápido: em poucos segundos a pessoa entende a página inteira.',
+  'trailer.pace.classicDesc':
+    'Menos cenas, cada uma com mais tempo na tela. O texto respira e cada ideia fica legível com calma.',
+  'trailer.prevScene': 'Cena anterior',
+  'trailer.nextScene': 'Próxima cena',
   'trailer.notes': 'Sobre o que é essa rede',
   'trailer.notesPlaceholder':
     'Ex.: Posto bastidores dos meus projetos, dicas rápidas e lançamentos. Tom leve, visual limpo, público de designers e PMs.',

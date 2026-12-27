@@ -21,6 +21,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { LocalizedRoutes } from '../../core/i18n/localized-routes';
 import { PlatformTextService } from '../../core/platforms/platform-text';
 import { ThemeService } from '../../core/theme/theme';
+import { DEFAULT_TRIAL_DAYS } from '../../core/api/billing.types';
 
 @Component({
   selector: 'app-landing',
@@ -43,7 +44,7 @@ export class Landing {
   readonly urls = inject(LocalizedRoutes);
   readonly platformText = inject(PlatformTextService);
   readonly t = this.i18n.t;
-  readonly trialDays = 30;
+  readonly trialDays = DEFAULT_TRIAL_DAYS;
   readonly year = String(new Date().getFullYear());
 
   readonly demos = computed(() => demoBios(this.i18n, this.platformText));

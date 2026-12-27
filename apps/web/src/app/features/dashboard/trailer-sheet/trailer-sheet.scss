@@ -53,23 +53,25 @@
   }
 }
 
+.topbar {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  flex: 0 0 auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.topbar:active {
+  cursor: grabbing;
+}
+
 .handle {
   display: block;
   flex: 0 0 auto;
   padding: 6px 0 2px;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-}
-
-.handle:active {
-  cursor: grabbing;
-}
-
-.drag-zone {
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
 }
 
 .grabber {
@@ -147,12 +149,157 @@ app-premium-gate {
   }
 }
 
-.spinner.small {
-  width: 14px;
-  height: 14px;
-  border-width: 1px;
-  border-color: rgba(var(--bg-rgb), 0.3);
-  border-top-color: var(--accent-contrast);
+.pace-desc-slot {
+  display: block;
+  min-height: 39px;
+}
+
+.pace-desc {
+  display: block;
+  animation: ts-pace-in 260ms var(--ease) both;
+}
+
+@keyframes ts-pace-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.btn-primary.is-loading {
+  cursor: progress;
+
+  &:disabled {
+    opacity: 1;
+  }
+
+  &::after {
+    opacity: 0;
+  }
+}
+
+.load-sweep {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: linear-gradient(
+      100deg,
+      rgba(var(--bg-rgb), 0) 0%,
+      rgba(var(--bg-rgb), 0.08) 34%,
+      rgba(var(--bg-rgb), 0.26) 50%,
+      rgba(var(--bg-rgb), 0.08) 66%,
+      rgba(var(--bg-rgb), 0) 100%
+    ),
+    linear-gradient(0deg, rgba(var(--bg-rgb), 0.07) 0%, rgba(var(--bg-rgb), 0.07) 100%);
+  background-size: 240% 100%, 100% 100%;
+  background-repeat: no-repeat, no-repeat;
+  background-position: -70% 0, 0 0;
+  animation: ts-sweep 1.5s var(--ease) infinite;
+}
+
+@keyframes ts-sweep {
+  from {
+    background-position: -70% 0, 0 0;
+  }
+
+  to {
+    background-position: 170% 0, 0 0;
+  }
+}
+
+.load-ring {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    rgba(var(--bg-rgb), 0) 0deg,
+    rgba(var(--bg-rgb), 0.2) 150deg,
+    var(--accent-contrast) 330deg,
+    var(--accent-contrast) 360deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
+  animation: ts-ring 0.9s linear infinite;
+}
+
+@keyframes ts-ring {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.load-text {
+  position: relative;
+  z-index: 1;
+}
+
+.load-dots {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: -4px;
+
+  i {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: var(--accent-contrast);
+    opacity: 0.28;
+    animation: ts-dot 1.05s var(--ease) infinite;
+  }
+
+  i:nth-child(2) {
+    animation-delay: 0.14s;
+  }
+
+  i:nth-child(3) {
+    animation-delay: 0.28s;
+  }
+}
+
+@keyframes ts-dot {
+  0%,
+  100% {
+    opacity: 0.28;
+    transform: translateY(0) scale(0.8);
+  }
+
+  35% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pace-desc,
+  .load-sweep,
+  .load-ring,
+  .load-dots i {
+    animation: none;
+  }
+
+  .load-sweep {
+    background-image: linear-gradient(0deg, rgba(var(--bg-rgb), 0.1) 0%, rgba(var(--bg-rgb), 0.1) 100%);
+    background-size: 100% 100%;
+    background-position: 0 0;
+  }
+
+  .load-dots i {
+    opacity: 0.6;
+  }
 }
 
 @media (max-width: 639px) {
@@ -166,7 +313,10 @@ app-premium-gate {
     bottom: calc(-24px - env(safe-area-inset-bottom));
     margin: 0 -18px calc(-24px - env(safe-area-inset-bottom));
     padding: 12px 18px calc(16px + env(safe-area-inset-bottom));
-    background: var(--ground-2);
+    background-image: linear-gradient(170deg, var(--film-2) 0%, var(--film-2) 100%);
+    background-color: var(--ground-2);
+    backdrop-filter: blur(18px) saturate(180%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
     border-top: 1px solid var(--line);
 
     .btn {
@@ -179,7 +329,9 @@ app-premium-gate {
 .segmented {
   display: flex;
   background: var(--glass-6);
-  box-shadow: var(--edge-soft);
+  box-shadow: var(--edge-soft), inset 0 1px 0 var(--film-edge);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
   border-radius: 999px;
   padding: 4px;
 

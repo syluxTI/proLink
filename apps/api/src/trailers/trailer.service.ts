@@ -11,6 +11,7 @@ import {
   HYPE_MIN_SCENE_MS,
   STANDARD_MIN_SCENE_MS,
   TrailerScriptSchema,
+  sanitizeMediaUrl,
   sanitizeTrailer,
   type TrailerDurationTarget,
   type TrailerScript,
@@ -31,6 +32,14 @@ export interface TrailerContext {
   notes: string | null;
   mode: 'standard' | 'hype';
   durationTarget?: TrailerDurationTarget;
+  avatarUrl?: string | null;
+  coverUrl?: string | null;
+  autoCoverUrl?: string | null;
+}
+
+interface TrailerMediaOption {
+  url: string;
+  label: string;
 }
 
 export const MIN_SCENE_MS_BY_MODE: Record<TrailerContext['mode'], number> = {
@@ -52,7 +61,10 @@ Regras:
 - Use só fatos informados (bio, texto da página, Open Graph, notas). Sem inventar números: se não houver número concreto, use stat com valores qualitativos curtos (ex.: value "TOP", "24/7", "NOVO").
 - Emoji permitido em até 4 cenas, um por cena, coerente com o conteúdo.
 - mood deve ser "hype". palette: 3 cores vibrantes e contrastantes coerentes com a cor de destaque e a plataforma.
-- Textos em caixa normal; o visual já é agressivo. Nada ofensivo, nada de clickbait falso.`;
+- Textos em caixa normal; o visual já é agressivo. Nada ofensivo, nada de clickbait falso.
+- Campo media: só aceita uma das URLs listadas no briefing, copiada caractere por caractere, ou null. Nunca invente, encurte nem monte uma URL. Se o briefing não trouxer imagem, media é null em todas as cenas.
+- Distribua as imagens entre as cenas: a foto de perfil combina com a abertura, a capa da rede ou a imagem do link combinam com cenas de prova e com o convite final. Deixe media null nas cenas que devem ficar só com tipografia. Não repita a mesma imagem em cenas seguidas.
+- Campo mediaFit: "cover" quando a imagem pode preencher a tela, "contain" quando for logo ou arte que não pode ser cortada. Com media null, mediaFit também é null.`;
 
 const SYSTEM_PROMPT = `Você escreve roteiros de mini trailers para a página de links de uma pessoa (estilo Apple: minimalista, elegante, direto).
 Cada trailer roda em loop dentro de uma mini tela de celular e apresenta UMA rede social ou site dessa pessoa.
@@ -60,10 +72,14 @@ Regras:
 - Escreva em português do Brasil, com naturalidade. Nada de exageros publicitários, nada de emojis em excesso.
 - Use só o que foi informado sobre a pessoa e sobre a rede. Não invente números, prêmios ou fatos; se não houver dado concreto, prefira frases de posicionamento.
 - Adapte tom, ritmo e paleta ao gosto descrito nas notas da pessoa e à natureza da plataforma.
-- 4 a 6 cenas. Textos curtos: title até 40 caracteres, statement até 60, quote até 140, itens de lista até 28, até 4 itens, stat com value curto (ex.: "+120", "10 anos").
-- A primeira cena é sempre "title" com o nome ou a marca; a última é sempre "cta" convidando a abrir a rede.
+- Escreva de 4 a 6 cenas. Quatro cenas é o mínimo absoluto: nunca entregue um roteiro com menos de quatro cenas, nem com três, nem com duas.
+- Textos curtos: title até 40 caracteres, statement até 60, quote até 140, itens de lista até 28, até 4 itens, stat com value curto (ex.: "+120", "10 anos").
+- A primeira cena é sempre "title" com o nome ou a marca; a última é sempre "cta" convidando a abrir a rede. Entre elas use pelo menos duas cenas de conteúdo (statement, list, stat ou quote).
 - palette: 2 ou 3 cores hex harmoniosas com a cor de destaque informada e com a identidade da plataforma.
-- durationMs entre 1800 e 4500.`;
+- durationMs entre 1800 e 4500.
+- Campo media: só aceita uma das URLs listadas no briefing, copiada caractere por caractere, ou null. Nunca invente, encurte nem monte uma URL. Se o briefing não trouxer imagem, media é null em todas as cenas.
+- Distribua as imagens entre as cenas: a foto de perfil combina com a cena de abertura, a capa da rede ou a imagem do link combinam com as cenas de prova e com o convite final. Deixe media null nas cenas que devem ficar só com tipografia.
+- Campo mediaFit: "cover" quando a imagem pode preencher a tela, "contain" quando for logo ou arte que não pode ser cortada. Com media null, mediaFit também é null.`;
 
 @Injectable()
 export class TrailerService {
@@ -80,7 +96,7 @@ export class TrailerService {
 
   async generate(context: TrailerContext): Promise<TrailerResult> {
     const fallbackPalette = this.defaultPalette(context);
-    const limits = this.limits(context);
+    const limits = { ...this.limits(context), allowedMedia: this.mediaOptions(context).map((option) => option.url) };
     if (this.client) {
       try {
         const script = await this.generateWithClaude(this.client, context);
@@ -101,6 +117,37 @@ export class TrailerService {
     return context.mode === 'hype' ? { maxScenes: 12, minDuration: 600, ...shared } : shared;
   }
 
+  private mediaOptions(context: TrailerContext): TrailerMediaOption[] {
+    const candidates: Array<[string | null | undefined, string]> = [
+      [context.avatarUrl, 'Foto de perfil da pessoa'],
+      [context.coverUrl, 'Capa escolhida para o link'],
+      [context.autoCoverUrl, 'Capa da rede social'],
+      [context.preview?.image, 'Imagem do link (Open Graph)'],
+    ];
+    const seen = new Set<string>();
+    const options: TrailerMediaOption[] = [];
+    for (const [value, label] of candidates) {
+      const url = sanitizeMediaUrl(value);
+      if (!url || seen.has(url)) continue;
+      seen.add(url);
+      options.push({ url, label });
+    }
+    return options;
+  }
+
+  private applyMedia(scenes: TrailerScript['scenes'], options: TrailerMediaOption[]): void {
+    if (options.length === 0) return;
+    const order: number[] = [];
+    for (const index of [0, scenes.length - 1, 1, scenes.length - 2, 2]) {
+      if (index >= 0 && index < scenes.length && !order.includes(index)) order.push(index);
+    }
+    options.forEach((option, position) => {
+      const index = order[position];
+      if (index === undefined) return;
+      scenes[index] = { ...scenes[index]!, media: option.url, mediaFit: 'cover' };
+    });
+  }
+
   private generateHypeLocally(context: TrailerContext, palette: string[]): TrailerScript {
     const spec = PLATFORMS[context.platform];
     const first = context.displayName.split(/\s+/)[0] ?? context.displayName;
@@ -118,6 +165,8 @@ export class TrailerService {
       items: null,
       value: null,
       emoji: null,
+      media: null,
+      mediaFit: null,
       durationMs: 950,
       ...extra,
     });
@@ -132,11 +181,13 @@ export class TrailerService {
     scenes.push(scene('statement', 'Sem enrolação.', { durationMs: 750 }));
     scenes.push(scene('statement', 'Vai lá.', { emoji: '👇', durationMs: 700 }));
     scenes.push(scene('cta', `Abrir ${spec.name}`, { sub: handle, durationMs: 1200 }));
+    this.applyMedia(scenes, this.mediaOptions(context));
     return { mood: 'hype', palette, headline: context.displayName, tagline: context.headline ?? spec.name, scenes, hashtags: [] };
   }
 
   private async generateWithClaude(client: Anthropic, context: TrailerContext): Promise<TrailerScript> {
     const spec = PLATFORMS[context.platform];
+    const media = this.mediaOptions(context);
     const facts = [
       `Nome: ${context.displayName}`,
       context.headline ? `Título: ${context.headline}` : null,
@@ -151,6 +202,11 @@ export class TrailerService {
       context.preview?.description ? `Descrição da página (Open Graph): ${context.preview.description}` : null,
       context.notes ? `O que a pessoa contou sobre o conteúdo dessa rede: ${context.notes}` : null,
       context.pageText ? `Conteúdo extraído da página do link:\n${context.pageText}` : null,
+      media.length > 0
+        ? `Imagens disponíveis para o campo media das cenas (use a URL exatamente como está escrita, nunca outra):\n${media
+            .map((option) => `- ${option.label}: ${option.url}`)
+            .join('\n')}`
+        : 'Nenhuma imagem disponível: deixe media e mediaFit como null em todas as cenas.',
     ].filter(Boolean);
 
     const response = await client.messages.parse({
@@ -181,20 +237,45 @@ export class TrailerService {
           .filter((part) => part.length > 2 && part.length <= 28)
           .slice(0, 4)
       : [];
-    const scenes: TrailerScript['scenes'] = [
-      { kind: 'title', text: context.displayName, sub: context.headline, items: null, value: null, emoji: null, durationMs: 2800 },
+    const scene = (kind: TrailerScript['scenes'][number]['kind'], text: string, extra: Partial<TrailerScript['scenes'][number]> = {}) => ({
+      kind,
+      text,
+      sub: null,
+      items: null,
+      value: null,
+      emoji: null,
+      media: null,
+      mediaFit: null,
+      durationMs: 2600,
+      ...extra,
+    });
+    const scenes: TrailerScript['scenes'] = [];
+    const used = new Set<string>();
+    const add = (candidate: TrailerScript['scenes'][number] | null) => {
+      if (!candidate) return;
+      const key = candidate.text.trim().toLowerCase();
+      if (!key || used.has(key)) return;
+      used.add(key);
+      scenes.push(candidate);
+    };
+    add(scene('title', context.displayName, { sub: context.headline, durationMs: 2800 }));
+    add(scene('statement', `${first} no ${spec.name}`, { sub: handle, durationMs: 2400 }));
+    if (items.length >= 2) add(scene('list', 'Por lá você encontra', { items, durationMs: 3400 }));
+    const extras = [
+      topic ? scene('quote', topic.slice(0, 140), { durationMs: 3600 }) : null,
+      context.preview?.title?.trim() ? scene('statement', context.preview.title.trim().slice(0, 60), { durationMs: 2600 }) : null,
+      context.headline?.trim() ? scene('statement', context.headline.trim().slice(0, 60), { durationMs: 2400 }) : null,
+      context.bio?.trim() ? scene('quote', context.bio.trim().slice(0, 140), { durationMs: 3400 }) : null,
+      handle ? scene('stat', spec.name, { value: handle.slice(0, 12), durationMs: 2400 }) : null,
+      scene('statement', PLATFORM_TAGLINE[context.platform] ?? 'Conteúdo novo toda semana.', { durationMs: 2600 }),
     ];
-    if (handle) {
-      scenes.push({ kind: 'statement', text: `${first} no ${spec.name}`, sub: handle, items: null, value: null, emoji: null, durationMs: 2400 });
+    for (const extra of extras) {
+      if (scenes.length >= 3) break;
+      add(extra);
     }
-    if (items.length >= 2) {
-      scenes.push({ kind: 'list', text: 'Por lá você encontra', sub: null, items, value: null, emoji: null, durationMs: 3400 });
-    } else if (topic) {
-      scenes.push({ kind: 'quote', text: topic.slice(0, 140), sub: null, items: null, value: null, emoji: null, durationMs: 3600 });
-    } else {
-      scenes.push({ kind: 'statement', text: PLATFORM_TAGLINE[context.platform] ?? 'Conteúdo novo toda semana.', sub: null, items: null, value: null, emoji: null, durationMs: 2600 });
-    }
-    scenes.push({ kind: 'cta', text: context.label?.trim() || spec.name, sub: 'Toque para abrir', items: null, value: null, emoji: null, durationMs: 2400 });
+    const ctaText = context.label?.trim() || spec.name;
+    scenes.push(scene('cta', used.has(ctaText.toLowerCase()) ? `Abrir ${spec.name}` : ctaText, { sub: 'Toque para abrir', durationMs: 2400 }));
+    this.applyMedia(scenes, this.mediaOptions(context));
     return {
       mood: 'elegant',
       palette,

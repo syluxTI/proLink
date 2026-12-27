@@ -108,3 +108,4 @@ export interface BillingOverview extends PlanCatalog {
   history: Order[];
 }
 
+export const DEFAULT_TRIAL_DAYS = 7;

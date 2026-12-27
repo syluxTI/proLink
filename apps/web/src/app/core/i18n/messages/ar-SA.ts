@@ -326,6 +326,7 @@ export const arSA: MessageCatalog = {
   'dashboard.trailer.generatedAi': 'ركّب LoopGate AI مقطعك.',
   'dashboard.trailer.generatedClaude': 'تم توليد المقطع بواسطة Claude.',
   'dashboard.trailer.generated': 'تم توليد المقطع.',
+  'dashboard.trailer.busy': 'انتظر حتى ينتهي إنشاء المقطع الحالي.',
   'dashboard.trailer.removed': 'تم حذف المقطع.',
   'dashboard.trailer.error': 'تعذّر توليد المقطع.',
 
@@ -408,8 +409,13 @@ export const arSA: MessageCatalog = {
   'trailer.pace': 'الإيقاع',
   'trailer.paceAria': 'إيقاع المقطع',
   'trailer.pace.fast': '⚡ LoopGate AI سريع',
-  'trailer.pace.classic': 'كلاسيكي',
-  'trailer.paceHint': 'النسخة السريعة من 9 إلى 12 مشهدًا أقل من 1.3 ثانية لكل مشهد: في ثوانٍ تُفهم صفحتك كلها.',
+  'trailer.pace.classic': 'ذكاء اصطناعي كلاسيكي',
+  'trailer.pace.fastDesc':
+    'من تسعة إلى اثني عشر مشهدًا أقل من 1.3 ثانية لكل مشهد، بإيقاع التمرير السريع: في ثوانٍ تُفهم صفحتك كلها.',
+  'trailer.pace.classicDesc':
+    'مشاهد أقل، يبقى كل منها وقتًا أطول على الشاشة. النص يتنفس وكل فكرة تُقرأ بهدوء.',
+  'trailer.prevScene': 'المشهد السابق',
+  'trailer.nextScene': 'المشهد التالي',
   'trailer.notes': 'عن ماذا يتحدث هذا الحساب',
   'trailer.notesPlaceholder':
     'مثال: أنشر كواليس مشاريعي ونصائح سريعة وإصدارات جديدة. نبرة خفيفة وصورة نظيفة، وجمهور من المصممين ومديري المنتجات.',

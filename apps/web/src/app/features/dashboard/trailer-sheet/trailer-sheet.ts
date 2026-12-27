@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { closeSheet, openSheet } from '../../../shared/motion/sheet-anim';
 import { SheetDrag } from '../../../shared/motion/sheet-drag';
@@ -6,6 +6,7 @@ import type { Link } from '../../../core/api/api.types';
 import { EntitlementsService } from '../../../core/entitlements/entitlements.service';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { MotionService } from '../../../core/motion/motion';
+import { ScrollLockService } from '../../../core/motion/scroll-lock';
 import { PlatformTextService } from '../../../core/platforms/platform-text';
 import { platformMeta } from '../../../core/platforms/platforms';
 import { MiniScreen } from '../../../shared/mini-screen/mini-screen';
@@ -23,20 +24,22 @@ import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
   template: `
     <div class="scrim" (click)="dismiss()"></div>
     <div class="sheet" role="dialog" aria-modal="true" [attr.aria-label]="t('trailer.aria')">
-      <header class="handle" (pointerdown)="drag.down($event)" (pointermove)="drag.move($event)" (pointerup)="drag.up($event)" (pointercancel)="drag.up($event)">
-        <span class="grabber" aria-hidden="true"></span>
-      </header>
-      <div class="head drag-zone" (pointerdown)="drag.down($event)" (pointermove)="drag.move($event)" (pointerup)="drag.up($event)" (pointercancel)="drag.up($event)">
-        <app-platform-icon [platform]="link().platform" [size]="44" />
-        <div>
-          <h2>{{ t('trailer.title', { platform: platformText.name(meta()) }) }}</h2>
-          <p class="muted small">
-            @if (claude()) {
-              {{ t('trailer.claudeHint') }}
-            } @else {
-              {{ t('trailer.fallbackHint') }}
-            }
-          </p>
+      <div class="topbar" (pointerdown)="drag.down($event)" (pointermove)="drag.move($event)" (pointerup)="drag.up($event)" (pointercancel)="drag.up($event)">
+        <header class="handle">
+          <span class="grabber" aria-hidden="true"></span>
+        </header>
+        <div class="head">
+          <app-platform-icon [platform]="link().platform" [size]="44" />
+          <div>
+            <h2>{{ t('trailer.title', { platform: platformText.name(meta()) }) }}</h2>
+            <p class="muted small">
+              @if (claude()) {
+                {{ t('trailer.claudeHint') }}
+              } @else {
+                {{ t('trailer.fallbackHint') }}
+              }
+            </p>
+          </div>
         </div>
       </div>
 
@@ -44,7 +47,7 @@ import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
         <div class="gated">
           <div class="stage">
             <div class="preview" [class.wide]="true">
-              <app-mini-screen [link]="previewLink()" [playing]="true" />
+              <app-mini-screen [link]="previewLink()" [playing]="true" [interactive]="true" [filtering]="busy()" />
             </div>
           </div>
 
@@ -54,7 +57,13 @@ import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
               <button type="button" role="radio" [attr.aria-checked]="mode() === 'hype'" [class.active]="mode() === 'hype'" (click)="mode.set('hype')">{{ t('trailer.pace.fast') }}</button>
               <button type="button" role="radio" [attr.aria-checked]="mode() === 'standard'" [class.active]="mode() === 'standard'" (click)="mode.set('standard')">{{ t('trailer.pace.classic') }}</button>
             </div>
-            <span class="hint">{{ t('trailer.paceHint') }}</span>
+            <span class="pace-desc-slot" aria-live="polite">
+              @if (mode() === 'hype') {
+                <span class="hint pace-desc">{{ t('trailer.pace.fastDesc') }}</span>
+              } @else {
+                <span class="hint pace-desc">{{ t('trailer.pace.classicDesc') }}</span>
+              }
+            </span>
           </div>
 
           <div class="field">
@@ -74,11 +83,14 @@ import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
           <button type="button" class="btn btn-danger" (click)="remove.emit()" [disabled]="busy()">{{ t('trailer.remove') }}</button>
         }
         <span class="spacer"></span>
-        <button type="button" class="btn btn-secondary" (click)="dismiss()" [disabled]="busy()">{{ t('common.close') }}</button>
+        <button type="button" class="btn btn-secondary" (click)="dismiss()">{{ t('common.close') }}</button>
         @if (!aiLocked()) {
-          <button type="button" class="btn btn-primary" (click)="generate.emit({ notes: notes().trim(), mode: mode() })" [disabled]="busy()">
+          <button type="button" class="btn btn-primary" [class.is-loading]="busy()" (click)="generate.emit({ notes: notes().trim(), mode: mode() })" [disabled]="busy()">
             @if (busy()) {
-              <span class="spinner small"></span> {{ t('trailer.generating') }}
+              <span class="load-sweep" aria-hidden="true"></span>
+              <span class="load-ring" aria-hidden="true"></span>
+              <span class="load-text">{{ generatingLabel() }}</span>
+              <span class="load-dots" aria-hidden="true"><i></i><i></i><i></i></span>
             } @else {
               ✦ {{ generateLabel() }}
             }
@@ -124,12 +136,15 @@ export class TrailerSheet {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly motion = inject(MotionService);
+  private readonly scrollLock = inject(ScrollLockService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly entitlements = inject(EntitlementsService);
   readonly aiLocked = computed(() => this.entitlements.locked('AI_MEDIA_EDITING'));
   readonly platformText = inject(PlatformTextService);
   readonly i18n = inject(I18nService);
   readonly t = this.i18n.t;
   readonly maxNotes = 800;
+  readonly generatingLabel = computed(() => this.t('trailer.generating').replace(/[.…]+$/, ''));
   readonly generateLabel = computed(() => {
     if (this.link().trailer) return this.t('trailer.regenerate');
     if (this.mode() === 'hype') return this.t('trailer.generateAi');
@@ -137,6 +152,7 @@ export class TrailerSheet {
   });
 
   private fechando = false;
+  private scrollHeld = true;
 
   readonly drag = new SheetDrag({
     sheet: () => this.host.nativeElement.querySelector('.sheet'),
@@ -144,6 +160,12 @@ export class TrailerSheet {
     close: () => this.dismiss(),
     reducedMotion: () => this.motion.reducedMotion(),
   });
+
+  private releaseScroll(): void {
+    if (!this.scrollHeld) return;
+    this.scrollHeld = false;
+    this.scrollLock.unlock();
+  }
 
   dismiss(): void {
     if (this.fechando) return;
@@ -160,6 +182,9 @@ export class TrailerSheet {
   }
 
   constructor() {
+    this.scrollLock.lock();
+    this.destroyRef.onDestroy(() => this.releaseScroll());
+
     afterNextRender(() => {
       this.notes.set(this.link().trailer?.notes ?? '');
       if (this.link().trailer?.script?.mood && this.link().trailer!.script!.mood !== 'hype') this.mode.set('standard');

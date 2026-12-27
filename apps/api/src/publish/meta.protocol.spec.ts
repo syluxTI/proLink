@@ -95,7 +95,7 @@ function render(overrides: Record<string, unknown> = {}): Record<string, unknown
           headline: 'Loja aberta hoje',
           tagline: 'Entrega no mesmo dia',
           scenes: [
-            { kind: 'title', text: 'Loja aberta', sub: null, items: null, value: null, emoji: null, durationMs: 5000 },
+            { kind: 'title', text: 'Loja aberta', sub: null, items: null, value: null, emoji: null, media: null, mediaFit: null, durationMs: 5000 },
           ],
           hashtags: ['loja'],
         },

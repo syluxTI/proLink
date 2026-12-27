@@ -410,11 +410,13 @@ model Subscription {
   startedAt        DateTime           @default(now())
   currentPeriodEnd DateTime
   trialUsedAt      DateTime?
+  trialEndMailedAt DateTime?
   canceledAt       DateTime?
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
 
   @@index([status, currentPeriodEnd])
+  @@index([plan, status, trialEndMailedAt])
 }
 
 model CreditEntry {

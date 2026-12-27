@@ -316,6 +316,7 @@ export const heIL: MessageCatalog = {
   'dashboard.trailer.generatedAi': 'LoopGate AI הרכיב לך טריילר.',
   'dashboard.trailer.generatedClaude': 'הטריילר נוצר עם Claude.',
   'dashboard.trailer.generated': 'הטריילר נוצר.',
+  'dashboard.trailer.busy': 'המתינו לסיום יצירת הטריילר הנוכחי.',
   'dashboard.trailer.removed': 'הטריילר נמחק.',
   'dashboard.trailer.error': 'לא הצלחנו לייצר את הטריילר.',
 
@@ -396,8 +397,13 @@ export const heIL: MessageCatalog = {
   'trailer.pace': 'קצב',
   'trailer.paceAria': 'קצב הטריילר',
   'trailer.pace.fast': '⚡ LoopGate AI מהיר',
-  'trailer.pace.classic': 'קלאסי',
-  'trailer.paceHint': 'בגרסה המהירה יש 9 עד 12 סצנות של פחות מ-1.3 שניות: בשניות מבינים את כל הדף שלך.',
+  'trailer.pace.classic': 'בינה מלאכותית קלאסית',
+  'trailer.pace.fastDesc':
+    'תשע עד שתים עשרה סצנות של פחות מ-1.3 שניות, בקצב של גלילה מהירה: בשניות מבינים את כל הדף שלך.',
+  'trailer.pace.classicDesc':
+    'פחות סצנות, כל אחת נשארת יותר זמן על המסך. הטקסט נושם וכל רעיון נקרא בנחת.',
+  'trailer.prevScene': 'הסצנה הקודמת',
+  'trailer.nextScene': 'הסצנה הבאה',
   'trailer.notes': 'על מה הרשת הזאת',
   'trailer.notesPlaceholder':
     'לדוגמה: אני מפרסם מאחורי הקלעים של הפרויקטים, טיפים קצרים והשקות. טון קליל, ויזואל נקי, קהל של מעצבים ומנהלי מוצר.',

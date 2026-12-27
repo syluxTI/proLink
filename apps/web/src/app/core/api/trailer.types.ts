@@ -2,6 +2,7 @@ export type TileSize = 'S' | 'W' | 'T' | 'L';
 export type TrailerMood = 'bold' | 'calm' | 'playful' | 'elegant' | 'tech' | 'warm' | 'hype';
 export type TrailerMode = 'standard' | 'hype';
 export type SceneKind = 'title' | 'statement' | 'list' | 'stat' | 'quote' | 'cta';
+export type MediaFit = 'cover' | 'contain';
 
 export interface TrailerScene {
   kind: SceneKind;
@@ -10,6 +11,8 @@ export interface TrailerScene {
   items: string[] | null;
   value: string | null;
   emoji: string | null;
+  media?: string | null;
+  mediaFit?: MediaFit | null;
   durationMs: number;
 }
 

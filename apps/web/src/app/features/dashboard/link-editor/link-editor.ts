@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, afterRenderEffect, computed, inject, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, inject, input, output, signal, untracked } from '@angular/core';
 import { animate, stagger, utils } from 'animejs';
-import { closeSheet, openSheet } from '../../../shared/motion/sheet-anim';
+import { SHEET_MS, closeSheet, openSheet, sheetEase } from '../../../shared/motion/sheet-anim';
 import { SheetDrag } from '../../../shared/motion/sheet-drag';
 import { MotionService } from '../../../core/motion/motion';
+import { ScrollLockService } from '../../../core/motion/scroll-lock';
 import { FormsModule } from '@angular/forms';
 import type { CreateLinkPayload, Link, Platform } from '../../../core/api/api.types';
 import { I18nService } from '../../../core/i18n/i18n.service';
@@ -12,6 +13,10 @@ import { MAX_VIDEO_SECONDS } from '../../../core/api/uploads.service';
 import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
 import { ImagePicker } from '../../../shared/image-picker/image-picker';
 import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
+
+const STACK_SCALE = 0.93;
+const STACK_LIFT = -14;
+const UNSTACK_MS = 280;
 
 function bareUrl(value: string): string {
   return value.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '');
@@ -42,88 +47,104 @@ export interface LinkEditorResult {
   imports: [FormsModule, PlatformIcon, ImagePicker, PremiumGate],
   host: {
     popover: 'manual',
-    '(keydown.escape)': 'dismiss()',
+    '(keydown.escape)': 'closeTop()',
+    '(pointerdown)': 'drag.down($event)',
+    '(pointermove)': 'drag.move($event)',
+    '(pointerup)': 'drag.up($event)',
+    '(pointercancel)': 'drag.up($event)',
   },
   template: `
-    <div class="scrim" (click)="dismiss()"></div>
-    <div class="sheet" role="dialog" aria-modal="true" [attr.aria-label]="t(link() ? 'linkEditor.aria.edit' : 'linkEditor.aria.add')">
-      <header class="handle" (pointerdown)="drag.down($event)" (pointermove)="drag.move($event)" (pointerup)="drag.up($event)" (pointercancel)="drag.up($event)">
-        <span class="grabber" aria-hidden="true"></span>
-      </header>
-      @if (!platform()) {
-        <h2 class="drag-zone" (pointerdown)="drag.down($event)" (pointermove)="drag.move($event)" (pointerup)="drag.up($event)" (pointercancel)="drag.up($event)">{{ t('linkEditor.chooseTitle') }}</h2>
-        <div class="platform-grid">
-          @for (item of platforms; track item.key) {
-            <button type="button" class="platform" (click)="choose(item.key)">
-              <app-platform-icon [platform]="item.key" [size]="52" />
-              <span>{{ platformText.name(item) }}</span>
-            </button>
-          }
-        </div>
-      } @else {
-        <form (ngSubmit)="submit()" class="form">
-          <div class="head drag-zone" (pointerdown)="drag.down($event)" (pointermove)="drag.move($event)" (pointerup)="drag.up($event)" (pointercancel)="drag.up($event)">
-            @if (!link()) {
-              <button type="button" class="back" (click)="platform.set(null)" [attr.aria-label]="t('linkEditor.backToList')">‹</button>
-            }
-            <app-platform-icon [platform]="platform()!" [size]="44" />
-            <div>
-              <h2>{{ platformText.name(meta()) }}</h2>
-              <p class="muted small">{{ t(link() ? 'linkEditor.subtitleEdit' : 'linkEditor.subtitleNew') }}</p>
-            </div>
-          </div>
+    <div class="scrim" (click)="tapClose()"></div>
 
-          @if (meta().acceptsHandle) {
-            <div class="field">
-              <label for="le-handle">{{ handleLabel() }}</label>
-              <div class="prefixed">
-                @if (meta().prefix) {
-                  <span class="prefix">{{ meta().prefix }}</span>
-                }
-                <input id="le-handle" name="handle" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" [ngModel]="handle()" (ngModelChange)="handle.set($event)" [placeholder]="platformText.handlePlaceholder(meta())" />
-              </div>
-              @if (platform() !== 'EMAIL') {
-                <span class="hint">{{ t('linkEditor.handleHint') }}</span>
-              }
-            </div>
-          } @else {
-            <div class="field">
-              <label for="le-url">{{ t('linkEditor.url') }}</label>
-              <input id="le-url" name="url" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" [ngModel]="url()" (ngModelChange)="url.set($event)" [placeholder]="platformText.urlPlaceholder(meta())" />
-            </div>
-          }
-
-          <div class="field">
-            <label>{{ t('linkEditor.cover') }} <span class="opt">{{ t('common.optional') }}</span></label>
-            <app-premium-gate capability="VISUAL_EDITING" style="--gate-offset: 0px">
-            <app-image-picker kind="cover" [placeholder]="t('linkEditor.coverPlaceholder')" [allowVideo]="true" [value]="cover()" [muted]="coverMuted()" (valueChange)="cover.set($event)" (mutedChange)="coverMuted.set($event)">
-              <button type="button" class="btn btn-sm loopgate-ai" (click)="submit(true)" [disabled]="!canSubmit() || busy()" [title]="t('linkEditor.aiTitle')">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8L12 3zm6.5 10l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3z" fill="currentColor"/></svg>
-                {{ t('linkEditor.ai') }}
+    @if (!link()) {
+      <div class="layer" [class.behind]="stacked()" (click)="tapClose()">
+        <div class="sheet picker" [class.stacked]="stacked()" role="dialog" aria-modal="true" [attr.aria-label]="t('linkEditor.aria.add')" [attr.inert]="stacked() ? '' : null">
+          <header class="handle">
+            <span class="grabber" aria-hidden="true"></span>
+          </header>
+          <h2>{{ t('linkEditor.chooseTitle') }}</h2>
+          <div class="platform-grid">
+            @for (item of platforms; track item.key) {
+              <button type="button" class="platform" (click)="choose(item.key)">
+                <app-platform-icon [platform]="item.key" [size]="52" />
+                <span>{{ platformText.name(item) }}</span>
               </button>
-            </app-image-picker>
-            </app-premium-gate>
-            <span class="hint">{{ t('linkEditor.coverHint', { seconds: maxVideoSeconds }) }}</span>
+            }
           </div>
+        </div>
+      </div>
+    }
 
-          <div class="field">
-            <label for="le-label">{{ t('linkEditor.label') }} <span class="opt">{{ t('common.optional') }}</span></label>
-            <input id="le-label" name="label" type="text" maxlength="60" [ngModel]="label()" (ngModelChange)="label.set($event)" [placeholder]="platformText.name(meta())" />
-          </div>
+    @if (platform(); as current) {
+      <div class="layer front">
+        <div class="sheet form-sheet" role="dialog" aria-modal="true" [attr.aria-label]="t(link() ? 'linkEditor.aria.edit' : 'linkEditor.aria.add')">
+          <header class="handle">
+            <span class="grabber" aria-hidden="true"></span>
+          </header>
+          <form (ngSubmit)="submit()" class="form">
+            <div class="head">
+              @if (!link()) {
+                <button type="button" class="back" (click)="tapBack()" [attr.aria-label]="t('linkEditor.backToList')">‹</button>
+              }
+              <app-platform-icon [platform]="current" [size]="44" />
+              <div>
+                <h2>{{ platformText.name(meta()) }}</h2>
+                <p class="muted small">{{ t(link() ? 'linkEditor.subtitleEdit' : 'linkEditor.subtitleNew') }}</p>
+              </div>
+            </div>
 
-          @if (error(); as message) {
-            <p class="error-box" role="alert">{{ message }}</p>
-          }
+            @if (meta().acceptsHandle) {
+              <div class="field">
+                <label for="le-handle">{{ handleLabel() }}</label>
+                <div class="prefixed">
+                  @if (meta().prefix) {
+                    <span class="prefix">{{ meta().prefix }}</span>
+                  }
+                  <input id="le-handle" name="handle" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" [ngModel]="handle()" (ngModelChange)="handle.set($event)" [placeholder]="platformText.handlePlaceholder(meta())" />
+                </div>
+                @if (platform() !== 'EMAIL') {
+                  <span class="hint">{{ t('linkEditor.handleHint') }}</span>
+                }
+              </div>
+            } @else {
+              <div class="field">
+                <label for="le-url">{{ t('linkEditor.url') }}</label>
+                <input id="le-url" name="url" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" [ngModel]="url()" (ngModelChange)="url.set($event)" [placeholder]="platformText.urlPlaceholder(meta())" />
+              </div>
+            }
 
-          <div class="actions">
-            <button type="button" class="btn btn-secondary" (click)="dismiss()">{{ t('common.cancel') }}</button>
-            <button type="submit" class="btn btn-primary" [disabled]="!canSubmit() || busy()">
-              {{ busy() ? t('common.saving') : link() ? t('common.save') : t('common.add') }}
-            </button>
-          </div>
-        </form>
-      }
-    </div>
+            <div class="field">
+              <label>{{ t('linkEditor.cover') }} <span class="opt">{{ t('common.optional') }}</span></label>
+              <app-premium-gate capability="VISUAL_EDITING" style="--gate-offset: 0px">
+              <app-image-picker kind="cover" [placeholder]="t('linkEditor.coverPlaceholder')" [allowVideo]="true" [value]="cover()" [muted]="coverMuted()" (valueChange)="cover.set($event)" (mutedChange)="coverMuted.set($event)">
+                <button type="button" class="btn btn-sm loopgate-ai" (click)="submit(true)" [disabled]="!canSubmit() || busy()" [title]="t('linkEditor.aiTitle')">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8L12 3zm6.5 10l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3z" fill="currentColor"/></svg>
+                  {{ t('linkEditor.ai') }}
+                </button>
+              </app-image-picker>
+              </app-premium-gate>
+              <span class="hint">{{ t('linkEditor.coverHint', { seconds: maxVideoSeconds }) }}</span>
+            </div>
+
+            <div class="field">
+              <label for="le-label">{{ t('linkEditor.label') }} <span class="opt">{{ t('common.optional') }}</span></label>
+              <input id="le-label" name="label" type="text" maxlength="60" [ngModel]="label()" (ngModelChange)="label.set($event)" [placeholder]="platformText.name(meta())" />
+            </div>
+
+            @if (error(); as message) {
+              <p class="error-box" role="alert">{{ message }}</p>
+            }
+
+            <div class="actions">
+              <button type="button" class="btn btn-secondary" (click)="tapDismiss()">{{ t('common.cancel') }}</button>
+              <button type="submit" class="btn btn-primary" [disabled]="!canSubmit() || busy()">
+                {{ busy() ? t('common.saving') : link() ? t('common.save') : t('common.add') }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    }
   `,
   styleUrl: './link-editor.scss',
 })
@@ -145,7 +166,9 @@ export class LinkEditor {
   readonly cancel = output<void>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly motion = inject(MotionService);
+  private readonly scrollLock = inject(ScrollLockService);
   readonly platformText = inject(PlatformTextService);
   readonly i18n = inject(I18nService);
   readonly t = this.i18n.t;
@@ -159,6 +182,7 @@ export class LinkEditor {
   readonly cover = signal<string | null>(null);
   readonly coverMuted = signal(true);
 
+  readonly stacked = computed(() => this.platform() !== null && this.link() === null);
   readonly meta = computed(() => platformMeta(this.platform() ?? 'CUSTOM'));
   readonly handleLabel = computed(() => {
     const platform = this.platform();
@@ -175,36 +199,93 @@ export class LinkEditor {
   });
 
   private fechando = false;
+  private voltando = false;
 
   readonly drag = new SheetDrag({
-    sheet: () => this.host.nativeElement.querySelector('.sheet'),
-    scrim: () => this.host.nativeElement.querySelector('.scrim'),
-    close: () => this.dismiss(),
+    sheet: () => this.topSheet(),
+    scrim: () => (this.stacked() ? null : this.scrimEl()),
+    close: () => this.closeTop(),
     reducedMotion: () => this.motion.reducedMotion(),
+    anywhere: true,
   });
+
+  private scrimEl(): HTMLElement | null {
+    return this.host.nativeElement.querySelector('.scrim');
+  }
+
+  private topSheet(): HTMLElement | null {
+    const root = this.host.nativeElement;
+    return root.querySelector('.sheet.form-sheet') ?? root.querySelector('.sheet.picker');
+  }
+
+  private pickerSheet(): HTMLElement | null {
+    return this.host.nativeElement.querySelector('.sheet.picker');
+  }
+
+  tapClose(): void {
+    if (this.drag.swallowedClick()) return;
+    this.closeTop();
+  }
+
+  tapDismiss(): void {
+    if (this.drag.swallowedClick()) return;
+    this.dismiss();
+  }
+
+  tapBack(): void {
+    if (this.drag.swallowedClick()) return;
+    this.backToList();
+  }
+
+  closeTop(): void {
+    if (this.stacked()) {
+      this.backToList();
+      return;
+    }
+    this.dismiss();
+  }
 
   dismiss(): void {
     if (this.fechando) return;
     this.fechando = true;
-    const root = this.host.nativeElement;
-    const scrim = root.querySelector('.scrim');
-    const sheet = root.querySelector('.sheet');
+    const scrim = this.scrimEl();
+    const sheet = this.topSheet();
     const done = (): void => this.cancel.emit();
     if (this.motion.reducedMotion()) {
       done();
       return;
     }
+    const picker = this.pickerSheet();
+    if (picker && picker !== sheet) animate(picker, { opacity: 0, duration: SHEET_MS * 0.6, ease: 'inQuad' });
     closeSheet(scrim, sheet, done);
   }
 
+  backToList(): void {
+    if (this.voltando || !this.stacked()) return;
+    const form = this.host.nativeElement.querySelector('.sheet.form-sheet');
+    const picker = this.pickerSheet();
+    const clear = (): void => {
+      this.platform.set(null);
+      this.voltando = false;
+    };
+    if (this.motion.reducedMotion() || !form) {
+      clear();
+      return;
+    }
+    this.voltando = true;
+    if (picker) animate(picker, { scale: 1, translateY: 0, duration: UNSTACK_MS, ease: 'outCubic' });
+    closeSheet(null, form, clear, UNSTACK_MS);
+  }
+
   constructor() {
+    this.scrollLock.lock();
+    inject(DestroyRef).onDestroy(() => this.scrollLock.unlock());
+
     afterNextRender(() => {
       if (this.motion.reducedMotion()) return;
-      const root = this.host.nativeElement;
-      const scrim = root.querySelector('.scrim');
-      const sheet = root.querySelector('.sheet');
-      openSheet(scrim, sheet);
+      openSheet(this.scrimEl(), this.topSheet());
     });
+
     afterRenderEffect(() => {
       const platform = this.platform();
       untracked(() => {
@@ -240,9 +321,20 @@ export class LinkEditor {
   }
 
   choose(platform: Platform): void {
+    if (this.drag.swallowedClick()) return;
     this.platform.set(platform);
     this.handle.set('');
     this.url.set('');
+    if (this.motion.reducedMotion()) return;
+    const picker = this.pickerSheet();
+    if (picker) animate(picker, { scale: STACK_SCALE, translateY: STACK_LIFT, duration: SHEET_MS, ease: sheetEase });
+    afterNextRender(
+      () => {
+        const form = this.host.nativeElement.querySelector('.sheet.form-sheet');
+        if (form) openSheet(null, form);
+      },
+      { injector: this.injector },
+    );
   }
 
   submit(generateTrailer = false): void {

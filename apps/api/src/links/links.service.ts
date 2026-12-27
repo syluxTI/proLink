@@ -163,7 +163,7 @@ export class LinksService {
     await this.billing.assertActive(userId, 'gerar trailers com IA');
     const profile = await this.prisma.profile.findUnique({
       where: { userId },
-      select: { id: true, displayName: true, headline: true, bio: true, accentColor: true, tasteNotes: true },
+      select: { id: true, displayName: true, headline: true, bio: true, accentColor: true, tasteNotes: true, avatarUrl: true },
     });
     if (!profile) throw new NotFoundException('Create your profile before adding links');
     const link = await this.prisma.link.findFirst({ where: { id: linkId, profileId: profile.id } });
@@ -196,6 +196,9 @@ export class LinksService {
         pageText,
         notes: dto.notes ?? null,
         mode: dto.mode ?? 'standard',
+        avatarUrl: profile.avatarUrl ?? null,
+        coverUrl: link.coverUrl ?? null,
+        autoCoverUrl: link.autoCoverUrl ?? null,
       });
       await this.prisma.linkTrailer.update({
         where: { linkId: link.id },

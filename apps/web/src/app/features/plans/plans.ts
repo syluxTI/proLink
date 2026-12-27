@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { BillingService } from '../../core/api/billing.service';
-import type { Plan, PlanCatalog } from '../../core/api/billing.types';
+import { DEFAULT_TRIAL_DAYS, type Plan, type PlanCatalog } from '../../core/api/billing.types';
 import { ApiErrorService } from '../../core/api/api-errors';
 import { PlanTextService } from '../../core/api/plan-text';
 import { AuthService } from '../../core/auth/auth.service';
@@ -39,7 +39,7 @@ export class Plans {
   readonly error = signal<string | null>(null);
 
   readonly plans = computed(() => this.catalog()?.plans ?? []);
-  readonly trialDays = computed(() => this.plans().find((plan) => plan.code === 'FREE_TRIAL')?.durationDays ?? 30);
+  readonly trialDays = computed(() => this.plans().find((plan) => plan.code === 'FREE_TRIAL')?.durationDays ?? DEFAULT_TRIAL_DAYS);
   readonly howSteps = computed(() =>
     [1, 2, 3].map((step) => ({
       index: String(step).padStart(2, '0'),

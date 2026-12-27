@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { AuthService } from '../../../core/auth/auth.service';
 import { I18nService } from '../../../core/i18n/i18n.service';
+import { ScrollLockService } from '../../../core/motion/scroll-lock';
 import { ImagePicker } from '../../../shared/image-picker/image-picker';
 
 @Component({
@@ -111,6 +112,7 @@ export class AccountCard {
 
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nService);
+  private readonly scrollLock = inject(ScrollLockService);
   readonly t = this.i18n.t;
 
   readonly menuOpen = signal(false);
@@ -128,6 +130,23 @@ export class AccountCard {
       .filter(Boolean);
     return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '·';
   });
+
+  private overlayLocked = false;
+
+  constructor() {
+    effect(() => {
+      const open = this.viewerOpen() || this.editorOpen();
+      if (open === this.overlayLocked) return;
+      this.overlayLocked = open;
+      if (open) this.scrollLock.lock();
+      else this.scrollLock.unlock();
+    });
+    inject(DestroyRef).onDestroy(() => {
+      if (!this.overlayLocked) return;
+      this.overlayLocked = false;
+      this.scrollLock.unlock();
+    });
+  }
 
   startEditName(): void {
     this.editingName.set(true);

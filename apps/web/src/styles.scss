@@ -210,6 +210,15 @@ body {
   overflow-x: clip;
 }
 
+body.scroll-locked {
+  position: fixed;
+  inset-inline: 0;
+  width: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+
 html:has(> body.render-mode) {
   scroll-behavior: auto;
 }

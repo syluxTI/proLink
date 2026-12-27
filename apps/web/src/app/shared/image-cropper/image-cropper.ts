@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { smartCutout } from '../../core/media/grabcut';
 import { MotionService } from '../../core/motion/motion';
+import { ScrollLockService } from '../../core/motion/scroll-lock';
 import { LiquidRange } from '../liquid-range/liquid-range';
 import { PixelWave } from '../motion/pixel-wave';
 
@@ -344,8 +345,11 @@ const MIN_MELT_MS = 1200;
 })
 export class ImageCropper {
   private readonly hostRef = inject<ElementRef<HTMLElement & { showPopover?: () => void }>>(ElementRef);
+  private readonly scrollLock = inject(ScrollLockService);
 
   constructor() {
+    this.scrollLock.lock();
+    inject(DestroyRef).onDestroy(() => this.scrollLock.unlock());
     afterNextRender(() => {
       try {
         this.hostRef.nativeElement.showPopover?.();

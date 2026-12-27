@@ -24,8 +24,23 @@
   -webkit-backdrop-filter: blur(18px);
 }
 
+.layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.layer.front {
+  z-index: 2;
+}
+
 .sheet {
   position: relative;
+  pointer-events: auto;
+  transform-origin: 50% 100%;
   width: min(560px, 100%);
   max-height: min(88svh, 760px);
   overflow-y: auto;
@@ -49,8 +64,29 @@
   }
 }
 
+.sheet.picker.stacked {
+  filter: saturate(0.82);
+  cursor: pointer;
+}
+
+.layer.behind {
+  pointer-events: auto;
+}
+
+.sheet.form-sheet {
+  box-shadow:
+    var(--edge-soft),
+    inset 0 1px 0 var(--film-edge),
+    0 -4px 20px rgba(var(--shadow-rgb), var(--shadow-a-05, 0.32)),
+    0 -32px 90px rgba(var(--shadow-rgb), 0.7);
+}
+
 @media (min-width: 640px) {
   :host {
+    align-items: center;
+  }
+
+  .layer {
     align-items: center;
   }
   .sheet {
@@ -225,8 +261,10 @@
     bottom: calc(-24px - env(safe-area-inset-bottom));
     margin: 0 -18px calc(-24px - env(safe-area-inset-bottom));
     padding: 12px 18px calc(16px + env(safe-area-inset-bottom));
-    background: var(--ground-2);
-    border-top: 1px solid var(--line);
+    background: linear-gradient(170deg, var(--film-1) 0%, var(--film-2) 100%), var(--ground-2);
+    backdrop-filter: blur(18px) saturate(180%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    border-top: 1px solid rgba(var(--fg-rgb), 0.06);
 
     .btn {
       flex: 1;

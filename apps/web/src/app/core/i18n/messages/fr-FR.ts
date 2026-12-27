@@ -309,6 +309,7 @@ export const frFR: MessageCatalog = {
   'dashboard.trailer.generatedAi': 'LoopGate AI a monté votre bande-annonce.',
   'dashboard.trailer.generatedClaude': 'Bande-annonce générée avec Claude.',
   'dashboard.trailer.generated': 'Bande-annonce générée.',
+  'dashboard.trailer.busy': 'Attendez la fin de la génération du trailer en cours.',
   'dashboard.trailer.removed': 'Bande-annonce supprimée.',
   'dashboard.trailer.error': 'Impossible de générer la bande-annonce.',
 
@@ -389,9 +390,13 @@ export const frFR: MessageCatalog = {
   'trailer.pace': 'Rythme',
   'trailer.paceAria': 'Rythme de la bande-annonce',
   'trailer.pace.fast': '⚡ LoopGate AI rapide',
-  'trailer.pace.classic': 'Classique',
-  'trailer.paceHint':
-    'La version rapide compte 9 à 12 scènes de moins de 1,3 s, façon brainrot : en quelques secondes on comprend toute votre page.',
+  'trailer.pace.classic': 'IA classique',
+  'trailer.pace.fastDesc':
+    'Neuf à douze scènes de moins de 1,3 s, au rythme d’un défilement rapide : en quelques secondes on comprend toute votre page.',
+  'trailer.pace.classicDesc':
+    'Moins de scènes, chacune plus longtemps à l’écran. Le texte respire et chaque idée se lit tranquillement.',
+  'trailer.prevScene': 'Scène précédente',
+  'trailer.nextScene': 'Scène suivante',
   'trailer.notes': 'De quoi parle ce réseau',
   'trailer.notesPlaceholder':
     'Ex. : Je publie les coulisses de mes projets, des astuces rapides et des sorties. Ton léger, visuel épuré, public de designers et de PM.',

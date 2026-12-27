@@ -22,7 +22,7 @@ import { MIN_SCENE_MS_BY_MODE, TrailerService, type TrailerContext } from './tra
 const PALETTE = ['#101010', '#D62976'];
 
 function scene(text: string, durationMs: number, kind: TrailerScene['kind'] = 'statement'): TrailerScene {
-  return { kind, text, sub: null, items: null, value: null, emoji: null, durationMs };
+  return { kind, text, sub: null, items: null, value: null, emoji: null, media: null, mediaFit: null, durationMs };
 }
 
 function script(scenes: TrailerScene[], mood: TrailerScript['mood'] = 'elegant'): TrailerScript {
@@ -114,10 +114,11 @@ describe('normalizeTrailerDuration', () => {
     expect(trailerTotalMs(normalized)).toBe(6000);
   });
 
-  it('preserva a primeira e a última cena quando só cabem duas', () => {
+  it('encurta as cenas em vez de descartar quando o piso pedido não cabe', () => {
     const base = script([scene('abre', 900, 'title'), scene('meio', 5000), scene('outro', 4000), scene('fecha', 900, 'cta')]);
     const normalized = normalizeTrailerDuration(base, { target: 'bumper', minSceneMs: 3000 });
-    expect(normalized.scenes.map((s) => s.text)).toEqual(['abre', 'fecha']);
+    expect(normalized.scenes.map((s) => s.text)).toEqual(['abre', 'meio', 'outro', 'fecha']);
+    expect(normalized.scenes.map((s) => s.durationMs)).toEqual([1500, 1500, 1500, 1500]);
     expect(trailerTotalMs(normalized)).toBe(6000);
   });
 
@@ -170,9 +171,9 @@ describe('sanitizeTrailer', () => {
     expect(result.scenes.at(-1)!.text).toBe('cena 6');
   });
 
-  it('completa roteiros com menos de três cenas e ainda fecha o alvo', () => {
+  it('completa roteiros com menos de quatro cenas e ainda fecha o alvo', () => {
     const result = sanitizeTrailer(script([scene('Luis', 2800, 'title')]), PALETTE, standardLimits('nonskippable'));
-    expect(result.scenes).toHaveLength(3);
+    expect(result.scenes).toHaveLength(4);
     expect(trailerTotalMs(result)).toBe(15000);
   });
 });

@@ -1,15 +1,19 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, inject, input, signal, untracked } from '@angular/core';
 import { animate, spring, stagger, utils } from 'animejs';
 import type { Platform } from '../../core/api/api.types';
-import type { TrailerScene, TrailerScript } from '../../core/api/trailer.types';
+import type { MediaFit, TrailerScene, TrailerScript } from '../../core/api/trailer.types';
 import { MotionService } from '../../core/motion/motion';
 import { platformMeta } from '../../core/platforms/platforms';
+import { PixelWave } from '../motion/pixel-wave';
 import { PlatformIcon } from '../platform-icon/platform-icon';
+import { I18nService } from '../../core/i18n/i18n.service';
+
+const WAVE_MIN_GAP_MS = 400;
 
 @Component({
   selector: 'app-trailer-player',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PlatformIcon],
+  imports: [PlatformIcon, PixelWave],
   host: {
     '[style.--c1]': 'palette()[0]',
     '[style.--c2]': 'palette()[1]',
@@ -20,6 +24,11 @@ import { PlatformIcon } from '../platform-icon/platform-icon';
     <div class="bg" aria-hidden="true"></div>
     <div class="glow" aria-hidden="true"></div>
     <div class="scene" [attr.data-kind]="scene().kind">
+      @if (scene().media; as media) {
+        <div class="media" [class.contain]="mediaFit() === 'contain'" aria-hidden="true">
+          <img [src]="media" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer" (error)="hideImage($event)" />
+        </div>
+      }
       @switch (scene().kind) {
         @case ('title') {
           <h3 class="t-title"><span class="chars">@for (group of charGroups(); track $index) {<span class="w">@for (ch of group; track $index) {<span class="ch">{{ ch }}</span>}</span>}</span></h3>
@@ -71,6 +80,17 @@ import { PlatformIcon } from '../platform-icon/platform-icon';
         <span [class.done]="$index < index()" [class.active]="$index === index()"><i [style.animation-duration.ms]="s.durationMs"></i></span>
       }
     </div>
+    @if (navigable()) {
+      <div class="zones">
+        <button type="button" class="zone prev" [attr.aria-label]="t('trailer.prevScene')" (click)="prev()"></button>
+        <button type="button" class="zone next" [attr.aria-label]="t('trailer.nextScene')" (click)="next()"></button>
+      </div>
+    }
+    @if (waving()) {
+      @for (cycle of waveCycles(); track cycle) {
+        <app-pixel-wave [duration]="1700" (done)="onWaveDone()" />
+      }
+    }
   `,
   styleUrl: './trailer-player.scss',
 })
@@ -78,9 +98,19 @@ export class TrailerPlayer {
   readonly script = input.required<TrailerScript>();
   readonly platform = input.required<Platform>();
   readonly playing = input(true);
+  readonly interactive = input(false);
+  readonly filtering = input(false);
+
+  private readonly i18n = inject(I18nService);
+  readonly t = this.i18n.t;
 
   readonly index = signal(0);
+  readonly navigable = computed(() => this.interactive() && this.script().scenes.length > 1);
+  private readonly waveCycle = signal(0);
+  readonly waveCycles = computed(() => [this.waveCycle()]);
+  readonly waving = computed(() => this.filtering() && !this.motion.reducedMotion());
   readonly scene = computed<TrailerScene>(() => this.script().scenes[this.index()] ?? this.script().scenes[0]!);
+  readonly mediaFit = computed<MediaFit>(() => this.scene().mediaFit ?? 'cover');
   readonly chars = computed(() => Array.from(this.scene().text));
   readonly charGroups = computed(() => {
     const groups: string[][] = [];
@@ -106,10 +136,14 @@ export class TrailerPlayer {
   private readonly destroyRef = inject(DestroyRef);
   private timer: ReturnType<typeof setTimeout> | null = null;
   private visible = true;
+  private destroyed = false;
+  private waveAt = Number.NEGATIVE_INFINITY;
+  private waveStalled = false;
 
   constructor() {
     const io = new IntersectionObserver(
       ([entry]) => {
+        if (this.destroyed) return;
         const visible = entry?.isIntersecting ?? true;
         if (visible === this.visible) return;
         this.visible = visible;
@@ -121,8 +155,11 @@ export class TrailerPlayer {
     );
     io.observe(this.host.nativeElement);
     this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
       io.disconnect();
       if (this.timer) clearTimeout(this.timer);
+      this.timer = null;
+      this.freeze();
     });
 
     afterRenderEffect(() => {
@@ -135,40 +172,90 @@ export class TrailerPlayer {
       this.playing();
       untracked(() => this.schedule());
     });
+
+    afterRenderEffect(() => {
+      const active = this.waving();
+      untracked(() => {
+        if (active) return;
+        this.waveAt = Number.NEGATIVE_INFINITY;
+        this.waveStalled = false;
+      });
+    });
   }
 
   private freeze(): void {
     const root = this.host.nativeElement;
-    const targets = [root.querySelector('.bg'), root.querySelector('.glow'), root.querySelector('.scene'), ...Array.from(root.querySelectorAll('.scene *'))].filter(
-      (el): el is Element => el !== null,
-    );
-    if (targets.length) utils.remove(targets);
+    utils.remove([root, ...Array.from(root.querySelectorAll('*'))]);
   }
 
   private schedule(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    if (this.destroyed) return;
     if (!this.playing() || !this.visible || this.motion.reducedMotion()) return;
     const duration = this.scene().durationMs;
     this.timer = setTimeout(() => this.next(), duration);
   }
 
-  private next(): void {
+  next(): void {
+    this.step(1);
+  }
+
+  prev(): void {
+    this.step(-1);
+  }
+
+  onWaveDone(): void {
+    if (this.destroyed || this.waveStalled || !this.waving()) return;
+    const now = performance.now();
+    const gap = now - this.waveAt;
+    this.waveAt = now;
+    if (gap < WAVE_MIN_GAP_MS) {
+      this.waveStalled = true;
+      return;
+    }
+    queueMicrotask(() => {
+      if (this.destroyed || this.waveStalled || !this.waving()) return;
+      this.waveCycle.update((n) => n + 1);
+    });
+  }
+
+  hideImage(event: Event): void {
+    const target = event.target as HTMLElement;
+    const wrap = target.closest<HTMLElement>('.media') ?? target;
+    wrap.style.display = 'none';
+  }
+
+  private step(delta: number): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    if (this.destroyed) return;
+    const total = this.script().scenes.length;
     const sceneEl = this.host.nativeElement.querySelector<HTMLElement>('.scene');
-    const advance = () => this.index.update((i) => (i + 1) % this.script().scenes.length);
+    const advance = () => {
+      if (this.destroyed) return;
+      this.index.update((i) => (i + delta + total) % total);
+      this.schedule();
+    };
     if (!sceneEl || this.motion.reducedMotion()) {
       advance();
       return;
     }
-    animate(sceneEl, { opacity: [1, 0], translateY: [0, -10], scale: [1, 0.97], duration: 260, ease: 'inQuad', onComplete: advance });
+    animate(sceneEl, { opacity: [1, 0], translateY: [0, delta > 0 ? -10 : 10], scale: [1, 0.97], duration: 260, ease: 'inQuad', onComplete: advance });
   }
 
   private enter(): void {
+    if (this.destroyed) return;
     const root = this.host.nativeElement;
     const sceneEl = root.querySelector<HTMLElement>('.scene');
     if (!sceneEl) return;
+    const media = sceneEl.querySelector<HTMLElement>('.media');
+    const mediaImg = sceneEl.querySelector<HTMLElement>('.media img');
+    if (media) media.style.display = '';
     if (this.motion.reducedMotion()) {
       utils.set(sceneEl, { opacity: 1, translateY: 0, scale: 1 });
+      if (media) utils.set(media, { opacity: 1 });
+      if (mediaImg) utils.set(mediaImg, { scale: 1, translateX: '0%', translateY: '0%' });
       return;
     }
     utils.set(sceneEl, { opacity: 1, translateY: 0, scale: 1 });
@@ -177,6 +264,20 @@ export class TrailerPlayer {
     if (bg) animate(bg, { rotate: `+=${35 + this.index() * 7}`, duration: this.scene().durationMs + 400, ease: 'inOutSine' });
     const glow = root.querySelector('.glow');
     if (glow) animate(glow, { translateX: [`${(this.index() % 2 ? -1 : 1) * 30}%`, `${(this.index() % 2 ? 1 : -1) * 30}%`], scale: [1, 1.25], duration: this.scene().durationMs + 400, ease: 'inOutSine' });
+
+    if (media) animate(media, { opacity: [0, 1], duration: 760, ease: 'outQuad' });
+    if (mediaImg) {
+      const contain = this.mediaFit() === 'contain';
+      const dir = this.index() % 2 ? -1 : 1;
+      const shift = (contain ? 0.9 : 2.2) * dir;
+      animate(mediaImg, {
+        scale: contain ? [1, 1.05] : [1.06, 1.17],
+        translateX: [`${-shift}%`, `${shift}%`],
+        translateY: [contain ? '0.6%' : '1.4%', contain ? '-0.6%' : '-1.4%'],
+        duration: this.scene().durationMs + 600,
+        ease: 'inOutSine',
+      });
+    }
 
     if (kind === 'title') {
       const chars = sceneEl.querySelectorAll('.ch');
@@ -208,6 +309,6 @@ export class TrailerPlayer {
       if (sub) animate(sub, { opacity: [0, 1], duration: 500, delay: 400 });
       return;
     }
-    animate(sceneEl.children, { opacity: [0, 1], translateY: [14, 0], delay: stagger(90), duration: 650, ease: 'outCubic' });
+    animate(sceneEl.querySelectorAll(':scope > :not(.media)'), { opacity: [0, 1], translateY: [14, 0], delay: stagger(90), duration: 650, ease: 'outCubic' });
   }
 }

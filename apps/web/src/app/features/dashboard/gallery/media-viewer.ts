@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, output } from '@angular/core';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { MotionService } from '../../../core/motion/motion';
+import { ScrollLockService } from '../../../core/motion/scroll-lock';
 import { closeSheet, openSheet } from '../../../shared/motion/sheet-anim';
 import { SheetDrag } from '../../../shared/motion/sheet-drag';
 import type { GalleryItem } from '../../../core/api/gallery.types';
@@ -72,7 +73,13 @@ export class MediaViewer {
   private readonly overlayHost = inject<ElementRef<HTMLElement & { showPopover?: () => void }>>(ElementRef);
 
   private readonly motion = inject(MotionService);
+  private readonly scrollLock = inject(ScrollLockService);
   private closing = false;
+
+  constructor() {
+    this.scrollLock.lock();
+    inject(DestroyRef).onDestroy(() => this.scrollLock.unlock());
+  }
 
   readonly drag = new SheetDrag({
     sheet: () => this.sheet,

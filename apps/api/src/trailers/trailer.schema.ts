@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const TRAILER_MOODS = ['bold', 'calm', 'playful', 'elegant', 'tech', 'warm', 'hype'] as const;
 export const SCENE_KINDS = ['title', 'statement', 'list', 'stat', 'quote', 'cta'] as const;
+export const MEDIA_FITS = ['cover', 'contain'] as const;
 
 export const TrailerSceneSchema = z.object({
   kind: z.enum(SCENE_KINDS),
@@ -10,6 +11,8 @@ export const TrailerSceneSchema = z.object({
   items: z.array(z.string()).nullable(),
   value: z.string().nullable(),
   emoji: z.string().nullable(),
+  media: z.string().nullable().default(null),
+  mediaFit: z.enum(MEDIA_FITS).nullable().default(null),
   durationMs: z.number(),
 });
 
@@ -24,6 +27,32 @@ export const TrailerScriptSchema = z.object({
 
 export type TrailerScript = z.infer<typeof TrailerScriptSchema>;
 export type TrailerScene = z.infer<typeof TrailerSceneSchema>;
+export type TrailerMediaFit = (typeof MEDIA_FITS)[number];
+
+export const MEDIA_URL_MAX_LENGTH = 2048;
+
+const MEDIA_PATH_BASE = 'https://media.invalid';
+const MEDIA_PATH_ORIGIN = new URL(MEDIA_PATH_BASE).origin;
+
+export function sanitizeMediaUrl(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > MEDIA_URL_MAX_LENGTH) return null;
+  const isPath = trimmed.startsWith('/');
+  let parsed: URL;
+  try {
+    parsed = isPath ? new URL(trimmed, MEDIA_PATH_BASE) : new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+  if (parsed.username || parsed.password) return null;
+  if (isPath) {
+    if (parsed.origin !== MEDIA_PATH_ORIGIN) return null;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  }
+  return parsed.href;
+}
 
 export const TRAILER_DURATION_TARGETS = ['bumper', 'nonskippable', 'ctv'] as const;
 export type TrailerDurationTarget = (typeof TRAILER_DURATION_TARGETS)[number];
@@ -36,6 +65,9 @@ export const TRAILER_TARGET_MS: Record<TrailerDurationTarget, number> = {
 
 export const DEFAULT_TRAILER_DURATION_TARGET: TrailerDurationTarget = 'nonskippable';
 export const DEFAULT_MIN_SCENE_MS = 500;
+
+export const MIN_TRAILER_SCENES = 4;
+export const ABSOLUTE_MIN_SCENE_MS = 250;
 
 export const STANDARD_MIN_SCENE_MS = 1200;
 export const HYPE_MIN_SCENE_MS = 500;
@@ -66,16 +98,17 @@ export function normalizeStoredTrailer(script: TrailerScript): TrailerScript {
   return normalizeTrailerDuration(script, trailerDurationOptionsFor(script));
 }
 
-function reduceScenes(scenes: TrailerScene[], limit: number): TrailerScene[] {
-  if (limit >= scenes.length) return scenes;
-  if (limit <= 1) return [scenes[0]!];
+function reduceScenes(scenes: TrailerScene[], limit: number, floorCount = MIN_TRAILER_SCENES): TrailerScene[] {
+  const effective = Math.max(limit, Math.min(floorCount, scenes.length));
+  if (effective >= scenes.length) return scenes;
+  if (effective <= 1) return [scenes[0]!];
   const keep = new Set<number>([0, scenes.length - 1]);
   const middle = scenes
     .map((scene, index) => ({ index, durationMs: scene.durationMs }))
     .slice(1, -1)
     .sort((a, b) => b.durationMs - a.durationMs || a.index - b.index);
   for (const candidate of middle) {
-    if (keep.size >= limit) break;
+    if (keep.size >= effective) break;
     keep.add(candidate.index);
   }
   return [...keep].sort((a, b) => a - b).map((index) => scenes[index]!);
@@ -113,9 +146,11 @@ function distributeDuration(weights: number[], totalMs: number, minSceneMs: numb
 export function normalizeTrailerDuration(input: TrailerScript, options: TrailerDurationOptions = {}): TrailerScript {
   if (input.scenes.length === 0) return input;
   const totalMs = TRAILER_TARGET_MS[options.target ?? DEFAULT_TRAILER_DURATION_TARGET];
-  const minSceneMs = Math.max(1, Math.round(options.minSceneMs ?? DEFAULT_MIN_SCENE_MS));
-  const capacity = Math.max(1, Math.floor(totalMs / minSceneMs));
-  const scenes = reduceScenes(input.scenes, capacity);
+  const requestedMinSceneMs = Math.max(1, Math.round(options.minSceneMs ?? DEFAULT_MIN_SCENE_MS));
+  const capacity = Math.max(1, Math.floor(totalMs / requestedMinSceneMs));
+  const floorCount = Math.min(MIN_TRAILER_SCENES, Math.max(1, Math.floor(totalMs / ABSOLUTE_MIN_SCENE_MS)));
+  const scenes = reduceScenes(input.scenes, capacity, floorCount);
+  const minSceneMs = Math.max(1, Math.min(requestedMinSceneMs, Math.floor(totalMs / scenes.length)));
   const durations = distributeDuration(
     scenes.map((scene) => (Number.isFinite(scene.durationMs) && scene.durationMs > 0 ? scene.durationMs : 0)),
     totalMs,
@@ -129,23 +164,49 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 export function sanitizeTrailer(
   input: TrailerScript,
   fallbackPalette: string[],
-  options: { maxScenes?: number; minDuration?: number } & TrailerDurationOptions = {},
+  options: { maxScenes?: number; minDuration?: number; allowedMedia?: readonly string[] } & TrailerDurationOptions = {},
 ): TrailerScript {
   const maxScenes = options.maxScenes ?? 7;
   const minDuration = options.minDuration ?? 1800;
+  const allowedMedia = options.allowedMedia
+    ? new Set(options.allowedMedia.map((url) => sanitizeMediaUrl(url)).filter((url): url is string => url !== null))
+    : null;
   const clamp = (value: string, max: number) => value.trim().replace(/\s+/g, ' ').slice(0, max);
   const palette = input.palette.filter((c) => HEX.test(c)).slice(0, 3);
-  const scenes = input.scenes.slice(0, maxScenes).map((scene) => ({
-    kind: scene.kind,
-    text: clamp(scene.text, scene.kind === 'quote' ? 140 : 60),
-    sub: scene.sub ? clamp(scene.sub, 80) : null,
-    items: scene.items ? scene.items.slice(0, 4).map((i) => clamp(i, 28)) : null,
-    value: scene.value ? clamp(scene.value, 12) : null,
-    emoji: scene.emoji ? Array.from(scene.emoji.trim()).slice(0, 2).join('') : null,
-    durationMs: Math.min(6000, Math.max(minDuration, Math.round(scene.durationMs || 2600))),
-  }));
-  while (scenes.length < 3) {
-    scenes.push({ kind: 'cta', text: 'Ver mais', sub: null, items: null, value: null, emoji: null, durationMs: 2400 });
+  const scenes: TrailerScene[] = input.scenes.slice(0, maxScenes).map((scene) => {
+    const candidate = sanitizeMediaUrl(scene.media);
+    const media = candidate && (allowedMedia === null || allowedMedia.has(candidate)) ? candidate : null;
+    return {
+      kind: scene.kind,
+      text: clamp(scene.text, scene.kind === 'quote' ? 140 : 60),
+      sub: scene.sub ? clamp(scene.sub, 80) : null,
+      items: scene.items ? scene.items.slice(0, 4).map((i) => clamp(i, 28)) : null,
+      value: scene.value ? clamp(scene.value, 12) : null,
+      emoji: scene.emoji ? Array.from(scene.emoji.trim()).slice(0, 2).join('') : null,
+      media,
+      mediaFit: media ? (scene.mediaFit === 'contain' ? 'contain' : 'cover') : null,
+      durationMs: Math.min(6000, Math.max(minDuration, Math.round(scene.durationMs || 2600))),
+    };
+  });
+  if (scenes.length < MIN_TRAILER_SCENES) {
+    const used = new Set(scenes.map((scene) => scene.text.toLowerCase()).filter(Boolean));
+    const fillers: Array<Pick<TrailerScene, 'kind' | 'text'>> = [
+      { kind: 'statement', text: clamp(input.headline, 60) },
+      { kind: 'statement', text: clamp(input.tagline, 60) },
+      { kind: 'cta', text: 'Ver mais' },
+      { kind: 'cta', text: 'Toque para abrir' },
+    ];
+    const fillerIndex = () => (scenes[scenes.length - 1]?.kind === 'cta' ? scenes.length - 1 : scenes.length);
+    for (const filler of fillers) {
+      if (scenes.length >= MIN_TRAILER_SCENES) break;
+      const key = filler.text.toLowerCase();
+      if (!key || used.has(key)) continue;
+      used.add(key);
+      scenes.splice(fillerIndex(), 0, { ...filler, sub: null, items: null, value: null, emoji: null, media: null, mediaFit: null, durationMs: 2400 });
+    }
+    while (scenes.length < MIN_TRAILER_SCENES) {
+      scenes.splice(fillerIndex(), 0, { kind: 'cta', text: 'Ver mais', sub: null, items: null, value: null, emoji: null, media: null, mediaFit: null, durationMs: 2400 });
+    }
   }
   return normalizeTrailerDuration(
     {

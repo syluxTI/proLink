@@ -298,6 +298,7 @@ export const zhCN: MessageCatalog = {
   'dashboard.trailer.generatedAi': 'LoopGate AI 已生成你的预告片。',
   'dashboard.trailer.generatedClaude': '已用 Claude 生成预告片。',
   'dashboard.trailer.generated': '预告片已生成。',
+  'dashboard.trailer.busy': '请等待当前预告片生成完成。',
   'dashboard.trailer.removed': '预告片已删除。',
   'dashboard.trailer.error': '无法生成预告片。',
 
@@ -376,8 +377,13 @@ export const zhCN: MessageCatalog = {
   'trailer.pace': '节奏',
   'trailer.paceAria': '预告片节奏',
   'trailer.pace.fast': '⚡ LoopGate AI 极速',
-  'trailer.pace.classic': '经典',
-  'trailer.paceHint': '极速版有 9 到 12 个不到 1.3 秒的镜头，节奏极快：几秒钟就能看懂你的整个页面。',
+  'trailer.pace.classic': '经典 AI',
+  'trailer.pace.fastDesc':
+    '9 到 12 个不到 1.3 秒的镜头，节奏像快速滑动：几秒钟就能看懂你的整个页面。',
+  'trailer.pace.classicDesc':
+    '镜头更少，每个停留更久。文字有呼吸感，每个想法都能慢慢读清。',
+  'trailer.prevScene': '上一个场景',
+  'trailer.nextScene': '下一个场景',
   'trailer.notes': '这个账号在讲什么',
   'trailer.notesPlaceholder': '例：我会发项目幕后、实用小技巧和上新。语气轻松、画面干净，受众是设计师和产品经理。',
   'trailer.notesHint': '{count}/{max} · 写得越具体，预告片就越像你。',

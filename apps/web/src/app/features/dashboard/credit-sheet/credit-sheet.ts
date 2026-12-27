@@ -9,6 +9,7 @@ import { ConsentService } from '../../../core/consent/consent.service';
 import type { CreditPack, Order, PixInstructions } from '../../../core/api/billing.types';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { MotionService } from '../../../core/motion/motion';
+import { ScrollLockService } from '../../../core/motion/scroll-lock';
 import { PixQr } from '../../../shared/pix-qr/pix-qr';
 
 const POLL_MS = 1500;
@@ -161,6 +162,7 @@ export class CreditSheet {
   private readonly consent = inject(ConsentService);
   private readonly errors = inject(ApiErrorService);
   private readonly motion = inject(MotionService);
+  private readonly scrollLock = inject(ScrollLockService);
   private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly i18n = inject(I18nService);
@@ -219,7 +221,11 @@ export class CreditSheet {
   }
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.stopTimers());
+    this.scrollLock.lock();
+    inject(DestroyRef).onDestroy(() => {
+      this.stopTimers();
+      this.scrollLock.unlock();
+    });
     afterNextRender(() => {
       const host = this.host.nativeElement as HTMLElement & { showPopover?: () => void };
       try {

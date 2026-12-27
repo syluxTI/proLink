@@ -16,7 +16,7 @@ import { TrailerPlayer } from '../trailer-player/trailer-player';
   template: `
     <div class="body">
       @if (link().trailer; as trailer) {
-        <app-trailer-player [script]="trailer" [platform]="link().platform" [playing]="playing()" />
+        <app-trailer-player [script]="trailer" [platform]="link().platform" [playing]="playing()" [interactive]="interactive()" [filtering]="filtering()" />
       } @else {
         <div class="static" [style.background]="meta().gradient">
           @if (cover(); as media) {
@@ -129,6 +129,8 @@ import { TrailerPlayer } from '../trailer-player/trailer-player';
 export class MiniScreen {
   readonly link = input.required<PublicLink>();
   readonly playing = input(true);
+  readonly interactive = input(false);
+  readonly filtering = input(false);
 
   readonly meta = computed(() => platformMeta(this.link().platform));
   readonly line = computed(() => brandLine(this.meta().color));

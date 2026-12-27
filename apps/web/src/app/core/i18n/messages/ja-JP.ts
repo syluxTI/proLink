@@ -304,6 +304,7 @@ export const jaJP: MessageCatalog = {
   'dashboard.trailer.generatedAi': 'LoopGate AIがトレーラーを作成しました。',
   'dashboard.trailer.generatedClaude': 'Claudeでトレーラーを生成しました。',
   'dashboard.trailer.generated': 'トレーラーを生成しました。',
+  'dashboard.trailer.busy': '現在のトレーラーの生成が終わるまでお待ちください。',
   'dashboard.trailer.removed': 'トレーラーを削除しました。',
   'dashboard.trailer.error': 'トレーラーを生成できませんでした。',
 
@@ -383,8 +384,13 @@ export const jaJP: MessageCatalog = {
   'trailer.pace': 'テンポ',
   'trailer.paceAria': 'トレーラーのテンポ',
   'trailer.pace.fast': '⚡ LoopGate AI 高速',
-  'trailer.pace.classic': 'クラシック',
-  'trailer.paceHint': '高速版は1.3秒未満のシーンが9〜12本。数秒でページ全体が伝わります。',
+  'trailer.pace.classic': 'クラシックAI',
+  'trailer.pace.fastDesc':
+    'シーンは9本から12本、どれも1.3秒未満。素早くスワイプするテンポで、数秒でページ全体が伝わります。',
+  'trailer.pace.classicDesc':
+    'シーン数は少なく、1本あたりの表示時間は長め。文字に余白が生まれ、ひとつずつ落ち着いて読めます。',
+  'trailer.prevScene': '前のシーン',
+  'trailer.nextScene': '次のシーン',
   'trailer.notes': 'このアカウントについて',
   'trailer.notesPlaceholder':
     '例：プロジェクトの舞台裏、短いヒント、リリース情報を投稿しています。軽いトーン、すっきりしたビジュアル、読者はデザイナーとPM。',

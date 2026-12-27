@@ -187,16 +187,19 @@ export class PixelWave {
   private readonly sprites = [phosphor(255, 36, 98), phosphor(32, 255, 118), phosphor(118, 72, 255)];
   private frame = 0;
   private stopped = false;
+  private fadeTimer: ReturnType<typeof setTimeout> | null = null;
+  private reducedTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     afterNextRender(() => this.start());
   }
 
   private start(): void {
+    if (this.stopped) return;
     const canvas = this.host.nativeElement.querySelector('canvas');
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) {
-      this.done.emit();
+      this.emitDone();
       return;
     }
 
@@ -229,14 +232,14 @@ export class PixelWave {
 
       if (progress >= 1) {
         this.fading.set(true);
-        window.setTimeout(() => this.done.emit(), 320);
+        this.fadeTimer = setTimeout(() => this.emitDone(), 320);
         return;
       }
       this.frame = requestAnimationFrame(tick);
     };
 
     if (this.motion.reducedMotion()) {
-      window.setTimeout(() => this.done.emit(), 240);
+      this.reducedTimer = setTimeout(() => this.emitDone(), 240);
       return;
     }
     this.frame = requestAnimationFrame(tick);
@@ -348,8 +351,17 @@ export class PixelWave {
     ctx.globalCompositeOperation = 'source-over';
   }
 
+  private emitDone(): void {
+    if (this.stopped) return;
+    this.done.emit();
+  }
+
   ngOnDestroy(): void {
     this.stopped = true;
     cancelAnimationFrame(this.frame);
+    if (this.fadeTimer) clearTimeout(this.fadeTimer);
+    if (this.reducedTimer) clearTimeout(this.reducedTimer);
+    this.fadeTimer = null;
+    this.reducedTimer = null;
   }
 }

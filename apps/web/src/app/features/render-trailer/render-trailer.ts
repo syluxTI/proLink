@@ -68,6 +68,7 @@ const FORCED_TICK_GAP_MS = 1000;
 const ENGINE_FPS = 1000;
 const FONT_FAMILY = 'Inter Render';
 const FONT_WEIGHTS = [400, 500, 600, 650, 700, 800, 900];
+const IMAGE_SETTLE_TIMEOUT_MS = 8000;
 const FONT_PROBE = 'AaGgQq0123456789 ÁáÃãÇçÉéÍíÓóÕõÚú ĄąŁłŘř Ầầ Бб Αα';
 
 const DEMO_SCRIPT: TrailerScript = {
@@ -276,6 +277,7 @@ export class RenderTrailer {
       this.mount(index);
       this.mountedIndex = index;
       this.appRef.tick();
+      await this.settleImages();
     }
 
     this.appliedLocal = local;
@@ -297,6 +299,15 @@ export class RenderTrailer {
     ref.setInput('playing', false);
     ref.instance.index.set(index);
     this.player = ref;
+  }
+
+  private async settleImages(): Promise<void> {
+    const ref = this.player;
+    if (!ref) return;
+    const root = ref.location.nativeElement as HTMLElement;
+    const images = Array.from(root.querySelectorAll('img'));
+    if (!images.length) return;
+    await Promise.all(images.map((image) => settleImage(image)));
   }
 
   private unmount(): void {
@@ -343,6 +354,29 @@ export class RenderTrailer {
     tag.setAttribute('content', 'noindex, nofollow, noarchive');
     if (!existing) this.document.head.appendChild(tag);
   }
+}
+
+function settleImage(image: HTMLImageElement): Promise<void> {
+  if (!image.getAttribute('src')) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = (): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      image.removeEventListener('load', finish);
+      image.removeEventListener('error', finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, IMAGE_SETTLE_TIMEOUT_MS);
+    image.addEventListener('load', finish);
+    image.addEventListener('error', finish);
+    if (typeof image.decode !== 'function') return;
+    void image
+      .decode()
+      .then(finish)
+      .catch(() => finish());
+  });
 }
 
 function clampInt(value: number, min: number, max: number): number {

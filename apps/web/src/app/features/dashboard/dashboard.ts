@@ -785,6 +785,10 @@ export class Dashboard {
   }
 
   openTrailer(link: Link): void {
+    if (this.trailerBusy() && this.trailerLink()?.id !== link.id) {
+      this.toast.show(this.t('dashboard.trailer.busy'));
+      return;
+    }
     this.trailerError.set(null);
     this.trailerLink.set(link);
   }
@@ -853,8 +857,8 @@ export class Dashboard {
   }
 
   closeTrailer(): void {
-    if (this.trailerBusy()) return;
     this.trailerLink.set(null);
+    this.trailerError.set(null);
   }
 
   async generateTrailer(notes: string, mode: 'standard' | 'hype' = 'standard'): Promise<void> {
@@ -865,7 +869,7 @@ export class Dashboard {
     try {
       const updated = await this.linksApi.generateTrailer(link.id, notes || undefined, mode);
       this.links.update((list) => list.map((l) => (l.id === updated.id ? updated : l)));
-      this.trailerLink.set(updated);
+      if (this.trailerLink()?.id === updated.id) this.trailerLink.set(updated);
       this.toast.success(
         updated.trailer?.source === 'claude'
           ? this.t(mode === 'hype' ? 'dashboard.trailer.generatedAi' : 'dashboard.trailer.generatedClaude')
@@ -882,11 +886,12 @@ export class Dashboard {
     const link = this.trailerLink();
     if (!link) return;
     this.trailerBusy.set(true);
+    this.trailerError.set(null);
     try {
       const updated = await this.linksApi.removeTrailer(link.id);
-      this.links.update((list) => list.map((l) => (l.id === updated.id ? updated : l)));
-      this.trailerLink.set(updated);
-      this.toast.show(this.t('dashboard.trailer.removed'));
+      this.links.update((list) => list.map((l) => (l.id === updated.id ? { ...updated, trailer: null } : l)));
+      this.trailerLink.set(null);
+      this.toast.success(this.t('dashboard.trailer.removed'));
     } catch (error) {
       this.trailerError.set(this.errors.message(error));
     } finally {

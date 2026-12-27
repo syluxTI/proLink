@@ -34,8 +34,8 @@ function script(overrides: Partial<TrailerScript> = {}): TrailerScript {
     headline: 'Loja aberta',
     tagline: 'Entrega no mesmo dia',
     scenes: [
-      { kind: 'title', text: 'Loja aberta', sub: null, items: null, value: null, emoji: null, durationMs: 5000 },
-      { kind: 'cta', text: 'Ver mais', sub: null, items: null, value: null, emoji: null, durationMs: 10000 },
+      { kind: 'title', text: 'Loja aberta', sub: null, items: null, value: null, emoji: null, media: null, mediaFit: null, durationMs: 5000 },
+      { kind: 'cta', text: 'Ver mais', sub: null, items: null, value: null, emoji: null, media: null, mediaFit: null, durationMs: 10000 },
     ],
     hashtags: ['loja'],
     ...overrides,
@@ -43,7 +43,7 @@ function script(overrides: Partial<TrailerScript> = {}): TrailerScript {
 }
 
 function scene(text: string, durationMs: number, kind: TrailerScene['kind'] = 'statement'): TrailerScene {
-  return { kind, text, sub: null, items: null, value: null, emoji: null, durationMs };
+  return { kind, text, sub: null, items: null, value: null, emoji: null, media: null, mediaFit: null, durationMs };
 }
 
 function legacyScript(): TrailerScript {

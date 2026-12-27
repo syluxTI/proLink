@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, output, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ScrollChainDirective } from '../motion/scroll-chain.directive';
 import { closeSheet, openSheet } from '../motion/sheet-anim';
@@ -11,6 +11,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import type { LocaleCode } from '../../core/i18n/locales';
 import { LocalizedRoutes } from '../../core/i18n/localized-routes';
 import { MotionService } from '../../core/motion/motion';
+import { ScrollLockService } from '../../core/motion/scroll-lock';
 import { ProfileViewIntent } from '../../core/ui/profile-view.intent';
 import { ToastService } from '../toast/toast';
 
@@ -57,6 +58,7 @@ export class SettingsSheet {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly document = inject(DOCUMENT);
   private readonly motion = inject(MotionService);
+  private readonly scrollLock = inject(ScrollLockService);
   private readonly toast = inject(ToastService);
 
   private closing = false;
@@ -69,6 +71,8 @@ export class SettingsSheet {
   });
 
   constructor() {
+    this.scrollLock.lock();
+    inject(DestroyRef).onDestroy(() => this.scrollLock.unlock());
     afterNextRender(() => {
       const host = this.host.nativeElement as HTMLElement & { showPopover?: () => void };
       try {

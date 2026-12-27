@@ -29,6 +29,7 @@ import type { PlanCode, SubscriptionStatus } from '../generated/prisma/enums.js'
 const REFERENCE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const DAY_MS = 86_400_000;
 const ORDER_STATUS_SWEEP_TIMEOUT_MS = 2_500;
+export const SUBSCRIPTION_SWEEP_LIMIT = 500;
 
 export interface SubscriptionView {
   plan: PlanCode;
@@ -408,6 +409,21 @@ export class BillingService {
     const active = subscription.status === 'ACTIVE' || subscription.status === 'TRIALING';
     if (!active || subscription.currentPeriodEnd > new Date()) return subscription;
     return this.prisma.subscription.update({ where: { id: subscription.id }, data: { status: 'EXPIRED' } });
+  }
+
+  async expireDueSubscriptions(now = new Date(), limit = SUBSCRIPTION_SWEEP_LIMIT): Promise<number> {
+    const due = await this.prisma.subscription.findMany({
+      where: { status: { in: ['TRIALING', 'ACTIVE'] }, currentPeriodEnd: { lte: now } },
+      orderBy: { currentPeriodEnd: 'asc' },
+      take: limit,
+      select: { id: true },
+    });
+    if (due.length === 0) return 0;
+    const { count } = await this.prisma.subscription.updateMany({
+      where: { id: { in: due.map((row) => row.id) }, status: { in: ['TRIALING', 'ACTIVE'] } },
+      data: { status: 'EXPIRED' },
+    });
+    return count;
   }
 
   private async expireIfNeeded(order: Order): Promise<Order> {
