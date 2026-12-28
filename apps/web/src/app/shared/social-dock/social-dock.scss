@@ -188,6 +188,7 @@
 :host-context([data-theme='light']) .dock-pop.liquid-glass,
 :host-context([data-theme='light']) .dock-pop.liquid-glass.rich {
   --lg-spec: transparent;
+  position: fixed;
   border: 0;
   outline: none;
   box-shadow: 0 9px 24px rgba(var(--shadow-rgb), var(--shadow-a-062, 0.62));
