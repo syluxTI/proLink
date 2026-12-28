@@ -623,22 +623,32 @@ juridicamente) e as demais línguas recebem a versão em inglês com um aviso de
 ## Console administrativo (Sylux Hub)
 
 O painel de administração do LoopGate vive no **Sylux Hub** (repositório `sylux`, rota `/hub/loopgate`).
-Esta API expõe para ele um conjunto próprio de rotas em **`/api/v1`**, separado do login dos usuários.
-No hub, a URL base a informar é a origem da API com o prefixo, por exemplo `https://loopgate.sylux.com.br/api`.
+Esta API é a porta de entrada do hub: ele fala só com **`/api/v1`** daqui, e o login continua sendo o do
+administrador da Sylux. No hub, a URL base é a origem da API com o prefixo: `https://loopgate.sylux.com.br/api`.
 
-| Variável                | Para que serve                                                                                   |
-| ----------------------- | ------------------------------------------------------------------------------------------------ |
-| `HUB_ADMIN_PASSWORD`    | Senha do console (mínimo de 16 caracteres). Sem ela, o login do hub responde 503.                 |
-| `HUB_ORIGIN`            | Origens do hub autorizadas, separadas por vírgula (ex.: `https://sylux.com.br`).                  |
-| `HUB_SESSION_TTL_HOURS` | Validade da sessão do console. Padrão: 12 horas.                                                  |
-| `HUB_COOKIE_SAMESITE`   | `lax`, `none` ou `strict`. Padrão: `none` com `COOKIE_SECURE=true`, senão `lax`.                  |
+| Variável                  | Para que serve                                                                                 |
+| ------------------------- | ---------------------------------------------------------------------------------------------- |
+| `HUB_UPSTREAM_URL`        | Endereço da API da Sylux (sem `/v1`). Com ela, o login do hub é o da Sylux e não há outra senha. |
+| `HUB_UPSTREAM_TIMEOUT_MS` | Tempo máximo de espera pela API da Sylux. Padrão: 10000.                                       |
+| `HUB_ORIGIN`              | Origens do hub autorizadas, separadas por vírgula (ex.: `https://sylux.com.br`).               |
+| `HUB_ADMIN_PASSWORD`      | Só sem `HUB_UPSTREAM_URL`: senha própria do console (mínimo de 16 caracteres), para uso local. |
+| `HUB_SESSION_TTL_HOURS`   | Só com senha própria: validade da sessão. Padrão: 12 horas.                                    |
+| `HUB_COOKIE_SAMESITE`     | Só com senha própria: `lax`, `none` ou `strict`.                                               |
 
-Como funciona:
+Como funciona com `HUB_UPSTREAM_URL` (produção):
 
-- `POST /api/v1/auth/login` confere a senha em tempo constante (5 tentativas por minuto por IP) e grava a
-  sessão na tabela `HubSession`, guardando só o hash do token. O cookie `lg_hub` é `httpOnly` e restrito a `/api/v1`.
+- `/api/v1/auth/*`, `/api/v1/healthz`, `/api/v1/readyz` e toda rota `/api/v1/*` que não seja do LoopGate são
+  repassadas à API da Sylux, com status e corpo devolvidos como vieram. É ela quem confere a senha.
+- O cookie de sessão que a API da Sylux emite volta ao navegador renomeado com o prefixo `sx_` e restrito a
+  `/api/v1`. Só os cookies `sx_` seguem para a API da Sylux; os cookies dos usuários do LoopGate nunca vão.
+- As rotas `/api/v1/loopgate/*` são respondidas aqui. Antes de cada uma, a API pergunta à Sylux
+  (`GET /v1/auth/session`) se a sessão vale; a resposta fica guardada por 30 segundos. Se a API da Sylux
+  estiver fora do ar, o hub recebe 502 e nenhum dado é entregue.
+- Sem `HUB_UPSTREAM_URL`, vale a senha própria: `POST /api/v1/auth/login` confere `HUB_ADMIN_PASSWORD` em tempo
+  constante e grava a sessão em `HubSession`, guardando só o hash do token (cookie `lg_hub`).
 - Toda rota do hub valida o header `Origin` contra `HUB_ORIGIN`; escrita sem `Origin` é recusada.
-- Desativar ou reativar uma conta e remover uma rede social ficam registrados em `HubAuditEntry`, com o motivo.
+- Desativar ou reativar uma conta e remover uma rede social ficam registrados em `HubAuditEntry`, com o motivo,
+  a sessão e o nome do administrador.
 
 | Método | Rota                                                  | O que devolve ou faz                                              |
 | ------ | ----------------------------------------------------- | ----------------------------------------------------------------- |
