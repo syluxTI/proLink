@@ -14,8 +14,8 @@ function context(request: Record<string, unknown>, open = false): ExecutionConte
   } as unknown as ExecutionContext;
 }
 
-function guard(verify = vi.fn(async () => ({ id: 's1' }))) {
-  const auth = { originAllowed: (origin: string) => origin === 'https://sylux.test', verify } as unknown as HubAuthService;
+function guard(verify = vi.fn(async (_request: unknown) => ({ id: 's1' }))) {
+  const auth = { originAllowed: (origin: string) => origin === 'https://sylux.test', authenticate: verify } as unknown as HubAuthService;
   return { guard: new HubGuard(new Reflector(), auth), verify };
 }
 
@@ -34,7 +34,7 @@ describe('HubGuard', () => {
     const { guard: g, verify } = guard();
     const request: Record<string, unknown> = { method: 'GET', headers: { origin: 'https://sylux.test' }, cookies: { lg_hub: 'token' } };
     await expect(g.canActivate(context(request))).resolves.toBe(true);
-    expect(verify).toHaveBeenCalledWith('token');
+    expect(verify).toHaveBeenCalledWith(request);
     expect(request['hubSession']).toEqual({ id: 's1' });
   });
 

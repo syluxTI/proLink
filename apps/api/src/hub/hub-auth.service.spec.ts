@@ -4,6 +4,7 @@ import type { AppEnv } from '../config/env.js';
 import { sha256 } from '../common/utils/crypto.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { HubAuthService } from './hub-auth.service.js';
+import type { HubUpstreamService } from './hub-upstream.service.js';
 
 const request = { headers: { 'user-agent': 'vitest' }, ip: '::ffff:203.0.113.7' } as unknown as Request;
 
@@ -18,7 +19,8 @@ function build(password: string | undefined = 'uma-senha-bem-comprida') {
     },
     hubAuditEntry: { create: vi.fn(async () => ({})) },
   };
-  return { service: new HubAuthService(env, prisma as unknown as PrismaService), prisma };
+  const upstream = { enabled: false, session: vi.fn(async () => ({ id: 'sylux-1' })) };
+  return { service: new HubAuthService(env, prisma as unknown as PrismaService, upstream as unknown as HubUpstreamService), prisma, upstream };
 }
 
 describe('HubAuthService', () => {
@@ -52,6 +54,15 @@ describe('HubAuthService', () => {
     prisma.hubSession.findUnique.mockResolvedValueOnce({ ...base, expiresAt: new Date(Date.now() + 60_000), revokedAt: new Date() });
     await expect(service.verify('t')).rejects.toThrow('Sessão expirada');
     await expect(service.verify(undefined)).rejects.toThrow('Sem sessão');
+  });
+
+  it('hands the session check to the Sylux API when one is configured', async () => {
+    const { service, prisma, upstream } = build('');
+    upstream.enabled = true;
+    expect(service.enabled).toBe(true);
+    await expect(service.authenticate(request)).resolves.toEqual({ id: 'sylux-1' });
+    expect(upstream.session).toHaveBeenCalledWith(request);
+    expect(prisma.hubSession.findUnique).not.toHaveBeenCalled();
   });
 
   it('matches origins without caring about a trailing slash', () => {

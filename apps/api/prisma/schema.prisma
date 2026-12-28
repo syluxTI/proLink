@@ -781,7 +781,8 @@ model HubSession {
 
 model HubAuditEntry {
   id           BigInt   @id @default(autoincrement())
-  sessionId    String?  @db.Uuid
+  sessionId    String?  @db.VarChar(64)
+  actor        String?  @db.VarChar(120)
   action       String   @db.VarChar(64)
   targetUserId String?  @db.Uuid
   detail       Json?

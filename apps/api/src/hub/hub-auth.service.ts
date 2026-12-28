@@ -6,6 +6,7 @@ import type { AppEnv } from '../config/env.js';
 import { randomToken, sha256 } from '../common/utils/crypto.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { HubUpstreamService } from './hub-upstream.service.js';
 
 export const HUB_COOKIE = 'lg_hub';
 const SESSION_LABEL = 'Console administrativo';
@@ -41,10 +42,22 @@ export class HubAuthService {
   constructor(
     @Inject(APP_ENV) private readonly env: AppEnv,
     private readonly prisma: PrismaService,
+    private readonly upstream: HubUpstreamService,
   ) {}
 
+  get federated(): boolean {
+    return this.upstream.enabled;
+  }
+
   get enabled(): boolean {
-    return Boolean(this.env.hub.adminPassword);
+    return this.federated || Boolean(this.env.hub.adminPassword);
+  }
+
+  authenticate(req: Request): Promise<HubSessionView> {
+    if (this.federated) return this.upstream.session(req);
+    const cookies = (req as Request & { cookies?: Record<string, string> }).cookies ?? {};
+    const token = cookies[HUB_COOKIE];
+    return this.verify(typeof token === 'string' && token.length > 0 ? token : undefined);
   }
 
   originAllowed(origin: string): boolean {
@@ -106,7 +119,7 @@ export class HubAuthService {
   ): Promise<void> {
     try {
       await this.prisma.hubAuditEntry.create({
-        data: { sessionId: session?.id ?? null, action, targetUserId, detail: detail ?? undefined, ip: this.ip(req) },
+        data: { sessionId: session?.id ?? null, actor: session?.label.slice(0, 120) ?? null, action, targetUserId, detail: detail ?? undefined, ip: this.ip(req) },
       });
     } catch (error) {
       this.logger.error(`Hub audit entry ${action} not stored: ${error instanceof Error ? error.message : String(error)}`);

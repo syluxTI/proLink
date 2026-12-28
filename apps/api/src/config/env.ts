@@ -41,7 +41,14 @@ export interface AppEnv {
   ga4: { measurementId?: string; apiSecret?: string; enabled: boolean };
   pix: { key?: string; receiver?: string; bank: string; city: string; postalCode?: string };
   geo: { providerUrl?: string; providerToken?: string; cacheTtlMinutes: number };
-  hub: { adminPassword?: string; origins: string[]; sessionTtlHours: number; cookieSameSite: 'lax' | 'none' | 'strict' };
+  hub: {
+    adminPassword?: string;
+    upstreamUrl?: string;
+    upstreamTimeoutMs: number;
+    origins: string[];
+    sessionTtlHours: number;
+    cookieSameSite: 'lax' | 'none' | 'strict';
+  };
   referral: { rewardCents: number; rewardPlan: 'MONTHLY' };
   trafficReachPerBrl: number;
   trafficMediaSharePercent: number;
@@ -150,6 +157,24 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
   const hubPassword = raw.HUB_ADMIN_PASSWORD?.trim() || undefined;
   if (hubPassword && hubPassword.length < HUB_PASSWORD_MIN_LENGTH) {
     throw new Error(`HUB_ADMIN_PASSWORD must have at least ${HUB_PASSWORD_MIN_LENGTH} characters`);
+  }
+  const hubUpstreamRaw = raw.HUB_UPSTREAM_URL?.trim().replace(/\/+$/, '') || undefined;
+  if (hubUpstreamRaw) {
+    let parsed: URL;
+    try {
+      parsed = new URL(hubUpstreamRaw);
+    } catch {
+      throw new Error('HUB_UPSTREAM_URL must be a valid URL');
+    }
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      throw new Error('HUB_UPSTREAM_URL must use http or https');
+    }
+    if (isProd && parsed.protocol !== 'https:') {
+      throw new Error('HUB_UPSTREAM_URL must use https in production');
+    }
+    if (parsed.search || parsed.hash || parsed.username || parsed.password) {
+      throw new Error('HUB_UPSTREAM_URL must not carry credentials, query or fragment');
+    }
   }
   const hubOrigins = (raw.HUB_ORIGIN ?? '')
     .split(',')
@@ -269,6 +294,8 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
     },
     hub: {
       adminPassword: hubPassword,
+      upstreamUrl: hubUpstreamRaw,
+      upstreamTimeoutMs: int(raw, 'HUB_UPSTREAM_TIMEOUT_MS', 10000),
       origins: hubOrigins,
       sessionTtlHours: int(raw, 'HUB_SESSION_TTL_HOURS', 12),
       cookieSameSite: hubSameSite,

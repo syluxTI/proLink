@@ -4,11 +4,13 @@ import { HubAuthController } from './hub-auth.controller.js';
 import { HubAuthService } from './hub-auth.service.js';
 import { HubLoopgateController } from './hub-loopgate.controller.js';
 import { HubLoopgateService } from './hub-loopgate.service.js';
+import { HubGatewayController } from './hub-gateway.controller.js';
+import { HubUpstreamService } from './hub-upstream.service.js';
 import { HubGuard } from './hub.guard.js';
 
 @Module({
   imports: [AuthModule],
-  controllers: [HubAuthController, HubLoopgateController],
-  providers: [HubAuthService, HubLoopgateService, HubGuard],
+  controllers: [HubAuthController, HubLoopgateController, HubGatewayController],
+  providers: [HubUpstreamService, HubAuthService, HubLoopgateService, HubGuard],
 })
 export class HubModule {}

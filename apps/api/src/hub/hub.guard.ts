@@ -24,7 +24,7 @@ export class HubGuard implements CanActivate {
     }
     const open = this.reflector.getAllAndOverride<boolean>(HUB_OPEN_KEY, [context.getHandler(), context.getClass()]);
     if (open) return true;
-    request.hubSession = await this.auth.verify(readHubCookie(request));
+    request.hubSession = await this.auth.authenticate(request);
     return true;
   }
 }

@@ -87,7 +87,8 @@ CREATE TABLE "HubSession" (
 -- CreateTable
 CREATE TABLE "HubAuditEntry" (
     "id" BIGSERIAL NOT NULL,
-    "sessionId" UUID,
+    "sessionId" VARCHAR(64),
+    "actor" VARCHAR(120),
     "action" VARCHAR(64) NOT NULL,
     "targetUserId" UUID,
     "detail" JSONB,
