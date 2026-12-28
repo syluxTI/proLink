@@ -623,21 +623,39 @@ juridicamente) e as demais línguas recebem a versão em inglês com um aviso de
 ## Console administrativo (Sylux Hub)
 
 O painel de administração do LoopGate vive no **Sylux Hub** (repositório `sylux`, rota `/hub/loopgate`).
-Esta API é a porta de entrada do hub: ele fala só com **`/api/v1`** daqui, e o login continua sendo o do
-administrador da Sylux. No hub, a URL base é a origem da API com o prefixo: `https://loopgate.sylux.com.br/api`.
+Esta API é a porta de entrada do hub: ele fala só com **`/api/v1`** daqui. O login tem duas etapas: e-mail e
+senha do administrador e, em seguida, o código de 6 dígitos de um aplicativo autenticador (TOTP). No hub, a URL
+base é a origem da API com o prefixo: `https://loopgate.sylux.com.br/api`.
 
 | Variável                  | Para que serve                                                                                 |
 | ------------------------- | ---------------------------------------------------------------------------------------------- |
-| `HUB_UPSTREAM_URL`        | Endereço da API da Sylux (sem `/v1`). Com ela, o login do hub é o da Sylux e não há outra senha. |
+| `HUB_UPSTREAM_URL`        | Endereço da API da Sylux (sem `/v1`). Com ela, quem confere a senha do hub é a API da Sylux.   |
 | `HUB_UPSTREAM_TIMEOUT_MS` | Tempo máximo de espera pela API da Sylux. Padrão: 10000.                                       |
 | `HUB_ORIGIN`              | Origens do hub autorizadas, separadas por vírgula (ex.: `https://sylux.com.br`).               |
+| `HUB_ADMIN_EMAIL`         | E-mail do administrador do console. Sem ele o hub não entra.                                   |
 | `HUB_ADMIN_PASSWORD`      | Só sem `HUB_UPSTREAM_URL`: senha própria do console (mínimo de 16 caracteres), para uso local. |
-| `HUB_SESSION_TTL_HOURS`   | Só com senha própria: validade da sessão. Padrão: 12 horas.                                    |
-| `HUB_COOKIE_SAMESITE`     | Só com senha própria: `lax`, `none` ou `strict`.                                               |
+| `HUB_SESSION_TTL_HOURS`   | Validade da sessão aberta depois do código. Padrão: 12 horas.                                  |
+| `HUB_COOKIE_SAMESITE`     | `SameSite` do cookie `lg_hub`: `lax`, `none` ou `strict`.                                      |
+
+Login em duas etapas (vale nos dois modos):
+
+1. `POST /api/v1/auth/login` com `{ email, password }`. O e-mail é comparado com `HUB_ADMIN_EMAIL` e a senha é
+   conferida pela API da Sylux (ou por `HUB_ADMIN_PASSWORD`, sem `HUB_UPSTREAM_URL`). Nenhuma sessão é aberta: a
+   resposta traz só um `challenge` de uso único, válido por 5 minutos (15 no primeiro acesso).
+2. No primeiro acesso a resposta traz também `enrollment`, com o segredo TOTP e o endereço `otpauth://` que o hub
+   mostra como QR code e como chave para copiar. O segredo deixa de ser devolvido assim que um código é aceito.
+3. `POST /api/v1/auth/mfa/verify` com `{ challenge, code }`. Só aqui a sessão nasce: cookie `lg_hub` (hash do
+   token em `HubSession`) e, com `HUB_UPSTREAM_URL`, os cookies `sx_` da API da Sylux, que ficam cifrados em
+   `HubMfaChallenge` até o código ser aceito.
+
+O segredo fica cifrado (AES-256-GCM, chave derivada de `JWT_ACCESS_SECRET`) em `HubMfa`. Cada desafio aceita no
+máximo 5 tentativas e um código já usado não é aceito de novo. Toda rota do hub exige o cookie `lg_hub`, então
+uma sessão da API da Sylux sem a segunda etapa não passa por aqui. Para trocar de aparelho autenticador, apague a
+linha de `HubMfa`: o próximo login mostra um QR code novo. Trocar `JWT_ACCESS_SECRET` também exige isso.
 
 Como funciona com `HUB_UPSTREAM_URL` (produção):
 
-- `/api/v1/auth/*`, `/api/v1/healthz`, `/api/v1/readyz` e toda rota `/api/v1/*` que não seja do LoopGate são
+- `/api/v1/healthz`, `/api/v1/readyz` e toda rota `/api/v1/*` que não seja do LoopGate nem de `auth` são
   repassadas à API da Sylux, com status e corpo devolvidos como vieram. É ela quem confere a senha.
 - O cookie de sessão que a API da Sylux emite volta ao navegador renomeado com o prefixo `sx_` e restrito a
   `/api/v1`. Só os cookies `sx_` seguem para a API da Sylux; os cookies dos usuários do LoopGate nunca vão.
@@ -645,7 +663,7 @@ Como funciona com `HUB_UPSTREAM_URL` (produção):
   (`GET /v1/auth/session`) se a sessão vale; a resposta fica guardada por 30 segundos. Se a API da Sylux
   estiver fora do ar, o hub recebe 502 e nenhum dado é entregue.
 - Sem `HUB_UPSTREAM_URL`, vale a senha própria: `POST /api/v1/auth/login` confere `HUB_ADMIN_PASSWORD` em tempo
-  constante e grava a sessão em `HubSession`, guardando só o hash do token (cookie `lg_hub`).
+  constante.
 - Toda rota do hub valida o header `Origin` contra `HUB_ORIGIN`; escrita sem `Origin` é recusada.
 - Desativar ou reativar uma conta e remover uma rede social ficam registrados em `HubAuditEntry`, com o motivo,
   a sessão e o nome do administrador.

@@ -1,16 +1,38 @@
 import { Transform, Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { Platform } from '../../generated/prisma/client.js';
 
 function trimmed({ value }: { value: unknown }): unknown {
   return typeof value === 'string' ? value.trim() : value;
 }
 
+function compact({ value }: { value: unknown }): unknown {
+  return typeof value === 'string' ? value.replace(/\s+/g, '') : value;
+}
+
 export class HubLoginDto {
+  @Transform(trimmed)
+  @IsString()
+  @MinLength(3)
+  @MaxLength(254)
+  email!: string;
+
   @IsString()
   @MinLength(1)
   @MaxLength(256)
   password!: string;
+}
+
+export class HubMfaVerifyDto {
+  @IsString()
+  @MinLength(16)
+  @MaxLength(128)
+  challenge!: string;
+
+  @Transform(compact)
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'Informe os 6 dígitos do código' })
+  code!: string;
 }
 
 export class PageQueryDto {

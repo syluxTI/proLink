@@ -6,11 +6,13 @@ import type { AppEnv } from '../config/env.js';
 import { randomToken, sha256 } from '../common/utils/crypto.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { type HubMfaChallengeView, HubMfaService } from './hub-mfa.service.js';
 import { HubUpstreamService } from './hub-upstream.service.js';
 
 export const HUB_COOKIE = 'lg_hub';
 const SESSION_LABEL = 'Console administrativo';
 const SEEN_INTERVAL_MS = 60_000;
+const CREDENTIALS_MESSAGE = 'E-mail ou senha incorretos';
 
 export interface HubSessionView {
   id: string;
@@ -27,6 +29,7 @@ export interface IssuedHubSession {
   token: string;
   expiresAt: Date;
   session: HubSessionView;
+  upstreamCookies: string[];
 }
 
 export type HubRequest = Request & { hubSession?: HubSessionView };
@@ -43,6 +46,7 @@ export class HubAuthService {
     @Inject(APP_ENV) private readonly env: AppEnv,
     private readonly prisma: PrismaService,
     private readonly upstream: HubUpstreamService,
+    private readonly mfa: HubMfaService,
   ) {}
 
   get federated(): boolean {
@@ -50,29 +54,54 @@ export class HubAuthService {
   }
 
   get enabled(): boolean {
-    return this.federated || Boolean(this.env.hub.adminPassword);
+    return Boolean(this.env.hub.adminEmail) && (this.federated || Boolean(this.env.hub.adminPassword));
   }
 
-  authenticate(req: Request): Promise<HubSessionView> {
-    if (this.federated) return this.upstream.session(req);
+  async authenticate(req: Request): Promise<HubSessionView> {
     const cookies = (req as Request & { cookies?: Record<string, string> }).cookies ?? {};
     const token = cookies[HUB_COOKIE];
-    return this.verify(typeof token === 'string' && token.length > 0 ? token : undefined);
+    const verified = await this.verify(typeof token === 'string' && token.length > 0 ? token : undefined);
+    if (this.federated) return this.upstream.session(req);
+    return verified;
   }
 
   originAllowed(origin: string): boolean {
     return this.env.hub.origins.includes(origin.replace(/\/+$/, ''));
   }
 
-  async login(password: string, req: Request): Promise<IssuedHubSession> {
-    const expected = this.env.hub.adminPassword;
-    if (!expected) {
+  async login(email: string, password: string, req: Request): Promise<HubMfaChallengeView> {
+    const expectedEmail = this.env.hub.adminEmail;
+    const expectedPassword = this.env.hub.adminPassword;
+    if (!expectedEmail || (!this.federated && !expectedPassword)) {
       throw new ServiceUnavailableException('O console do hub não está habilitado nesta API');
     }
-    if (!timingSafeEqual(digest(password), digest(expected))) {
-      this.logger.warn(`Hub sign-in refused for ${this.ip(req) ?? 'unknown address'}`);
-      await this.audit(null, 'auth.login.failed', null, null, req);
-      throw new UnauthorizedException('Senha incorreta');
+    const emailMatches = timingSafeEqual(digest(email.trim().toLowerCase()), digest(expectedEmail));
+    let cookies: string[] = [];
+    if (this.federated) {
+      if (!emailMatches) await this.refuse(req);
+      try {
+        cookies = await this.upstream.login(req, password);
+      } catch (error) {
+        if (error instanceof UnauthorizedException) await this.refuse(req);
+        throw error;
+      }
+    } else {
+      const passwordMatches = timingSafeEqual(digest(password), digest(expectedPassword ?? ''));
+      if (!emailMatches || !passwordMatches) await this.refuse(req);
+    }
+    return this.mfa.begin(expectedEmail, cookies, req);
+  }
+
+  async verifyMfa(challenge: string, code: string, req: Request): Promise<IssuedHubSession> {
+    let result: Awaited<ReturnType<HubMfaService['complete']>>;
+    try {
+      result = await this.mfa.complete(challenge, code);
+    } catch (error) {
+      if (error instanceof UnauthorizedException) {
+        this.logger.warn(`Hub second step refused for ${this.ip(req) ?? 'unknown address'}`);
+        await this.audit(null, 'auth.mfa.failed', null, null, req);
+      }
+      throw error;
     }
     const token = randomToken(48);
     const expiresAt = new Date(Date.now() + this.env.hub.sessionTtlHours * 60 * 60 * 1000);
@@ -87,8 +116,9 @@ export class HubAuthService {
       },
     });
     const session = this.view(created);
+    if (result.enrolled) await this.audit(session, 'auth.mfa.enrolled', null, null, req);
     await this.audit(session, 'auth.login', null, null, req);
-    return { token, expiresAt, session };
+    return { token, expiresAt, session, upstreamCookies: result.cookies };
   }
 
   async verify(token: string | undefined): Promise<HubSessionView> {
@@ -124,6 +154,12 @@ export class HubAuthService {
     } catch (error) {
       this.logger.error(`Hub audit entry ${action} not stored: ${error instanceof Error ? error.message : String(error)}`);
     }
+  }
+
+  private async refuse(req: Request): Promise<never> {
+    this.logger.warn(`Hub sign-in refused for ${this.ip(req) ?? 'unknown address'}`);
+    await this.audit(null, 'auth.login.failed', null, null, req);
+    throw new UnauthorizedException(CREDENTIALS_MESSAGE);
   }
 
   private view(row: {
