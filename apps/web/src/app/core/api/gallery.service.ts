@@ -2,15 +2,17 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_URL } from './api.config';
-import type {
-  GalleryItem,
-  GalleryPage,
-  GenerationFeed,
-  GenerationRequest,
-  GenerationStatus,
-  GenerationUsage,
-  MediaKind,
-  MediaSource,
+import {
+  GALLERY_USAGES,
+  type GalleryUsage,
+  type GalleryItem,
+  type GalleryPage,
+  type GenerationFeed,
+  type GenerationRequest,
+  type GenerationStatus,
+  type GenerationUsage,
+  type MediaKind,
+  type MediaSource,
 } from './gallery.types';
 
 interface RawGalleryItem {
@@ -29,6 +31,7 @@ interface RawGalleryItem {
   status?: GenerationStatus | null;
   generationStatus?: GenerationStatus | null;
   generationId?: string | null;
+  usedIn?: string[] | null;
 }
 
 type RawGalleryPage = RawGalleryItem[] | { items?: RawGalleryItem[]; data?: RawGalleryItem[]; nextCursor?: string | null; cursor?: string | null };
@@ -60,6 +63,11 @@ export interface RawDownload {
   expiresInSeconds?: number | null;
 }
 
+export function readUsages(raw: readonly string[] | null | undefined): GalleryUsage[] {
+  if (!Array.isArray(raw)) return [];
+  return GALLERY_USAGES.filter((usage) => raw.includes(usage));
+}
+
 function toItem(raw: RawGalleryItem): GalleryItem {
   return {
     id: raw.id,
@@ -76,6 +84,7 @@ function toItem(raw: RawGalleryItem): GalleryItem {
     url: raw.url ?? null,
     status: raw.generationStatus ?? raw.status ?? null,
     generationId: raw.generationId ?? null,
+    usedIn: readUsages(raw.usedIn),
   };
 }
 
@@ -165,8 +174,11 @@ export class GalleryService {
     return URL.createObjectURL(body);
   }
 
-  async remove(id: string): Promise<void> {
-    await firstValueFrom(this.http.delete<void>(`${this.base}/gallery/${encodeURIComponent(id)}`));
+  async remove(id: string): Promise<GalleryUsage[]> {
+    const result = await firstValueFrom(
+      this.http.delete<{ unlinked?: string[] | null } | null>(`${this.base}/gallery/${encodeURIComponent(id)}`),
+    );
+    return readUsages(result?.unlinked);
   }
 
   release(url: string | null | undefined): void {

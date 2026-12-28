@@ -337,12 +337,13 @@ h2 {
   :host {
     align-items: flex-end;
     padding: 0;
+    bottom: calc(-1 * var(--sheet-bleed, 0px));
   }
 
   .card {
     width: 100%;
-    max-height: 92dvh;
-    padding: 6px 20px calc(22px + env(safe-area-inset-bottom));
+    max-height: calc(92dvh + var(--sheet-bleed, 0px));
+    padding: 6px 20px calc(22px + var(--sheet-safe-bottom, env(safe-area-inset-bottom, 0px)));
     border-radius: 34px 34px 0 0;
     opacity: 1;
     transform: translateY(100%);

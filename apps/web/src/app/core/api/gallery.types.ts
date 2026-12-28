@@ -2,6 +2,10 @@ export type MediaKind = 'IMAGE' | 'VIDEO';
 
 export type MediaSource = 'UPLOAD' | 'AI';
 
+export type GalleryUsage = 'AVATAR' | 'BACKGROUND' | 'HERO' | 'SLOT' | 'COVER' | 'TRAILER';
+
+export const GALLERY_USAGES: readonly GalleryUsage[] = ['AVATAR', 'BACKGROUND', 'HERO', 'SLOT', 'COVER', 'TRAILER'];
+
 export type GenerationStatus = 'PENDING' | 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'FAILED' | 'CANCELED';
 
 export const ACTIVE_GENERATION_STATUSES: GenerationStatus[] = ['PENDING', 'QUEUED', 'PROCESSING'];
@@ -25,6 +29,7 @@ export interface GalleryItem {
   url: string | null;
   status: GenerationStatus | null;
   generationId: string | null;
+  usedIn: GalleryUsage[];
 }
 
 export interface GalleryPage {

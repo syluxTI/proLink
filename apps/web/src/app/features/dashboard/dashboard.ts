@@ -12,7 +12,7 @@ import { ImagePicker } from '../../shared/image-picker/image-picker';
 import { LiquidRange } from '../../shared/liquid-range/liquid-range';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import type { Link, Profile, SavedSocialIcon, Theme } from '../../core/api/api.types';
+import type { Link, Platform, Profile, SavedSocialIcon, Theme } from '../../core/api/api.types';
 import { ApiErrorService } from '../../core/api/api-errors';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { LocalizedRoutes } from '../../core/i18n/localized-routes';
@@ -37,6 +37,7 @@ import { QuickPeek } from './quick-peek/quick-peek';
 import { PremiumGate } from '../../shared/premium-gate/premium-gate';
 import { InstallPrompt } from '../../shared/install-prompt/install-prompt';
 import { AccountCard } from './account-card/account-card';
+import { AvatarOverlays, type AvatarAction } from '../../shared/avatar-actions/avatar-actions';
 import { ProfileSection } from './profile-section/profile-section';
 import { MediaGallery } from './gallery/gallery';
 import { TrailerSheet } from './trailer-sheet/trailer-sheet';
@@ -72,7 +73,7 @@ const ANGLE_STYLES: BackgroundStyle[] = ['GRADIENT', 'DUOTONE', 'WAVES', 'OPART'
 @Component({
   selector: 'app-dashboard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, TopNav, Texture, DeviceFrame, BioScreen, PlatformIcon, LinkEditor, CdkDropList, CdkDrag, CdkDragHandle, CountUpDirective, MagneticDirective, TiltDirective, AuroraScene, TrailerSheet, BioBackground, ImagePicker, LiquidRange, LayoutStudio, ModelPicker, VisualGuide, AccentPicker, AccountCard, QuickPeek, ProfileSection, MediaGallery, PremiumGate, InstallPrompt],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, TopNav, Texture, DeviceFrame, BioScreen, PlatformIcon, LinkEditor, CdkDropList, CdkDrag, CdkDragHandle, CountUpDirective, MagneticDirective, TiltDirective, AuroraScene, TrailerSheet, BioBackground, ImagePicker, LiquidRange, LayoutStudio, ModelPicker, VisualGuide, AccentPicker, AccountCard, AvatarOverlays, QuickPeek, ProfileSection, MediaGallery, PremiumGate, InstallPrompt],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
@@ -111,6 +112,7 @@ export class Dashboard {
   readonly headline = signal('');
   readonly bio = signal('');
   readonly avatarUrl = signal('');
+  readonly avatarOverlay = signal<AvatarAction | null>(null);
   readonly accents = ACCENT_SWATCHES;
   readonly accentColor = signal(ACCENT_SWATCHES[0]);
   readonly theme = signal<Theme>('SYSTEM');
@@ -210,6 +212,10 @@ export class Dashboard {
   readonly background = signal<PageBackground>(defaultBackground('#0066FF'));
   readonly layout = signal<PageLayout>(defaultLayout('#0066FF'));
   readonly socialIcons = signal<SavedSocialIcon[]>([]);
+  readonly pageNetworks = computed<Platform[]>(() => [
+    ...new Set([...this.links().map((link) => link.platform), ...this.socialIcons().map((icon) => icon.platform)]),
+  ]);
+  readonly editorPreset = signal<Platform | null>(null);
   readonly focusSlot = signal<string | null>(null);
   readonly guideOpen = signal(false);
   readonly activeModel = signal<string | null>(null);
@@ -350,6 +356,14 @@ export class Dashboard {
       this.loadError.set(this.errors.message(error, 'dashboard.error.load'));
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  async syncAfterGallery(): Promise<void> {
+    try {
+      this.applyProfile(await this.profiles.getMine());
+    } catch {
+      return;
     }
   }
 
@@ -516,8 +530,9 @@ export class Dashboard {
     }
   }
 
-  openEditor(link: Link | null = null): void {
+  openEditor(link: Link | null = null, preset: Platform | null = null): void {
     this.editingLink.set(link);
+    this.editorPreset.set(preset);
     this.editorError.set(null);
     this.editorOpen.set(true);
   }
@@ -526,11 +541,13 @@ export class Dashboard {
     if (this.editorBusy()) return;
     this.editorOpen.set(false);
     this.editingLink.set(null);
+    this.editorPreset.set(null);
   }
 
   async handleEditorSave(result: LinkEditorResult): Promise<void> {
     this.editorBusy.set(true);
     this.editorError.set(null);
+    let slotLink: Link | null = null;
     try {
       if (result.id) {
         const updated = await this.linksApi.update(result.id, {
@@ -550,6 +567,7 @@ export class Dashboard {
         this.links.update((list) => [...list, created]);
         this.toast.success(this.t('dashboard.toast.linkAdded', { platform: this.platformText.name(created.platform) }));
         if (result.generateTrailer) this.pendingHype = created;
+        else if (created.platform === this.editorPreset()) slotLink = created;
         afterNextRender(
           () => {
             const row = this.rowFor(created.id);
@@ -561,11 +579,14 @@ export class Dashboard {
       }
       this.editorOpen.set(false);
       this.editingLink.set(null);
+      this.editorPreset.set(null);
       const hype = this.pendingHype;
       this.pendingHype = null;
       if (hype) {
         this.openTrailer(hype);
         void this.generateTrailer(hype.trailer?.notes ?? '', 'hype');
+      } else if (slotLink) {
+        this.openTrailer(slotLink);
       }
     } catch (error) {
       this.editorError.set(this.errors.message(error, 'dashboard.toast.linkSaveError'));
@@ -850,9 +871,10 @@ export class Dashboard {
   }
 
   onSlotGenerate(slot: MediaSlot): void {
+    if (!slot.platform) return;
     const link = this.links().find((item) => item.platform === slot.platform);
     if (link) this.openTrailer(link);
-    else this.toast.error(this.t('layout.slots.missingLink'));
+    else this.openEditor(null, slot.platform);
   }
 
   closeTrailer(): void {

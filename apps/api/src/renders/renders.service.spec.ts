@@ -15,6 +15,7 @@ import { PublishException } from '../publish/publish.errors.js';
 import { scriptHash } from './render.hash.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
+import type { StorageService } from '../storage/storage.types.js';
 import type { CreativeRender } from '../generated/prisma/client.js';
 import {
   HYPE_MIN_SCENE_MS,
@@ -99,6 +100,8 @@ type Fake = {
   campaign: { findUnique: ReturnType<typeof vi.fn>; findFirst: ReturnType<typeof vi.fn> };
   linkTrailer: { findUnique: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
   link: { findUnique: ReturnType<typeof vi.fn> };
+  generationJob: { count: ReturnType<typeof vi.fn> };
+  mediaAsset: { create: ReturnType<typeof vi.fn> };
   $queryRaw: ReturnType<typeof vi.fn>;
 };
 
@@ -132,12 +135,14 @@ describe('RendersService', () => {
   let prisma: Fake;
   let notifications: { push: ReturnType<typeof vi.fn> };
   let publish: PublishFake;
+  let storage: { get: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn> };
 
   const build = () =>
     new RendersService(
       prisma as unknown as PrismaService,
       notifications as unknown as NotificationsService,
       publish as unknown as PublishService,
+      storage as unknown as StorageService,
     );
 
   beforeEach(() => {
@@ -154,10 +159,71 @@ describe('RendersService', () => {
       campaign: { findUnique: vi.fn(async () => null), findFirst: vi.fn(async () => ({ id: 'camp-1' })) },
       linkTrailer: { findUnique: vi.fn(async () => null), update: vi.fn(async () => ({})) },
       link: { findUnique: vi.fn(async () => ({ label: 'Loja', profile: { userId: 'user-1' } })) },
+      generationJob: { count: vi.fn(async () => 0) },
+      mediaAsset: { create: vi.fn(async () => ({ id: 'asset-1' })) },
       $queryRaw: vi.fn(async () => []),
     };
     notifications = { push: vi.fn(async () => undefined) };
     publish = publishOff();
+    storage = {
+      get: vi.fn(async () => ({ body: Buffer.from('mp4'), contentType: 'video/mp4', bytes: 3 })),
+      put: vi.fn(async () => undefined),
+      delete: vi.fn(async () => undefined),
+    };
+  });
+
+  describe('addToGallery', () => {
+    const OWNER = '22222222-2222-4222-8222-222222222222';
+    const ready = () =>
+      render({ status: 'READY', filePath: 'renders/render-1/meta.mp4', bytes: 2048, durationMs: 15000, width: 1080, height: 1920 });
+
+    beforeEach(() => {
+      prisma.link.findUnique.mockResolvedValue({ label: 'Loja', profile: { userId: OWNER } });
+    });
+
+    it('copies the render into the owner folder and registers it as an AI video', async () => {
+      await expect(build().addToGallery(ready())).resolves.toBe('asset-1');
+
+      const key = storage.put.mock.calls[0]?.[0] as string;
+      expect(key).toMatch(new RegExp(`^users/${OWNER}/video/[0-9a-f-]{36}\\.mp4$`));
+      expect(storage.get).toHaveBeenCalledWith('renders/render-1/meta.mp4');
+      expect(storage.get).toHaveBeenCalledWith('renders/render-1/thumb.jpg');
+      expect(prisma.mediaAsset.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            userId: OWNER,
+            kind: 'VIDEO',
+            source: 'AI',
+            storageKey: key,
+            thumbnailKey: key.replace('.mp4', '-thumb.jpg'),
+            bytes: 3,
+            durationMs: 15000,
+          }),
+        }),
+      );
+    });
+
+    it('leaves the render to the generation that is about to deliver it', async () => {
+      prisma.generationJob.count.mockResolvedValue(1);
+      await expect(build().addToGallery(ready())).resolves.toBeNull();
+      expect(storage.put).not.toHaveBeenCalled();
+      expect(prisma.mediaAsset.create).not.toHaveBeenCalled();
+    });
+
+    it('removes the copy when the gallery row cannot be written', async () => {
+      prisma.mediaAsset.create.mockRejectedValue(new Error('db down'));
+      await expect(build().addToGallery(ready())).rejects.toThrow('db down');
+      expect(storage.delete).toHaveBeenCalledTimes(2);
+    });
+
+    it('never fails the render when the gallery copy breaks', async () => {
+      storage.get.mockRejectedValue(new Error('bucket offline'));
+      prisma.creativeRender.update.mockResolvedValue(ready());
+      await expect(
+        build().complete('render-1', { filePath: 'renders/render-1/meta.mp4', bytes: 2048, durationMs: 15000, width: 1080, height: 1920 }),
+      ).resolves.toMatchObject({ status: 'READY' });
+      expect(prisma.mediaAsset.create).not.toHaveBeenCalled();
+    });
   });
 
   describe('enqueue', () => {

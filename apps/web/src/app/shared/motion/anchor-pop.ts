@@ -1,30 +1,25 @@
-export interface Caixa {
-  top: number;
-  bottom: number;
-  left: number;
-  width: number;
+export interface Espaco {
+  above: number;
+  below: number;
 }
 
-export interface Lugar {
-  x: number;
-  y: number;
-  above: boolean;
-}
-
-export const POP_MARGIN = 12;
+export const POP_MARGIN = 8;
 export const POP_GAP = 6;
 
-export function placeAbove(anchor: Caixa, largura: number, altura: number, vw: number, vh: number, lado?: boolean): Lugar {
-  const abaixo = vh - anchor.bottom - POP_GAP - POP_MARGIN;
-  const acima = anchor.top - POP_GAP - POP_MARGIN;
-  const above = lado ?? (abaixo < altura && acima > abaixo);
+export function pickSide(altura: number, visivel: Espaco, recorte: Espaco, manter?: boolean): boolean {
+  if (manter !== undefined && (manter ? recorte.above : recorte.below) >= altura) return manter;
+  if (visivel.below >= altura) return false;
+  if (visivel.above >= altura) return true;
+  const cabeAbaixo = recorte.below >= altura;
+  const cabeAcima = recorte.above >= altura;
+  if (cabeAbaixo !== cabeAcima) return cabeAcima;
+  if (cabeAbaixo) return visivel.above > visivel.below;
+  return recorte.above > recorte.below;
+}
 
-  const y = Math.round(above ? anchor.top - POP_GAP - altura : anchor.bottom + POP_GAP);
-
-  const meio = anchor.left + anchor.width / 2;
-  const minimo = POP_MARGIN + largura / 2;
-  const maximo = vw - POP_MARGIN - largura / 2;
-  const x = Math.round(maximo < minimo ? vw / 2 : Math.min(Math.max(meio, minimo), maximo));
-
-  return { x, y, above };
+export function shiftX(centro: number, largura: number, esquerda: number, direita: number): number {
+  const minimo = esquerda + POP_MARGIN + largura / 2;
+  const maximo = direita - POP_MARGIN - largura / 2;
+  const alvo = maximo < minimo ? (esquerda + direita) / 2 : Math.min(Math.max(centro, minimo), maximo);
+  return Math.round(alvo - centro);
 }

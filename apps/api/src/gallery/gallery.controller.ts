@@ -57,8 +57,8 @@ export class GalleryController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Remove a mídia da galeria (soft delete)' })
+  @ApiOperation({ summary: 'Exclui a mídia do storage e desvincula de onde ela aparece na página' })
   remove(@CurrentUser() user: AuthenticatedUser, @Param('id', new ParseUUIDPipe()) id: string) {
-    return this.gallery.softDelete(user.id, id);
+    return this.gallery.remove(user.id, id);
   }
 }

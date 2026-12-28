@@ -97,7 +97,16 @@
   --radius-pill: 999px;
   --chrome-left: 206px;
   --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --sheet-bleed: 0px;
+  --sheet-safe-bottom: calc(var(--safe-bottom) + var(--sheet-bleed));
   color-scheme: var(--scheme);
+}
+
+@media (display-mode: standalone) and (max-width: 639px), (display-mode: fullscreen) and (max-width: 639px) {
+  :root {
+    --sheet-bleed: env(safe-area-inset-top, 0px);
+  }
 }
 
 :root[data-theme='light'] {

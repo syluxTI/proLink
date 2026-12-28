@@ -207,7 +207,7 @@
 
         @if (deck() === 'galeria') {
         <section class="card block">
-          <app-media-gallery />
+          <app-media-gallery (unlinked)="syncAfterGallery()" />
         </section>
         }
 
@@ -293,13 +293,13 @@
             </div>
 
             <app-layout-studio sections="page" [layout]="layout()" [background]="background()" [accent]="accentColor()"
-              [links]="preview().links" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
+              [links]="preview().links" [taken]="pageNetworks()" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
               [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
               (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
 
             <div class="slots-block" #slotsBlock>
               <app-layout-studio sections="slots" [layout]="layout()" [background]="background()" [accent]="accentColor()"
-                [links]="preview().links" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
+                [links]="preview().links" [taken]="pageNetworks()" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
                 [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
                 (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
             </div>
@@ -357,7 +357,7 @@
           (copy)="copyUrl()" (reorder)="onGalleryReorder($event)" (cycleSize)="onGalleryCycleSize($event)"
           (remove)="onGalleryRemove($event)" (trailerRequest)="onGalleryTrailer($event)" (edit)="onGalleryEdit($event)"
           (slotPick)="onSlotPick($event)" (add)="openEditor()" (layoutChange)="layout.set($event)"
-          (iconsSaved)="socialIcons.set($event)" />
+          (iconsSaved)="socialIcons.set($event)" (avatarAction)="avatarOverlay.set($event)" />
       </div>
       <div class="canvas-dock">
         <div class="canvas-bar">
@@ -406,19 +406,19 @@
             @switch (canvasLayer()) {
             @case ('texto') {
             <app-layout-studio sections="title" [layout]="layout()" [background]="background()" [accent]="accentColor()"
-              [links]="preview().links" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
+              [links]="preview().links" [taken]="pageNetworks()" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
               [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
               (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
             }
             @case ('imagem') {
             <app-layout-studio sections="hero" [layout]="layout()" [background]="background()" [accent]="accentColor()"
-              [links]="preview().links" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
+              [links]="preview().links" [taken]="pageNetworks()" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
               [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
               (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
             }
             @case ('icones') {
             <app-layout-studio sections="slots" [layout]="layout()" [background]="background()" [accent]="accentColor()"
-              [links]="preview().links" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
+              [links]="preview().links" [taken]="pageNetworks()" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
               [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
               (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
             }
@@ -506,7 +506,8 @@
             (reorder)="onGalleryReorder($event)" (cycleSize)="onGalleryCycleSize($event)"
             (remove)="onGalleryRemove($event)" (trailerRequest)="onGalleryTrailer($event)"
             (edit)="onGalleryEdit($event)" (slotPick)="onSlotPick($event)" (add)="openEditor()"
-            (layoutChange)="layout.set($event)" (iconsSaved)="socialIcons.set($event)" />
+            (layoutChange)="layout.set($event)" (iconsSaved)="socialIcons.set($event)"
+            (avatarAction)="avatarOverlay.set($event)" />
         </app-device-frame>
       </div>
       <p class="muted preview-hint">{{ editMode() ? t('dashboard.preview.hintEditing') : t('dashboard.preview.hint') }}
@@ -528,9 +529,12 @@
 }
 
 @if (editorOpen()) {
-<app-link-editor [link]="editingLink()" [busy]="editorBusy()" [error]="editorError()" (save)="handleEditorSave($event)"
+<app-link-editor [link]="editingLink()" [preset]="editorPreset()" [busy]="editorBusy()" [error]="editorError()" (save)="handleEditorSave($event)"
   (cancel)="closeEditor()" />
 }
+
+<app-avatar-overlays [(mode)]="avatarOverlay" [displayName]="displayName()" [avatarUrl]="avatarUrl() || null"
+  (avatarChange)="avatarUrl.set($event ?? '')" />
 
 <app-install-prompt />
 

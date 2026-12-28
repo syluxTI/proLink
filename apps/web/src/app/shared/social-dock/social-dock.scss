@@ -151,35 +151,49 @@
 }
 
 .dock-pop {
-  inset: auto;
-  left: var(--pop-x, 50%);
-  top: var(--pop-y, 50%);
-  translate: -50% 0;
+  --pop-r: 20px;
+  --pop-r-in: 12px;
+  --pop-from: -8px;
+  --lg-spec: transparent;
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + 6px);
+  left: 50%;
+  translate: calc(-50% + var(--pop-shift, 0px)) 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   margin: 0;
   width: 272px;
-  max-width: calc(100vw - 24px);
+  max-width: var(--pop-max-w, calc(100vw - 16px));
+  max-height: var(--pop-max-h, none);
   padding: 12px;
-  border-radius: 18px;
-  overflow: visible;
+  border-radius: var(--pop-r);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
   color: var(--text);
+  text-align: start;
+  cursor: auto;
   border: 0;
   outline: none;
-  --lg-spec: transparent;
   box-shadow: 0 9px 24px rgba(var(--shadow-rgb), var(--shadow-a-062, 0.62));
+  transform-origin: 50% 0;
+  animation: dock-pop-in 0.24s var(--ease) both;
 
-  &:popover-open {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    animation: dock-pop-in 0.24s var(--ease) both;
+  &::-webkit-scrollbar {
+    display: none;
   }
 
-  &.above:popover-open {
-    animation-name: dock-pop-above;
+  > * {
+    flex: 0 0 auto;
   }
 
-  &::backdrop {
-    background: transparent;
+  &.above {
+    --pop-from: 8px;
+    top: auto;
+    bottom: calc(100% + 6px);
+    transform-origin: 50% 100%;
   }
 }
 
@@ -189,6 +203,7 @@
 :host-context([data-theme='light']) .dock-pop.liquid-glass.rich {
   --lg-spec: transparent;
   position: absolute;
+  overflow: hidden auto;
   border: 0;
   outline: none;
   box-shadow: 0 9px 24px rgba(var(--shadow-rgb), var(--shadow-a-062, 0.62));
@@ -197,18 +212,7 @@
 @keyframes dock-pop-in {
   from {
     opacity: 0;
-    transform: translateY(-8px) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes dock-pop-above {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.96);
+    transform: translateY(var(--pop-from, -8px)) scale(0.96);
   }
   to {
     opacity: 1;
@@ -223,9 +227,9 @@
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
-  padding-bottom: 4px;
-  margin-inline: -4px;
-  padding-inline: 4px;
+  padding: 4px;
+  border-radius: var(--pop-r-in);
+  background: rgba(var(--fg-rgb), 0.06);
   scrollbar-width: thin;
   scrollbar-color: rgba(var(--fg-rgb), 0.28) transparent;
 
@@ -246,7 +250,7 @@
   justify-items: center;
   padding: 6px 3px;
   border: 0;
-  border-radius: 10px;
+  border-radius: calc(var(--pop-r-in) - 4px);
   background: transparent;
   cursor: pointer;
   scroll-snap-align: start;
@@ -305,7 +309,7 @@
     width: 100%;
     background: var(--glass-6);
     border: 0;
-    border-radius: var(--radius-s);
+    border-radius: var(--pop-r-in);
     padding: 9px 10px;
     font-family: var(--font);
     font-size: 12px;
@@ -323,7 +327,7 @@
   display: flex;
   align-items: center;
   background: var(--glass-6);
-  border-radius: var(--radius-s);
+  border-radius: var(--pop-r-in);
   box-shadow: var(--edge-soft);
   overflow: hidden;
 
@@ -339,6 +343,7 @@
 
   input {
     background: transparent;
+    border-radius: 0;
     box-shadow: none;
     padding-inline-start: 3px;
 
@@ -360,7 +365,7 @@
   align-items: center;
   gap: 7px;
   padding: 8px 10px;
-  border-radius: 999px;
+  border-radius: var(--pop-r-in);
   background: var(--glass-6);
   box-shadow: var(--edge-soft);
   font-size: 10.5px;
@@ -397,9 +402,9 @@
 }
 
 .chip {
-  padding: 7px 14px;
+  padding: 8px 14px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--pop-r-in);
   background: var(--text);
   color: var(--accent-contrast);
   font-family: var(--font);
@@ -428,8 +433,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dock-pop:popover-open,
-  .dock-pop.above:popover-open {
+  .dock-pop {
     animation: none;
   }
 

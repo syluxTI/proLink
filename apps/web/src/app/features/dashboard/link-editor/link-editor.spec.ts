@@ -62,6 +62,20 @@ function build(motion: new () => unknown = StillMotion) {
 }
 
 describe('LinkEditor', () => {
+  it('abre direto no formulario da rede pedida', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection(), provideHttpClient(), provideRouter([]), { provide: MotionService, useClass: StillMotion }],
+    });
+    const fixture = TestBed.createComponent(LinkEditor);
+    fixture.componentRef.setInput('preset', 'YOUTUBE');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(fixture.componentInstance.platform()).toBe('YOUTUBE');
+    expect(host.querySelector('.sheet.form-sheet')).not.toBeNull();
+  });
+
   it('abre o formulario ao escolher uma rede', async () => {
     const fixture = build();
     const host = fixture.nativeElement as HTMLElement;

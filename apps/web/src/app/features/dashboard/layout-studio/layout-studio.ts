@@ -162,7 +162,6 @@ export type StudioSection = 'all' | 'page' | 'media' | 'hero' | 'title' | 'slots
               <p class="label">{{ t('layout.slots.title') }}</p>
               <span class="note soft">{{ t('layout.slots.hint') }}</span>
             </header>
-            @if (links().length > 0) {
             <div class="slot-list">
               @for (slot of layout().slots; track slot.id) {
                 <div class="slot-card" [class.open]="openSlot() === slot.id">
@@ -203,7 +202,7 @@ export type StudioSection = 'all' | 'page' | 'media' | 'hero' | 'title' | 'slots
 
                       <p class="label">{{ t('layout.slots.network') }}</p>
                       <div class="net-grid">
-                        @for (platform of linkPlatforms(); track platform.key) {
+                        @for (platform of freePlatforms(); track platform.key) {
                           <button
                             type="button"
                             class="net"
@@ -219,8 +218,8 @@ export type StudioSection = 'all' | 'page' | 'media' | 'hero' | 'title' | 'slots
 
                       @if (slot.source === 'AI') {
                         <p class="note soft">{{ t('layout.slots.aiHint') }}</p>
-                        @if (slot.platform && !hasTrailer(slot.platform)) {
-                          <button type="button" class="btn btn-glass btn-sm" (click)="generate.emit(slot)">{{ t('layout.slots.generate') }}</button>
+                        @if (!slot.platform || !hasTrailer(slot.platform)) {
+                          <button type="button" class="btn btn-glass btn-sm" [disabled]="!slot.platform" (click)="generate.emit(slot)">{{ t('layout.slots.generate') }}</button>
                         }
                       } @else {
                         <app-image-picker
@@ -240,9 +239,6 @@ export type StudioSection = 'all' | 'page' | 'media' | 'hero' | 'title' | 'slots
                 </div>
               }
             </div>
-            } @else {
-            <p class="note soft">{{ t('layout.slots.missingLink') }}</p>
-            }
           </section>
           }
         </div>
@@ -263,6 +259,7 @@ export class LayoutStudio {
   readonly background = input.required<PageBackground>();
   readonly accent = input('#0066FF');
   readonly links = input<PublicLink[]>([]);
+  readonly taken = input<Platform[]>([]);
   readonly displayName = input('');
   readonly focusSlot = input<string | null>(null);
   readonly theme = input<Theme>('DARK');
@@ -279,9 +276,9 @@ export class LayoutStudio {
   readonly models = PAGE_PRESETS;
   readonly sources = SLOT_SOURCES;
   readonly platforms = PLATFORM_LIST;
-  readonly linkPlatforms = computed(() => {
-    const keys = new Set(this.links().map((link) => link.platform));
-    return this.platforms.filter((platform) => keys.has(platform.key));
+  readonly freePlatforms = computed(() => {
+    const taken = new Set(this.taken());
+    return this.platforms.filter((platform) => !taken.has(platform.key));
   });
 
   readonly openSlot = signal<string | null>(null);

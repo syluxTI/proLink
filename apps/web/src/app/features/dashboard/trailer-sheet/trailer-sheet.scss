@@ -3,8 +3,8 @@
   inset: 0;
   width: 100%;
   max-width: 100%;
-  height: 100%;
-  max-height: 100%;
+  height: calc(100% + var(--sheet-bleed, 0px));
+  max-height: calc(100% + var(--sheet-bleed, 0px));
   margin: 0;
   padding: 0;
   border: 0;
@@ -35,7 +35,7 @@
   backdrop-filter: blur(18px) saturate(180%);
   -webkit-backdrop-filter: blur(18px) saturate(180%);
   border-radius: 30px 30px 0 0;
-  padding: 10px 34px calc(34px + env(safe-area-inset-bottom));
+  padding: 10px 34px calc(34px + var(--sheet-safe-bottom, env(safe-area-inset-bottom, 0px)));
   
   display: flex;
   flex-direction: column;
@@ -305,15 +305,15 @@ app-premium-gate {
 
 @media (max-width: 639px) {
   .sheet {
-    max-height: 92dvh;
+    max-height: calc(92dvh + var(--sheet-bleed, 0px));
     padding-inline: 18px;
   }
 
   .actions {
     position: sticky;
-    bottom: calc(-24px - env(safe-area-inset-bottom));
-    margin: 0 -18px calc(-24px - env(safe-area-inset-bottom));
-    padding: 12px 18px calc(16px + env(safe-area-inset-bottom));
+    bottom: calc(-24px - var(--sheet-safe-bottom, env(safe-area-inset-bottom, 0px)));
+    margin: 0 -18px calc(-24px - var(--sheet-safe-bottom, env(safe-area-inset-bottom, 0px)));
+    padding: 12px 18px calc(16px + var(--sheet-safe-bottom, env(safe-area-inset-bottom, 0px)));
     background-image: linear-gradient(170deg, var(--film-2) 0%, var(--film-2) 100%);
     background-color: var(--ground-2);
     backdrop-filter: blur(18px) saturate(180%);

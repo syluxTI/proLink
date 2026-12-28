@@ -205,10 +205,16 @@ export class S3StorageService extends StorageService {
     );
   }
 
-  async signedUrl(key: string, ttlSeconds?: number): Promise<string> {
+  async signedUrl(key: string, ttlSeconds?: number, downloadName?: string): Promise<string> {
     assertSafeStorageKey(key);
     const expiresIn = Math.max(30, Math.min(ttlSeconds ?? this.ttl, 3600));
-    return this.signer(this.client, new GetObjectCommand({ Bucket: this.bucket, Key: key }), { expiresIn });
+    const safeName = downloadName?.replace(/[^A-Za-z0-9._-]+/g, '-');
+    const command = new GetObjectCommand({
+      Bucket: this.bucket,
+      Key: key,
+      ...(safeName ? { ResponseContentDisposition: `attachment; filename="${safeName}"` } : {}),
+    });
+    return this.signer(this.client, command, { expiresIn });
   }
 
   async exists(key: string): Promise<boolean> {

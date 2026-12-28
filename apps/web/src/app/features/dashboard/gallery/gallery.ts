@@ -1,10 +1,11 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, output, signal } from '@angular/core';
 import { ApiErrorService } from '../../../core/api/api-errors';
 import { GalleryService } from '../../../core/api/gallery.service';
 import {
   isActiveGeneration,
   type GalleryItem,
+  type GalleryUsage,
   type GenerationRequest,
   type GenerationStatus,
   type GenerationUsage,
@@ -155,6 +156,10 @@ function mergeItems(current: readonly GalleryItem[], fresh: readonly GalleryItem
               <time class="micro soft" [attr.datetime]="card.createdAt">{{ i18n.formatDate(card.createdAt, 'short') }}</time>
             </div>
 
+            @if ((card.item?.usedIn ?? []).length > 0) {
+              <span class="state micro in-use" [title]="places(card.item)">{{ t('gallery.inUse') }}</span>
+            }
+
             @if (card.status && card.status !== 'COMPLETED') {
               <span class="state micro" [class.bad]="card.status === 'FAILED' || card.status === 'CANCELED'">{{ t('gallery.status.' + card.status) }}</span>
             }
@@ -210,6 +215,7 @@ function mergeItems(current: readonly GalleryItem[], fresh: readonly GalleryItem
         [url]="viewerUrl()"
         [resolving]="viewerLoading()"
         [busy]="busyId() === media.id"
+        [usage]="places(media)"
         (close)="closeViewer()"
         (download)="startDownload(media)"
         (remove)="remove(media)"
@@ -227,6 +233,8 @@ export class MediaGallery {
   readonly i18n = inject(I18nService);
   readonly t = this.i18n.t;
   readonly skeletons = SKELETONS;
+
+  readonly unlinked = output<GalleryUsage[]>();
 
   readonly kind = signal<MediaKind>('IMAGE');
   readonly items = signal<GalleryItem[]>([]);
@@ -314,6 +322,10 @@ export class MediaGallery {
     });
   }
 
+  places(item: GalleryItem | null): string {
+    return (item?.usedIn ?? []).map((usage) => this.t('gallery.place.' + usage)).join(', ');
+  }
+
   isWorking(status: GenerationStatus | null): boolean {
     return isActiveGeneration(status);
   }
@@ -391,13 +403,18 @@ export class MediaGallery {
   async remove(item: GalleryItem | null): Promise<void> {
     if (!item || this.busyId() !== null) return;
     const view = this.document.defaultView;
-    if (!view?.confirm(this.t('gallery.confirmDelete'))) return;
+    const question =
+      item.usedIn.length > 0
+        ? this.t('gallery.confirmDeleteInUse', { places: this.places(item) })
+        : this.t('gallery.confirmDelete');
+    if (!view?.confirm(question)) return;
     this.busyId.set(item.id);
     try {
-      await this.api.remove(item.id);
+      const unlinked = await this.api.remove(item.id);
       if (this.viewing()?.id === item.id) this.closeViewer();
       this.items.update((list) => list.filter((media) => media.id !== item.id));
-      this.toast.show(this.t('gallery.deleted'));
+      this.toast.show(this.t(unlinked.length > 0 ? 'gallery.deletedUnlinked' : 'gallery.deleted'));
+      if (unlinked.length > 0) this.unlinked.emit(unlinked);
     } catch (error) {
       this.toast.error(this.errors.message(error, 'gallery.deleteError'));
     } finally {

@@ -1,10 +1,12 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   NEW_PROFILE_VISUALS,
   ProfilesService,
   isBlankLayout,
+  newSlotPlatforms,
   premiumVisualChanges,
+  slotNetworkConflict,
   type CurrentVisuals,
 } from './profiles.service.js';
 import type { BackgroundDto, LayoutDto, UpdateProfileDto } from './dto/profile.dto.js';
@@ -25,6 +27,10 @@ function layout(overrides: Partial<LayoutDto> = {}): LayoutDto {
     slots: [{ id: 'slot-abc123', platform: null, source: 'AI', mediaUrl: null }],
     ...overrides,
   } as LayoutDto;
+}
+
+function slot(overrides: Partial<LayoutDto['slots'][number]> = {}): LayoutDto['slots'][number] {
+  return { id: 'slot-abc123', platform: null, source: 'AI', mediaUrl: null, ...overrides } as LayoutDto['slots'][number];
 }
 
 function asJson(value: unknown): CurrentVisuals['layout'] {
@@ -133,7 +139,7 @@ describe('premiumVisualChanges', () => {
 });
 
 describe('ProfilesService.update', () => {
-  let prisma: { profile: Record<string, ReturnType<typeof vi.fn>> };
+  let prisma: Record<'profile' | 'link' | 'socialIcon', Record<string, ReturnType<typeof vi.fn>>>;
   let entitlements: { assert: ReturnType<typeof vi.fn> };
   let service: ProfilesService;
 
@@ -144,6 +150,8 @@ describe('ProfilesService.update', () => {
         update: vi.fn(async () => ({ id: 'profile-1' })),
         create: vi.fn(async () => ({ id: 'profile-1' })),
       },
+      link: { findMany: vi.fn(async () => []) },
+      socialIcon: { findMany: vi.fn(async () => []) },
     };
     entitlements = { assert: vi.fn(async () => undefined) };
     service = new ProfilesService(prisma as unknown as PrismaService, entitlements as unknown as EntitlementsService);
@@ -181,5 +189,49 @@ describe('ProfilesService.update', () => {
     await service.create(USER, { username: 'ana', displayName: 'Ana' });
     expect(entitlements.assert).not.toHaveBeenCalled();
     expect(prisma.profile.create).toHaveBeenCalled();
+  });
+
+  it('stores slot art for a network with no link on the page', async () => {
+    await service.update(USER, { layout: layout({ slots: [slot({ platform: 'INSTAGRAM', source: 'IMAGE', mediaUrl: '/uploads/art.png' })] }) });
+    expect(prisma.profile.update).toHaveBeenCalled();
+  });
+
+  it('refuses slot art for a network that is already a link on the page', async () => {
+    prisma.link.findMany.mockResolvedValueOnce([{ platform: 'INSTAGRAM' }]);
+    await expect(
+      service.update(USER, { layout: layout({ slots: [slot({ platform: 'INSTAGRAM', source: 'IMAGE', mediaUrl: '/uploads/art.png' })] }) }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.profile.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses a slot network that is already a social icon on the page', async () => {
+    prisma.socialIcon.findMany.mockResolvedValueOnce([{ platform: 'TIKTOK' }]);
+    await expect(service.update(USER, { layout: layout({ slots: [slot({ platform: 'TIKTOK' })] }) })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('keeps saving a slot whose network was already stored', async () => {
+    const saved = layout({ slots: [slot({ platform: 'INSTAGRAM', source: 'IMAGE' })] });
+    prisma.profile.findUnique.mockResolvedValueOnce(stored({ layout: asJson(saved) }));
+    prisma.link.findMany.mockResolvedValue([{ platform: 'INSTAGRAM' }]);
+    await service.update(USER, { layout: saved });
+    expect(prisma.link.findMany).not.toHaveBeenCalled();
+    expect(prisma.profile.update).toHaveBeenCalled();
+  });
+});
+
+describe('slot networks', () => {
+  it('only looks at slots whose network changed', () => {
+    const saved = asJson(layout({ slots: [slot({ platform: 'INSTAGRAM' })] }));
+    expect(newSlotPlatforms(layout({ slots: [slot({ platform: 'INSTAGRAM' })] }), saved)).toEqual([]);
+    expect(newSlotPlatforms(layout({ slots: [slot({ platform: 'TIKTOK' })] }), saved)).toHaveLength(1);
+    expect(newSlotPlatforms(layout({ slots: [slot({ platform: null })] }), saved)).toEqual([]);
+    expect(newSlotPlatforms(undefined, saved)).toEqual([]);
+  });
+
+  it('lets an AI slot point at the link that carries its trailer', () => {
+    expect(slotNetworkConflict([slot({ platform: 'INSTAGRAM', source: 'AI' })], ['INSTAGRAM'], [])).toBeNull();
+    expect(slotNetworkConflict([slot({ platform: 'INSTAGRAM', source: 'VIDEO' })], ['INSTAGRAM'], [])).toBe('INSTAGRAM');
+    expect(slotNetworkConflict([slot({ platform: 'INSTAGRAM', source: 'AI' })], [], ['INSTAGRAM'])).toBe('INSTAGRAM');
+    expect(slotNetworkConflict([slot({ platform: 'YOUTUBE', source: 'IMAGE' })], ['INSTAGRAM'], ['TIKTOK'])).toBeNull();
   });
 });

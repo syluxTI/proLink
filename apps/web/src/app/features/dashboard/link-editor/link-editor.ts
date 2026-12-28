@@ -165,6 +165,7 @@ export class LinkEditor {
   });
 
   readonly link = input<Link | null>(null);
+  readonly preset = input<Platform | null>(null);
   readonly busy = input(false);
   readonly error = input<string | null>(null);
   readonly save = output<LinkEditorResult>();
@@ -365,6 +366,8 @@ export class LinkEditor {
 
     afterNextRender(() => {
       if (this.motion.reducedMotion()) return;
+      const picker = this.pickerSheet();
+      if (this.stacked() && picker) utils.set(picker, { scale: STACK_SCALE, translateY: STACK_LIFT });
       openSheet(this.scrimEl(), this.topSheet());
     });
 
@@ -399,7 +402,10 @@ export class LinkEditor {
       this.label.set(existing.label ?? '');
       this.cover.set(existing.coverUrl ?? null);
       this.coverMuted.set(existing.coverMuted ?? true);
+      return;
     }
+    const preset = this.preset();
+    if (preset) this.platform.set(preset);
   }
 
   choose(platform: Platform): void {

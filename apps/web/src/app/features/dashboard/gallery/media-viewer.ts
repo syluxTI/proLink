@@ -56,6 +56,10 @@ const VIEWER_SHEET_MS = 280;
         }
       </div>
 
+      @if (usage()) {
+        <p class="in-use" role="note">{{ t('gallery.viewer.inUse', { places: usage() }) }}</p>
+      }
+
       <footer class="actions">
         <button type="button" class="btn btn-secondary" (click)="dismiss()">{{ t('common.close') }}</button>
         <button type="button" class="btn btn-danger" [disabled]="busy()" (click)="remove.emit()">
@@ -128,6 +132,7 @@ export class MediaViewer {
   readonly url = input<string | null>(null);
   readonly resolving = input(false);
   readonly busy = input(false);
+  readonly usage = input('');
   readonly close = output<void>();
   readonly download = output<void>();
   readonly remove = output<void>();

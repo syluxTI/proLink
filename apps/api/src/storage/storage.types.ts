@@ -22,7 +22,7 @@ export abstract class StorageService {
   abstract put(key: string, body: StorageBody, options: PutObjectOptions): Promise<void>;
   abstract get(key: string): Promise<StorageObject>;
   abstract delete(key: string): Promise<void>;
-  abstract signedUrl(key: string, ttlSeconds?: number): Promise<string>;
+  abstract signedUrl(key: string, ttlSeconds?: number, downloadName?: string): Promise<string>;
   abstract exists(key: string): Promise<boolean>;
   abstract publicUrl(key: string): string;
 }
