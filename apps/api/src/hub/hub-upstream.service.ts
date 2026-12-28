@@ -88,7 +88,7 @@ export class HubUpstreamService {
     const cached = this.sessions.get(key);
     if (cached && cached.until > Date.now()) return cached.session;
     this.sessions.delete(key);
-    const response = await this.call('GET', 'auth/session', req, undefined);
+    const response = await this.call('GET', 'auth/session', '', req, undefined);
     if (response.status === 401 || response.status === 403) throw new UnauthorizedException('Sessão expirada');
     if (!response.ok) {
       this.logger.error(`Sylux API answered ${response.status} to the session check`);
@@ -120,7 +120,9 @@ export class HubUpstreamService {
 
   async forward(req: Request, res: Response, path: string): Promise<void> {
     const hasBody = !['GET', 'HEAD'].includes(req.method.toUpperCase()) && req.body !== undefined && req.body !== null;
-    const response = await this.call(req.method, path, req, hasBody ? JSON.stringify(req.body) : undefined);
+    const mark = req.originalUrl.indexOf('?');
+    const search = mark >= 0 ? req.originalUrl.slice(mark) : '';
+    const response = await this.call(req.method, path, search, req, hasBody ? JSON.stringify(req.body) : undefined);
     res.status(response.status);
     for (const name of RESPONSE_HEADERS) {
       const value = response.headers.get(name);
@@ -136,15 +138,14 @@ export class HubUpstreamService {
     else res.end(payload);
   }
 
-  private async call(method: string, path: string, req: Request, body: string | undefined): Promise<globalThis.Response> {
+  private async call(method: string, path: string, search: string, req: Request, body: string | undefined): Promise<globalThis.Response> {
     const base = this.env.hub.upstreamUrl;
     if (!base) throw new BadGatewayException('A API da Sylux não está configurada neste serviço');
     const target = new URL(`${base}/${VERSION_SEGMENT}/${path.replace(/^\/+/, '')}`);
     if (!target.pathname.startsWith(`${new URL(base).pathname.replace(/\/+$/, '')}/${VERSION_SEGMENT}/`)) {
       throw new BadGatewayException('Rota inválida para a API da Sylux');
     }
-    const query = req.originalUrl.indexOf('?');
-    if (query >= 0) target.search = req.originalUrl.slice(query);
+    target.search = search;
     const headers = new Headers();
     for (const name of REQUEST_HEADERS) {
       const value = req.headers[name];

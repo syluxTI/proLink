@@ -68,7 +68,7 @@ describe('HubUpstreamService', () => {
   it('accepts the session the Sylux API confirms and asks only once while it is fresh', async () => {
     const fetchSpy = upstreamAnswers(Response.json({ id: 'sess-1', label: 'Admin', permissions: ['*'], expiresAt: null }));
     const service = new HubUpstreamService(env);
-    const session = await service.session(request());
+    const session = await service.session(request({ originalUrl: '/api/v1/loopgate/users?page=1&pageSize=5' }));
     expect(session).toMatchObject({ id: 'sess-1', label: 'Admin', permissions: ['*'] });
     await service.session(request());
     expect(fetchSpy).toHaveBeenCalledTimes(1);
