@@ -62,9 +62,20 @@ export class UsersController {
     await this.prisma.$transaction(async (tx) => {
       await tx.profile.deleteMany({ where: { userId: current.id } });
       await tx.identity.deleteMany({ where: { userId: current.id } });
+      await tx.activityEvent.deleteMany({ where: { userId: current.id } });
+      await tx.accessLocation.deleteMany({ where: { userId: current.id } });
+      await tx.usageDay.deleteMany({ where: { userId: current.id } });
       await tx.user.update({
         where: { id: current.id },
-        data: { deletedAt: new Date(), email: `deleted+${current.id}@loopgate.invalid`, name: null, avatarUrl: null, locations: [] },
+        data: {
+          deletedAt: new Date(),
+          email: `deleted+${current.id}@loopgate.invalid`,
+          name: null,
+          avatarUrl: null,
+          lastCountry: null,
+          lastCity: null,
+          locations: [],
+        },
       });
     });
     await this.tokens.revokeAllForUser(current.id);
