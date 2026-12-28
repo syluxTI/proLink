@@ -94,10 +94,22 @@ function anchorAdd(fixture: ComponentFixture<SocialDock>, rect: DOMRect): HTMLEl
   return add;
 }
 
-const POP_GAP = 9;
-const POP_MARGIN = 12;
+function clipHost(fixture: ComponentFixture<SocialDock>, rect: DOMRect): void {
+  const host = fixture.nativeElement as HTMLElement;
+  host.style.overflow = 'hidden';
+  host.getBoundingClientRect = () => rect;
+}
+
+function box(top: number, bottom: number, left: number, right: number): DOMRect {
+  return { top, bottom, left, right, width: right - left, height: bottom - top, x: left, y: top, toJSON: () => ({}) } as DOMRect;
+}
+
+function popOf(fixture: ComponentFixture<SocialDock>): HTMLElement | null {
+  return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.dock-pop');
+}
+
+const POP_MARGIN = 8;
 const FALLBACK_W = 272;
-const FALLBACK_H = 240;
 
 describe('dock de redes grava direto na api', () => {
   it('mostra o botao mais mesmo sem nenhuma rede', () => {
@@ -187,17 +199,44 @@ describe('dock de redes grava direto na api', () => {
     expect(api.created).toHaveLength(0);
   });
 
-  it('cancelar nao chama a api', () => {
+  it('cancelar apaga a rede escolhida, fecha o seletor e nao chama a api', () => {
     const fixture = build();
 
     press(fixture, '.dock-add');
     fixture.componentInstance.startDraft('INSTAGRAM');
     fixture.componentInstance.setHandle('garagemana');
-    fixture.componentInstance.cancelDraft();
     fixture.detectChanges();
+    press(fixture, '.pop-actions .chip.ghost');
 
     expect(api.created).toHaveLength(0);
     expect(fixture.componentInstance.draft()).toBeNull();
+    expect(fixture.componentInstance.open()).toBe(false);
+    expect(popOf(fixture)).toBeNull();
+  });
+
+  it('cancelar a edicao de um icone tambem fecha', () => {
+    const row: SavedSocialIcon = { id: 'abc', platform: 'INSTAGRAM', url: 'https://instagram.com/garagemana', position: 0 };
+    const fixture = build([row]);
+
+    press(fixture, '.dock-icon');
+    expect(popOf(fixture)).not.toBeNull();
+    press(fixture, '.pop-actions .chip.ghost');
+
+    expect(fixture.componentInstance.draft()).toBeNull();
+    expect(popOf(fixture)).toBeNull();
+  });
+
+  it('concluir o adicionar fecha o seletor', async () => {
+    const fixture = build();
+
+    press(fixture, '.dock-add');
+    fixture.componentInstance.startDraft('INSTAGRAM');
+    fixture.componentInstance.setHandle('garagemana');
+    await fixture.componentInstance.commitDraft();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.open()).toBe(false);
+    expect(popOf(fixture)).toBeNull();
   });
 
   it('tocar num icone existente abre o formulario preenchido e salva por cima', async () => {
@@ -227,6 +266,39 @@ describe('dock de redes grava direto na api', () => {
 
     expect(api.removed).toEqual(['abc']);
     expect(saved).toEqual([]);
+  });
+
+  it('o x apaga a rede escolhida no seletor e mantem o seletor aberto', async () => {
+    const row: SavedSocialIcon = { id: 'abc', platform: 'TIKTOK', url: 'https://tiktok.com/@ana', position: 0 };
+    const fixture = build([row]);
+
+    press(fixture, '.dock-add');
+    fixture.componentInstance.startDraft('INSTAGRAM');
+    fixture.componentInstance.setHandle('garagemana');
+    fixture.detectChanges();
+    press(fixture, '.dock-drop');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(api.removed).toEqual(['abc']);
+    expect(fixture.componentInstance.draft()).toBeNull();
+    expect(fixture.componentInstance.open()).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.pop-rail')).not.toBeNull();
+  });
+
+  it('o x do icone em edicao apaga o rascunho e fecha', async () => {
+    const row: SavedSocialIcon = { id: 'abc', platform: 'INSTAGRAM', url: 'https://instagram.com/garagemana', position: 0 };
+    const fixture = build([row]);
+
+    press(fixture, '.dock-icon');
+    expect(fixture.componentInstance.draft()?.id).toBe('abc');
+    press(fixture, '.dock-drop');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(api.removed).toEqual(['abc']);
+    expect(fixture.componentInstance.draft()).toBeNull();
+    expect(fixture.componentInstance.open()).toBe(false);
   });
 
   it('falha da api nao emite lista nem perde o que foi digitado', async () => {
@@ -284,12 +356,13 @@ describe('dock de redes grava direto na api', () => {
     const add = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.dock-add')!;
 
     expect(add.classList.contains('open')).toBe(false);
+    expect(add.getAttribute('aria-expanded')).toBe('false');
 
-    fixture.componentInstance.open.set(true);
-    fixture.detectChanges();
+    press(fixture, '.dock-add');
 
     expect(add.classList.contains('open')).toBe(true);
     expect(add.getAttribute('aria-expanded')).toBe('true');
+    expect(popOf(fixture)!.getAttribute('role')).toBe('dialog');
   });
 
   it('o icone da rede nao mostra mais o nome embaixo', () => {
@@ -311,7 +384,102 @@ describe('dock de redes grava direto na api', () => {
   });
 });
 
-describe('posicao do popover em relacao ao botao', () => {
+describe('seletor preso ao botao', () => {
+  it('nao usa a camada flutuante do navegador e nasce dentro da celula do botao', () => {
+    const fixture = build();
+    press(fixture, '.dock-add');
+
+    const pop = popOf(fixture)!;
+    expect(pop.hasAttribute('popover')).toBe(false);
+    expect(pop.parentElement!.classList.contains('dock-cell')).toBe(true);
+    expect(pop.parentElement!.querySelector('.dock-add')).not.toBeNull();
+  });
+
+  it('ao editar fica preso ao icone tocado', () => {
+    const rows: SavedSocialIcon[] = [
+      { id: 'a', platform: 'INSTAGRAM', url: 'https://instagram.com/a', position: 0 },
+      { id: 'b', platform: 'TIKTOK', url: 'https://tiktok.com/@b', position: 1 },
+    ];
+    const fixture = build(rows);
+    const icons = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.dock-icon');
+
+    icons[1].click();
+    fixture.detectChanges();
+
+    const pop = popOf(fixture)!;
+    expect(pop.parentElement).toBe(icons[1].parentElement);
+    expect(icons[1].getAttribute('aria-expanded')).toBe('true');
+    expect(fixture.componentInstance.draft()?.id).toBe('b');
+  });
+
+  it('no limite de redes o icone abre e o cancelar fecha', () => {
+    const six: SavedSocialIcon[] = Array.from({ length: 6 }, (_, i) => ({
+      id: `id-${i}`,
+      platform: 'INSTAGRAM' as const,
+      url: 'https://instagram.com/x',
+      position: i,
+    }));
+    const fixture = build(six);
+
+    press(fixture, '.dock-icon');
+    expect(popOf(fixture)).not.toBeNull();
+    press(fixture, '.pop-actions .chip.ghost');
+    expect(popOf(fixture)).toBeNull();
+  });
+
+  it('tocar de novo no mesmo icone fecha', () => {
+    const fixture = build([{ id: 'a', platform: 'INSTAGRAM', url: 'https://instagram.com/a', position: 0 }]);
+
+    press(fixture, '.dock-icon');
+    expect(popOf(fixture)).not.toBeNull();
+    press(fixture, '.dock-icon');
+    expect(popOf(fixture)).toBeNull();
+    expect(fixture.componentInstance.draft()).toBeNull();
+  });
+
+  it('o botao abre e o mesmo botao fecha', () => {
+    const fixture = build();
+
+    press(fixture, '.dock-add');
+    expect(fixture.componentInstance.open()).toBe(true);
+    press(fixture, '.dock-add');
+    expect(fixture.componentInstance.open()).toBe(false);
+    expect(popOf(fixture)).toBeNull();
+  });
+
+  it('nao fecha com clique fora, Esc nem rolagem', () => {
+    const fixture = build();
+    press(fixture, '.dock-add');
+    fixture.componentInstance.startDraft('INSTAGRAM');
+    fixture.componentInstance.setHandle('garagemana');
+    fixture.detectChanges();
+
+    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    document.body.click();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    popOf(fixture)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.documentElement.dispatchEvent(new Event('scroll', { bubbles: true }));
+    window.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.open()).toBe(true);
+    expect(popOf(fixture)).not.toBeNull();
+    expect(fixture.componentInstance.draft()?.handle).toBe('garagemana');
+  });
+
+  it('fechar pelo botao apaga a rede escolhida', () => {
+    const fixture = build();
+    press(fixture, '.dock-add');
+    fixture.componentInstance.startDraft('INSTAGRAM');
+    fixture.detectChanges();
+    press(fixture, '.dock-add');
+
+    expect(fixture.componentInstance.draft()).toBeNull();
+  });
+});
+
+describe('lado em que o seletor abre', () => {
   const innerHeight = window.innerHeight;
   const innerWidth = window.innerWidth;
 
@@ -320,92 +488,133 @@ describe('posicao do popover em relacao ao botao', () => {
     window.innerWidth = innerWidth;
   });
 
-  it('abre colado abaixo do botao quando ha espaco na tela', () => {
+  it('abre abaixo do botao quando ha espaco na tela', () => {
     window.innerHeight = 768;
     window.innerWidth = 1024;
     const fixture = build();
-    const rect = rectAt(40, 400);
-    anchorAdd(fixture, rect);
+    anchorAdd(fixture, rectAt(40, 400));
     press(fixture, '.dock-add');
 
     expect(fixture.componentInstance.popAbove()).toBe(false);
-    expect(fixture.componentInstance.popY()).toBe(rect.bottom + POP_GAP);
-    expect(fixture.componentInstance.popX()).toBe(Math.round(rect.left + rect.width / 2));
+    expect(popOf(fixture)!.classList.contains('above')).toBe(false);
+    expect(fixture.componentInstance.popShift()).toBe(0);
+    expect(fixture.componentInstance.popMaxH()).toBeNull();
   });
 
-  it('abre colado acima do botao quando nao cabe abaixo', () => {
+  it('abre acima do botao quando ele esta muito embaixo', () => {
     window.innerHeight = 768;
     window.innerWidth = 1024;
     const fixture = build();
-    const rect = rectAt(600, 400);
-    anchorAdd(fixture, rect);
+    anchorAdd(fixture, rectAt(690, 400));
     press(fixture, '.dock-add');
 
     expect(fixture.componentInstance.popAbove()).toBe(true);
-    expect(fixture.componentInstance.popY()).toBe(rect.top - POP_GAP - FALLBACK_H);
+    expect(popOf(fixture)!.classList.contains('above')).toBe(true);
   });
 
   it('sem espaco em nenhum lado fica do lado com mais espaco', () => {
-    window.innerHeight = 400;
+    window.innerHeight = 300;
     window.innerWidth = 1024;
     const fixture = build();
 
-    anchorAdd(fixture, rectAt(250, 400));
+    anchorAdd(fixture, rectAt(170, 400));
     press(fixture, '.dock-add');
     expect(fixture.componentInstance.popAbove()).toBe(true);
-    fixture.componentInstance.closePop();
+    press(fixture, '.dock-add');
 
-    anchorAdd(fixture, rectAt(100, 400));
+    anchorAdd(fixture, rectAt(60, 400));
     press(fixture, '.dock-add');
     expect(fixture.componentInstance.popAbove()).toBe(false);
   });
 
-  it('fica parado ao rolar e so recalcula ao redimensionar', () => {
-    window.innerHeight = 768;
-    window.innerWidth = 1024;
-    const fixture = build();
-    const add = anchorAdd(fixture, rectAt(40, 400));
-    press(fixture, '.dock-add');
-    expect(fixture.componentInstance.popAbove()).toBe(false);
-    const before = fixture.componentInstance.popY();
-
-    add.getBoundingClientRect = () => rectAt(650, 400);
-    document.documentElement.dispatchEvent(new Event('scroll', { bubbles: true }));
-    expect(fixture.componentInstance.popAbove()).toBe(false);
-    expect(fixture.componentInstance.popY()).toBe(before);
-
+  it('respeita o recorte do ancestral mesmo com a tela livre', () => {
     window.innerHeight = 2000;
-    window.dispatchEvent(new Event('resize'));
-    expect(fixture.componentInstance.popAbove()).toBe(false);
-    expect(fixture.componentInstance.popY()).toBe(650 + 46 + POP_GAP);
+    window.innerWidth = 1024;
+    const fixture = build();
+    clipHost(fixture, box(100, 700, 300, 700));
+    anchorAdd(fixture, rectAt(560, 480));
+    press(fixture, '.dock-add');
+
+    expect(fixture.componentInstance.popAbove()).toBe(true);
+    expect(fixture.componentInstance.popMaxH()).toBeNull();
   });
 
-  it('para de acompanhar a tela depois de fechar', () => {
+  it('limita a altura quando o ancestral nao deixa caber em nenhum lado', () => {
+    window.innerHeight = 2000;
+    window.innerWidth = 1024;
+    const fixture = build();
+    clipHost(fixture, box(100, 330, 300, 700));
+    anchorAdd(fixture, rectAt(120, 480));
+    press(fixture, '.dock-add');
+
+    expect(fixture.componentInstance.popAbove()).toBe(false);
+    expect(fixture.componentInstance.popMaxH()).toBe(330 - 166 - 14);
+  });
+
+  it('rolar a pagina nao recalcula nada', () => {
     window.innerHeight = 768;
     window.innerWidth = 1024;
     const fixture = build();
     const add = anchorAdd(fixture, rectAt(40, 400));
     press(fixture, '.dock-add');
-    fixture.componentInstance.closePop();
-    const before = fixture.componentInstance.popY();
 
-    add.getBoundingClientRect = () => rectAt(650, 400);
-    window.dispatchEvent(new Event('resize'));
-    expect(fixture.componentInstance.popY()).toBe(before);
+    add.getBoundingClientRect = () => rectAt(700, 0);
+    document.documentElement.dispatchEvent(new Event('scroll', { bubbles: true }));
+    window.dispatchEvent(new Event('scroll'));
+
+    expect(fixture.componentInstance.popAbove()).toBe(false);
+    expect(fixture.componentInstance.popShift()).toBe(0);
   });
 
-  it('nao deixa o popover cortar nas laterais', () => {
+  it('reavalia o lado ao redimensionar a janela e para depois de fechar', () => {
+    window.innerHeight = 768;
+    window.innerWidth = 1024;
+    const fixture = build();
+    const add = anchorAdd(fixture, rectAt(40, 400));
+    press(fixture, '.dock-add');
+    expect(fixture.componentInstance.popAbove()).toBe(false);
+
+    add.getBoundingClientRect = () => rectAt(700, 400);
+    window.dispatchEvent(new Event('resize'));
+    expect(fixture.componentInstance.popAbove()).toBe(true);
+
+    press(fixture, '.dock-add');
+    add.getBoundingClientRect = () => rectAt(40, 400);
+    window.dispatchEvent(new Event('resize'));
+    expect(fixture.componentInstance.popAbove()).toBe(true);
+  });
+
+  it('nao deixa o seletor cortar nas laterais do conteiner', () => {
     window.innerHeight = 768;
     window.innerWidth = 360;
     const fixture = build();
 
     anchorAdd(fixture, rectAt(40, 0));
     press(fixture, '.dock-add');
-    expect(fixture.componentInstance.popX() - FALLBACK_W / 2).toBeGreaterThanOrEqual(POP_MARGIN);
-    fixture.componentInstance.closePop();
+    expect(23 + fixture.componentInstance.popShift() - FALLBACK_W / 2).toBeGreaterThanOrEqual(POP_MARGIN);
+    press(fixture, '.dock-add');
 
     anchorAdd(fixture, rectAt(40, 314));
     press(fixture, '.dock-add');
-    expect(fixture.componentInstance.popX() + FALLBACK_W / 2).toBeLessThanOrEqual(360 - POP_MARGIN);
+    expect(337 + fixture.componentInstance.popShift() + FALLBACK_W / 2).toBeLessThanOrEqual(360 - POP_MARGIN);
+    press(fixture, '.dock-add');
+
+    window.innerWidth = 1024;
+    clipHost(fixture, box(0, 768, 300, 630));
+    anchorAdd(fixture, rectAt(40, 560));
+    press(fixture, '.dock-add');
+    expect(583 + fixture.componentInstance.popShift() + FALLBACK_W / 2).toBeLessThanOrEqual(630 - POP_MARGIN);
+    expect(fixture.componentInstance.popMaxW()).toBeNull();
+  });
+
+  it('estreita o seletor quando o conteiner e menor que ele', () => {
+    window.innerHeight = 768;
+    window.innerWidth = 1024;
+    const fixture = build();
+    clipHost(fixture, box(0, 768, 100, 340));
+    anchorAdd(fixture, rectAt(40, 120));
+    press(fixture, '.dock-add');
+
+    expect(fixture.componentInstance.popMaxW()).toBe(240 - POP_MARGIN * 2);
   });
 });

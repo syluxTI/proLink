@@ -53,7 +53,7 @@ export class LocalStorageService extends StorageService {
     await unlink(this.pathFor(key)).catch(() => undefined);
   }
 
-  async signedUrl(key: string, _ttlSeconds?: number): Promise<string> {
+  async signedUrl(key: string, _ttlSeconds?: number, _downloadName?: string): Promise<string> {
     return this.publicUrl(key);
   }
 

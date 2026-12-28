@@ -1,4 +1,4 @@
-import { isJsonDownload, parseDownload, readDownloadUrl } from './gallery.service';
+import { isJsonDownload, parseDownload, readDownloadUrl, readUsages } from './gallery.service';
 
 const ENDPOINT = '/api/gallery/abc/download';
 
@@ -19,5 +19,16 @@ describe('gallery download contract', () => {
     expect(readDownloadUrl(parseDownload('{"mode":"url"}'), ENDPOINT)).toBe(ENDPOINT);
     expect(readDownloadUrl(parseDownload('not json'), ENDPOINT)).toBe(ENDPOINT);
     expect(readDownloadUrl(null, ENDPOINT)).toBe(ENDPOINT);
+  });
+});
+
+describe('gallery usage contract', () => {
+  it('keeps only the known places, in a stable order', () => {
+    expect(readUsages(['TRAILER', 'AVATAR', 'SOMETHING_NEW'])).toEqual(['AVATAR', 'TRAILER']);
+  });
+
+  it('treats a missing list as not in use', () => {
+    expect(readUsages(null)).toEqual([]);
+    expect(readUsages(undefined)).toEqual([]);
   });
 });

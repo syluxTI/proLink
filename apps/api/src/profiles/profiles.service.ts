@@ -146,6 +146,34 @@ export function isBlankLayout(value: unknown): boolean {
   );
 }
 
+function storedSlotPlatforms(stored: unknown): Map<string, string | null> {
+  const platforms = new Map<string, string | null>();
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return platforms;
+  const slots = (stored as Record<string, unknown>)['slots'];
+  if (!Array.isArray(slots)) return platforms;
+  for (const slot of slots as Record<string, unknown>[]) {
+    if (typeof slot?.['id'] !== 'string') continue;
+    platforms.set(slot['id'], typeof slot['platform'] === 'string' ? slot['platform'] : null);
+  }
+  return platforms;
+}
+
+export function newSlotPlatforms(next: LayoutDto | null | undefined, stored: unknown): LayoutDto['slots'] {
+  if (!next) return [];
+  const current = storedSlotPlatforms(stored);
+  return next.slots.filter((slot) => Boolean(slot.platform) && current.get(slot.id) !== slot.platform);
+}
+
+export function slotNetworkConflict(slots: LayoutDto['slots'], linkPlatforms: string[], iconPlatforms: string[]): string | null {
+  for (const slot of slots) {
+    const platform = slot.platform;
+    if (!platform) continue;
+    if (iconPlatforms.includes(platform)) return platform;
+    if (slot.source !== 'AI' && linkPlatforms.includes(platform)) return platform;
+  }
+  return null;
+}
+
 @Injectable()
 export class ProfilesService {
   constructor(
@@ -209,6 +237,19 @@ export class ProfilesService {
     }
     if (premiumVisualChanges(dto, current).length > 0) {
       await this.entitlements.assert(userId, 'VISUAL_EDITING');
+    }
+    const changedSlots = newSlotPlatforms(dto.layout, current.layout);
+    if (changedSlots.length > 0) {
+      const [links, icons] = await Promise.all([
+        this.prisma.link.findMany({ where: { profile: { userId } }, select: { platform: true } }),
+        this.prisma.socialIcon.findMany({ where: { profile: { userId } }, select: { platform: true } }),
+      ]);
+      const conflict = slotNetworkConflict(
+        changedSlots,
+        links.map((link) => link.platform),
+        icons.map((icon) => icon.platform),
+      );
+      if (conflict) throw new BadRequestException(`${conflict} is already on your page`);
     }
     const data: Prisma.ProfileUpdateInput = {};
     if (dto.username !== undefined) data.username = this.parseUsername(dto.username);

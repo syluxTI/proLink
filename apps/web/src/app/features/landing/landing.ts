@@ -76,11 +76,13 @@ export class Landing {
   private ctx?: gsap.Context;
 
   constructor() {
+    this.motion.forceMotion(true);
     afterNextRender(() => {
       this.insights.visit('LANDING');
       this.setupMotion();
     });
     this.destroyRef.onDestroy(() => {
+      this.motion.forceMotion(false);
       this.smoother?.kill();
       this.ctx?.revert();
     });
@@ -104,12 +106,6 @@ export class Landing {
   private setupMotion(): void {
     const root = this.host.nativeElement;
     const gsap = this.motion.gsap;
-    const reduced = this.motion.reducedMotion();
-
-    if (reduced) {
-      this.setupCalmMotion();
-      return;
-    }
 
     const title = this.heroTitle()?.nativeElement;
     if (title) {
@@ -249,44 +245,6 @@ export class Landing {
           scrollTrigger: { trigger: '.final', start: 'top bottom', end: 'bottom top', scrub: 0.6 },
         },
       );
-    }, root);
-  }
-
-  private setupCalmMotion(): void {
-    const root = this.host.nativeElement;
-    const gsap = this.motion.gsap;
-
-    this.ctx = gsap.context(() => {
-      const hero = root.querySelectorAll('.hero .word, .hero .intro');
-      if (hero.length > 0) gsap.fromTo(hero, { opacity: 0 }, { opacity: 1, duration: 0.5, stagger: 0.05, ease: 'none' });
-
-      const alvos = gsap.utils.toArray<HTMLElement>('.showcase .phone, .story-step, .bento .tile, .final');
-      alvos.forEach((alvo) => {
-        gsap.fromTo(
-          alvo,
-          { opacity: 0 },
-          {
-            opacity: 1,
-            duration: 0.45,
-            ease: 'none',
-            scrollTrigger: { trigger: alvo, start: 'top 88%', once: true },
-          },
-        );
-      });
-
-      const story = this.storySection()?.nativeElement;
-      if (!story) return;
-      const steps = gsap.utils.toArray<HTMLElement>('.story-step', story);
-      steps.forEach((step, index) => {
-        this.motion.scrollTrigger.create({
-          trigger: step,
-          start: 'top 55%',
-          end: 'bottom 55%',
-          onToggle: (self) => {
-            if (self.isActive) this.storyIndex.set(index);
-          },
-        });
-      });
     }, root);
   }
 }

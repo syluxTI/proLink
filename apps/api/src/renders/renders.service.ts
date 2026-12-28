@@ -3,6 +3,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PublishService, type PublishResult } from '../publish/publish.service.js';
 import { PublishException, type PublishPlatform } from '../publish/publish.errors.js';
+import { buildMediaKey } from '../storage/storage.keys.js';
+import { StorageService } from '../storage/storage.types.js';
 import {
   TrailerScriptSchema,
   normalizeStoredTrailer,
@@ -98,6 +100,7 @@ export class RendersService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly publish: PublishService,
+    private readonly storage: StorageService,
   ) {}
 
   onModuleInit(): void {
@@ -232,11 +235,70 @@ export class RendersService implements OnModuleInit, OnModuleDestroy {
     });
     this.logger.log(`Render ${id} ready: ${result.filePath} (${result.bytes} bytes)`);
     try {
+      await this.addToGallery(row);
+    } catch (error) {
+      this.logger.warn(`Render ${id} nao entrou na galeria do dono: ${(error as Error).message}`);
+    }
+    try {
       await this.publishReady(id);
     } catch (error) {
       this.logger.error(`Publicacao do render ${id} nao pode nem ser tentada: ${(error as Error).message}`);
     }
     return row;
+  }
+
+  async addToGallery(row: CreativeRender): Promise<string | null> {
+    if (!row.filePath) return null;
+    const delivering = await this.prisma.generationJob.count({
+      where: { providerJobId: row.id, status: { in: ['PENDING', 'QUEUED', 'PROCESSING'] } },
+    });
+    if (delivering > 0) return null;
+    const link = await this.prisma.link.findUnique({
+      where: { id: row.linkId },
+      select: { profile: { select: { userId: true } } },
+    });
+    if (!link) return null;
+
+    const userId = link.profile.userId;
+    const key = buildMediaKey(userId, 'VIDEO', 'mp4');
+    const video = await this.storage.get(row.filePath);
+    const bytes = video.bytes ?? row.bytes ?? 0;
+    await this.storage.put(key, video.body, { contentType: 'video/mp4', contentLength: bytes || undefined });
+
+    let thumbnailKey: string | null = key.replace(/\.mp4$/, '-thumb.jpg');
+    try {
+      const poster = await this.storage.get(row.filePath.replace(/[^/]+$/, 'thumb.jpg'));
+      await this.storage.put(thumbnailKey, poster.body, {
+        contentType: 'image/jpeg',
+        contentLength: poster.bytes ?? undefined,
+      });
+    } catch {
+      thumbnailKey = null;
+    }
+
+    try {
+      const asset = await this.prisma.mediaAsset.create({
+        data: {
+          userId,
+          kind: 'VIDEO',
+          source: 'AI',
+          storageKey: key,
+          thumbnailKey,
+          mimeType: 'video/mp4',
+          bytes,
+          width: row.width,
+          height: row.height,
+          durationMs: row.durationMs,
+        },
+        select: { id: true },
+      });
+      this.logger.log(`Render ${row.id} entrou na galeria do usuario ${userId} como ${asset.id}`);
+      return asset.id;
+    } catch (error) {
+      await this.storage.delete(key).catch(() => undefined);
+      if (thumbnailKey) await this.storage.delete(thumbnailKey).catch(() => undefined);
+      throw error;
+    }
   }
 
   async publishReady(renderId: string): Promise<PublishOutcome> {

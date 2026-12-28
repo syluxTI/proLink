@@ -129,6 +129,44 @@
     }
   }
 
+  .avatar-wrap {
+    position: relative;
+    flex: 0 0 auto;
+  }
+
+  .avatar-btn {
+    display: block;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition: transform 0.45s cubic-bezier(0.22, 1.1, 0.36, 1);
+
+    &:hover {
+      transform: scale(1.04);
+    }
+
+    &:active {
+      transform: scale(0.95);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 4px;
+    }
+
+    .avatar {
+      display: block;
+
+      &.placeholder {
+        display: grid;
+      }
+    }
+  }
+
   .who {
     min-width: 0;
   }

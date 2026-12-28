@@ -2,6 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
 import type { GenerationStatus, MediaKind, MediaSource } from '../../generated/prisma/enums.js';
+import type { GalleryUsage } from '../gallery.usage.js';
 
 export class GalleryQueryDto {
   @ApiPropertyOptional({ enum: ['IMAGE', 'VIDEO'] })
@@ -38,6 +39,7 @@ export interface GalleryItemDto {
   hasThumbnail: boolean;
   generationId: string | null;
   generationStatus: GenerationStatus | null;
+  usedIn: GalleryUsage[];
 }
 
 export interface GalleryPageDto {
@@ -55,4 +57,10 @@ export interface GallerySignedDownloadDto {
   url: string;
   expiresInSeconds: number;
   fileName: string;
+}
+
+export interface GalleryRemovedDto {
+  id: string;
+  deletedAt: string;
+  unlinked: GalleryUsage[];
 }

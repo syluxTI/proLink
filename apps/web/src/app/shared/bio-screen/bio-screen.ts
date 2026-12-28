@@ -7,6 +7,7 @@ import type { PageBackground } from '../../core/api/trailer.types';
 import { BioBackground } from '../bio-background/bio-background';
 import { BrandTitle } from '../brand-title/brand-title';
 import { SocialDock } from '../social-dock/social-dock';
+import { AvatarMenu, type AvatarAction } from '../avatar-actions/avatar-actions';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { MotionService } from '../../core/motion/motion';
 import { PlatformTextService } from '../../core/platforms/platform-text';
@@ -31,7 +32,7 @@ export interface BioData {
 @Component({
   selector: 'app-bio-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PlatformIcon, MiniScreen, CdkDropList, CdkDrag, BioBackground, BrandTitle, SocialDock],
+  imports: [PlatformIcon, MiniScreen, CdkDropList, CdkDrag, BioBackground, BrandTitle, SocialDock, AvatarMenu],
   host: {
     '[class.editing]': 'editable()',
     '[class.bare]': 'bare()',
@@ -66,7 +67,26 @@ export interface BioData {
 
       <header class="profile" [class.under-hero]="heroImage() !== null">
         @if (heroImage() === null) {
-          @if (data().avatarUrl; as avatar) {
+          @if (editable()) {
+            <div class="avatar-wrap">
+              <button
+                type="button"
+                class="avatar-btn"
+                [attr.aria-expanded]="avatarMenuOpen()"
+                [attr.aria-label]="i18n.t('account.avatar.aria')"
+                (click)="avatarMenuOpen.set(!avatarMenuOpen())"
+              >
+                @if (data().avatarUrl; as avatar) {
+                  <img class="avatar" [src]="avatar" alt="" referrerpolicy="no-referrer" loading="lazy" />
+                } @else {
+                  <span class="avatar placeholder" aria-hidden="true">{{ initials() }}</span>
+                }
+              </button>
+              @if (avatarMenuOpen()) {
+                <app-avatar-menu (view)="pickAvatarAction('view')" (edit)="pickAvatarAction('edit')" (dismiss)="avatarMenuOpen.set(false)" />
+              }
+            </div>
+          } @else if (data().avatarUrl; as avatar) {
             <img class="avatar" [src]="avatar" [alt]="data().displayName" referrerpolicy="no-referrer" loading="lazy" />
           } @else {
             <div class="avatar placeholder">{{ initials() }}</div>
@@ -313,6 +333,13 @@ export class BioScreen {
   readonly slotPick = output<MediaSlot>();
   readonly layoutChange = output<PageLayout>();
   readonly iconsSaved = output<SavedSocialIcon[]>();
+  readonly avatarAction = output<AvatarAction>();
+  readonly avatarMenuOpen = signal(false);
+
+  pickAvatarAction(action: AvatarAction): void {
+    this.avatarMenuOpen.set(false);
+    this.avatarAction.emit(action);
+  }
 
   readonly opened = signal<PublicLink | null>(null);
   readonly origin = signal('50% 60%');
@@ -326,7 +353,7 @@ export class BioScreen {
   readonly savedIcons = computed<SavedSocialIcon[]>(() => this.data().socialIcons ?? []);
   readonly visibleSlots = computed<MediaSlot[]>(() => {
     const slots = this.slots();
-    if (this.editable()) return this.data().links.length > 0 ? slots : slots.filter((slot) => slotHasMedia(slot));
+    if (this.editable()) return slots;
     return slots.filter((slot) => slotHasMedia(slot) || this.slotLink(slot) !== null);
   });
   readonly icons = computed(

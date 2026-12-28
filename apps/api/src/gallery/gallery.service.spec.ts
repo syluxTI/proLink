@@ -31,8 +31,13 @@ describe('GalleryService', () => {
     mediaAsset: {
       findMany: ReturnType<typeof vi.fn>;
       findFirst: ReturnType<typeof vi.fn>;
-      updateMany: ReturnType<typeof vi.fn>;
+      deleteMany: ReturnType<typeof vi.fn>;
     };
+    profile: { findUnique: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
+    user: { updateMany: ReturnType<typeof vi.fn> };
+    link: { updateMany: ReturnType<typeof vi.fn> };
+    linkTrailer: { findMany: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
+    $transaction: ReturnType<typeof vi.fn>;
   };
   let storage: {
     driver: 'local' | 's3';
@@ -50,8 +55,13 @@ describe('GalleryService', () => {
       mediaAsset: {
         findMany: vi.fn(async () => []),
         findFirst: vi.fn(async () => null),
-        updateMany: vi.fn(async () => ({ count: 1 })),
+        deleteMany: vi.fn(async () => ({ count: 1 })),
       },
+      profile: { findUnique: vi.fn(async () => null), update: vi.fn(async () => ({})) },
+      user: { updateMany: vi.fn(async () => ({ count: 0 })) },
+      link: { updateMany: vi.fn(async () => ({ count: 0 })) },
+      linkTrailer: { findMany: vi.fn(async () => []), update: vi.fn(async () => ({})) },
+      $transaction: vi.fn(async (run: (tx: unknown) => Promise<unknown>) => run(prisma)),
     };
     storage = {
       driver: 'local',
@@ -137,7 +147,7 @@ describe('GalleryService', () => {
 
     const result = await service.download(OWNER, 'a');
     expect(result).toMatchObject({ mode: 'url', url: 'https://signed.example/a?sig=1', expiresInSeconds: 300 });
-    expect(storage.signedUrl).toHaveBeenCalledWith(`users/${OWNER}/image/a.webp`, 300);
+    expect(storage.signedUrl).toHaveBeenCalledWith(`users/${OWNER}/image/a.webp`, 300, 'a.webp');
     expect(storage.get).not.toHaveBeenCalled();
   });
 
@@ -145,21 +155,95 @@ describe('GalleryService', () => {
     prisma.mediaAsset.findFirst.mockResolvedValue(asset('a'));
     await service.download(OWNER, 'a');
     await service.list(OWNER, {});
-    expect(Object.keys(prisma)).toEqual(['mediaAsset']);
+    expect(Object.keys(prisma)).not.toContain('subscription');
   });
 
-  it('soft deletes only the caller own asset', async () => {
-    const result = await service.softDelete(OWNER, 'a');
-    const call = prisma.mediaAsset.updateMany.mock.calls[0]?.[0];
-    expect(call).toMatchObject({ where: { id: 'a', userId: OWNER, deletedAt: null } });
-    expect(call.data.deletedAt).toBeInstanceOf(Date);
-    expect(result.id).toBe('a');
-    expect(storage.delete).not.toHaveBeenCalled();
-  });
+  describe('usage and removal', () => {
+    const KEY = `users/${OWNER}/image/a.webp`;
+    const URL = `/api/uploads/${KEY}`;
+    const inUse = () => ({
+      id: 'profile-1',
+      avatarUrl: URL,
+      background: { style: 'IMAGE', colors: ['#000000'], imageUrl: URL, overlay: 0.2, angle: 160 },
+      layout: {
+        hero: { imageUrl: URL, scale: 1 },
+        slots: [
+          { id: 's1', platform: 'INSTAGRAM', source: 'IMAGE', mediaUrl: URL },
+          { id: 's2', platform: null, source: 'IMAGE', mediaUrl: '/api/uploads/other.webp' },
+        ],
+      },
+      user: { avatarUrl: null },
+      links: [{ coverUrl: URL, trailer: { script: { scenes: [{ kind: 'title', media: URL, mediaFit: 'cover' }] } } }],
+    });
 
-  it('404s the soft delete when nothing matched', async () => {
-    prisma.mediaAsset.updateMany.mockResolvedValue({ count: 0 });
-    await expect(service.softDelete(INTRUDER, 'a')).rejects.toThrow(/não encontrado/);
+    it('tells where on the page each asset is in use', async () => {
+      prisma.mediaAsset.findMany.mockResolvedValue([asset('a'), asset('b')]);
+      prisma.profile.findUnique.mockResolvedValue(inUse());
+      const page = await service.list(OWNER, {});
+      expect(page.items[0]?.usedIn).toEqual(['AVATAR', 'BACKGROUND', 'HERO', 'SLOT', 'COVER', 'TRAILER']);
+      expect(page.items[1]?.usedIn).toEqual([]);
+      expect(prisma.profile.findUnique.mock.calls[0]?.[0]).toMatchObject({ where: { userId: OWNER } });
+    });
+
+    it('deletes the row and both files of the caller own asset', async () => {
+      prisma.mediaAsset.findFirst.mockResolvedValue(asset('a'));
+      const result = await service.remove(OWNER, 'a');
+
+      expect(prisma.mediaAsset.findFirst.mock.calls[0]?.[0]).toMatchObject({ where: { id: 'a', userId: OWNER, deletedAt: null } });
+      expect(prisma.mediaAsset.deleteMany).toHaveBeenCalledWith({ where: { id: 'a', userId: OWNER } });
+      expect(storage.delete).toHaveBeenCalledWith(KEY);
+      expect(storage.delete).toHaveBeenCalledWith(`users/${OWNER}/image/a-thumb.webp`);
+      expect(result).toMatchObject({ id: 'a', unlinked: [] });
+    });
+
+    it('unlinks the asset from every place of the page before deleting it', async () => {
+      prisma.mediaAsset.findFirst.mockResolvedValue(asset('a'));
+      prisma.profile.findUnique.mockResolvedValue(inUse());
+      prisma.link.updateMany.mockResolvedValue({ count: 1 });
+      prisma.linkTrailer.findMany.mockResolvedValue([
+        { id: 't1', script: { scenes: [{ kind: 'title', media: URL, mediaFit: 'cover' }] } },
+        { id: 't2', script: { scenes: [{ kind: 'title', media: null, mediaFit: null }] } },
+      ]);
+
+      const result = await service.remove(OWNER, 'a');
+
+      expect(result.unlinked.sort()).toEqual(['AVATAR', 'BACKGROUND', 'COVER', 'HERO', 'SLOT', 'TRAILER']);
+      const data = prisma.profile.update.mock.calls[0]?.[0].data;
+      expect(data.avatarUrl).toBeNull();
+      expect(data.background).toMatchObject({ style: 'AURORA', imageUrl: null, colors: ['#000000'] });
+      expect(data.layout.hero.imageUrl).toBeNull();
+      expect(data.layout.slots.map((slot: { mediaUrl: string | null }) => slot.mediaUrl)).toEqual([null, '/api/uploads/other.webp']);
+      expect(prisma.link.updateMany).toHaveBeenCalledWith({
+        where: { profileId: 'profile-1', coverUrl: { contains: KEY } },
+        data: { coverUrl: null, coverType: 'IMAGE', coverMuted: true },
+      });
+      expect(prisma.user.updateMany.mock.calls[0]?.[0]).toMatchObject({ where: { id: OWNER, avatarUrl: { contains: KEY } } });
+      expect(prisma.linkTrailer.update).toHaveBeenCalledTimes(1);
+      expect(prisma.linkTrailer.update.mock.calls[0]?.[0]).toMatchObject({
+        where: { id: 't1' },
+        data: { script: { scenes: [{ kind: 'title', media: null, mediaFit: null }] } },
+      });
+    });
+
+    it('404s the removal of an asset owned by somebody else and touches nothing', async () => {
+      prisma.mediaAsset.findFirst.mockResolvedValue(null);
+      await expect(service.remove(INTRUDER, 'a')).rejects.toThrow(/não encontrado/);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(storage.delete).not.toHaveBeenCalled();
+    });
+
+    it('keeps the files when the row was not deleted', async () => {
+      prisma.mediaAsset.findFirst.mockResolvedValue(asset('a'));
+      prisma.mediaAsset.deleteMany.mockResolvedValue({ count: 0 });
+      await expect(service.remove(OWNER, 'a')).rejects.toThrow(/não encontrado/);
+      expect(storage.delete).not.toHaveBeenCalled();
+    });
+
+    it('still answers when the storage cleanup fails', async () => {
+      prisma.mediaAsset.findFirst.mockResolvedValue(asset('a'));
+      storage.delete.mockRejectedValue(new Error('bucket offline'));
+      await expect(service.remove(OWNER, 'a')).resolves.toMatchObject({ id: 'a' });
+    });
   });
 
   it('has no thumbnail url for a video without a poster', async () => {

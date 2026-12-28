@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Flip } from 'gsap/Flip';
@@ -24,8 +24,9 @@ export class MotionService {
   private readonly dark = signal(false);
   private readonly compactSignal = signal(false);
   private readonly coarse = signal(false);
+  private readonly forced = signal(false);
 
-  readonly reducedMotion = this.reduced.asReadonly();
+  readonly reducedMotion = computed(() => this.reduced() && !this.forced());
   readonly finePointer = this.fine.asReadonly();
   readonly prefersDark = this.dark.asReadonly();
   readonly compact = this.compactSignal.asReadonly();
@@ -63,6 +64,11 @@ export class MotionService {
   get smoother(): typeof ScrollSmoother {
     ensureGsap();
     return ScrollSmoother;
+  }
+
+  forceMotion(on: boolean): void {
+    this.forced.set(on);
+    this.document.documentElement.classList.toggle('force-motion', on);
   }
 
   refresh(): void {
