@@ -1,10 +1,13 @@
-import { Controller, Delete, Get, HttpCode, HttpStatus, NotFoundException, Res } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, NotFoundException, Post, Res } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { CurrentUser, type AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TokenService } from '../auth/token.service.js';
 import { BillingService } from '../billing/billing.service.js';
+import { RecordLocationDto } from './dto/record-location.dto.js';
+import { UserLocationsService } from './user-locations.service.js';
 
 @ApiTags('users')
 @ApiBearerAuth()
@@ -14,6 +17,7 @@ export class UsersController {
     private readonly prisma: PrismaService,
     private readonly tokens: TokenService,
     private readonly billing: BillingService,
+    private readonly locations: UserLocationsService,
   ) {}
 
   @Get()
@@ -44,6 +48,14 @@ export class UsersController {
     };
   }
 
+  @Throttle({ default: { limit: 12, ttl: 60_000 } })
+  @Post('locations')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Append the location the signed-in user shared from the browser to the account history' })
+  recordLocation(@CurrentUser() current: AuthenticatedUser, @Body() dto: RecordLocationDto) {
+    return this.locations.record(current.id, dto);
+  }
+
   @Delete()
   @HttpCode(HttpStatus.NO_CONTENT)
   async deleteAccount(@CurrentUser() current: AuthenticatedUser, @Res({ passthrough: true }) res: Response) {
@@ -52,7 +64,7 @@ export class UsersController {
       await tx.identity.deleteMany({ where: { userId: current.id } });
       await tx.user.update({
         where: { id: current.id },
-        data: { deletedAt: new Date(), email: `deleted+${current.id}@loopgate.invalid`, name: null, avatarUrl: null },
+        data: { deletedAt: new Date(), email: `deleted+${current.id}@loopgate.invalid`, name: null, avatarUrl: null, locations: [] },
       });
     });
     await this.tokens.revokeAllForUser(current.id);

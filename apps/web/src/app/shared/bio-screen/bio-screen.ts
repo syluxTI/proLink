@@ -326,7 +326,7 @@ export class BioScreen {
   readonly savedIcons = computed<SavedSocialIcon[]>(() => this.data().socialIcons ?? []);
   readonly visibleSlots = computed<MediaSlot[]>(() => {
     const slots = this.slots();
-    if (this.editable()) return slots;
+    if (this.editable()) return this.data().links.length > 0 ? slots : slots.filter((slot) => slotHasMedia(slot));
     return slots.filter((slot) => slotHasMedia(slot) || this.slotLink(slot) !== null);
   });
   readonly icons = computed(

@@ -77,7 +77,7 @@ export const COUNTRY_BY_LANGUAGE: Record<string, string> = {
   he: 'IL',
 };
 
-const COPY_FALLBACK: Record<string, string> = {
+export const COPY_FALLBACK: Record<string, string> = {
   pt: 'Tudo o que importa sobre mim em um link só.',
   en: 'Everything that matters about me in a single link.',
   es: 'Todo lo que importa sobre mí en un solo enlace.',
@@ -135,6 +135,7 @@ export interface LaunchContext {
   accountId?: string;
   metaVideoId?: string | null;
   interestIds?: string[];
+  adCopy?: string | null;
 }
 
 export interface MetaLaunchPlan {
@@ -170,14 +171,20 @@ export function campaignLabel(campaign: CampaignBriefing, channel: AdChannel): s
   return `LoopGate ${campaign.id.slice(0, 8)} ${channel}`.slice(0, 100);
 }
 
-export function adCopyOf(campaign: CampaignBriefing): string {
+export function fallbackAdCopy(language: string | null | undefined): string {
+  const base = (language ?? 'pt').trim().toLowerCase().split(/[-_]/)[0] ?? 'pt';
+  return COPY_FALLBACK[base] ?? COPY_FALLBACK['pt']!;
+}
+
+export function adCopyOf(campaign: CampaignBriefing, generated: string | null = null): string {
   const written = campaign.adCopy?.trim() ?? '';
   if (written.length > 0) return written;
   if (!campaign.aiCopyAllowed) {
     throw new LaunchPreconditionError('A campanha não tem texto de anúncio e não autorizou a LoopGate IA a escrever um.');
   }
-  const language = campaign.language ?? 'pt';
-  return COPY_FALLBACK[language] ?? COPY_FALLBACK['pt'];
+  const ai = generated?.trim() ?? '';
+  if (ai.length > 0) return ai;
+  return fallbackAdCopy(campaign.language);
 }
 
 export function trackingTags(campaign: CampaignBriefing, channel: ChannelBriefing): string {
@@ -241,7 +248,7 @@ export function planMeta(context: LaunchContext): MetaLaunchPlan {
   const { startsAt, endsAt, timezone } = windowOf(campaign);
   const name = campaignLabel(campaign, channel.channel);
   const tags = trackingTags(campaign, channel);
-  const message = adCopyOf(campaign);
+  const message = adCopyOf(campaign, context.adCopy ?? null);
   const link = taggedUrl(context.destinationUrl, tags);
 
   return {

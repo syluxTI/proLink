@@ -104,6 +104,12 @@
   cursor: grab;
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.topbar h2 {
+  cursor: inherit;
 }
 
 .topbar:active {

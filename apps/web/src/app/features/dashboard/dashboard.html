@@ -597,11 +597,6 @@
       }
     </ul>
     }
-
-    <app-layout-studio sections="icons" [layout]="layout()" [background]="background()" [accent]="accentColor()"
-      [links]="preview().links" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
-      [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
-      (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
   </section>
 </ng-template>
 

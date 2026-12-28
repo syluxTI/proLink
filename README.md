@@ -224,6 +224,32 @@ Ao mexer na zona do domínio, lembre que o LoopGate vive só no subdomínio.
   então ela não veicula. A ação de conversão vive na MCC `562-819-3164`; quando a conta sair do
   rascunho, precisa ser apontada para o rastreamento de conversões do gerente.
 
+### Câmbio para exibição de preços
+
+Todo preço é fixado e cobrado em **reais**, por Pix. Quando a interface está em outro idioma, o front converte
+os valores para a moeda de exibição do locale (`displayCurrency` em `apps/web/src/app/core/i18n/locales.ts`)
+usando o **dólar como pivô**: real para dólar, dólar para a moeda local. As cotações vêm de
+`GET /api/fx` (`apps/api/src/fx/`), que consulta o provedor configurado uma vez a cada 12 horas e guarda em
+memória; se o provedor falhar, serve a última cotação boa marcada como `stale` e, sem nenhuma, uma tabela
+estática de fallback. O front prefixa valores convertidos com `≈`, mostra o aviso `price.converted` nas
+telas de planos e cobrança e mantém o valor exato em reais nas instruções de Pix
+(`formatTransactionCurrency`). O campo de orçamento do assistente de campanha aceita o valor na moeda
+local e grava em centavos de real.
+
+| Variável               | O que é                                                                          |
+| ---------------------- | -------------------------------------------------------------------------------- |
+| `FX_PROVIDER_URL`      | URL que devolve cotações contra o dólar (padrão `https://open.er-api.com/v6/latest/USD`); `off` desliga e usa só o fallback |
+| `FX_CACHE_TTL_MINUTES` | Validade da cotação em memória, em minutos (padrão 720, mínimo 5)                |
+
+### Texto do anúncio por IA
+
+Quando a campanha não tem `adCopy` e o anunciante marcou `aiCopyAllowed`, o lançador pede ao
+`CampaignCopyService` (`apps/api/src/campaigns/launcher/campaign-copy.service.ts`) uma linha de até 150
+caracteres escrita pelo Claude a partir do perfil e do briefing, validada contra os termos proibidos das
+plataformas e gravada em `Campaign.aiAdCopy` para reuso nas tentativas seguintes. Sem `ANTHROPIC_API_KEY`, ou
+se o modelo não entregar uma linha válida em duas tentativas, cai no texto padrão por idioma. O anunciante
+não é avisado desse texto nem dos ajustes de duração do trailer; os Termos de uso dizem isso expressamente.
+
 ### Armazenamento de arquivos
 
 Os uploads de produção vão para o **Cloudflare R2** desde 24/12/2026. O volume do Railway ainda

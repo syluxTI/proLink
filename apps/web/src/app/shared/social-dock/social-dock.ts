@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { Platform } from '../../core/api/api.types';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -65,7 +65,7 @@ interface IconDraft {
           [attr.aria-expanded]="open()"
           [attr.aria-label]="t(open() ? 'common.close' : 'layout.icons.add')"
           [title]="t(open() ? 'common.close' : 'layout.icons.add')"
-          (animationend)="splash.set(false)"
+          (animationend)="onAddSettled()"
           (click)="togglePicker($event)"
         >
           <span class="dock-add-mark" aria-hidden="true">
@@ -183,6 +183,7 @@ export class SocialDock {
   private readonly errors = inject(ApiErrorService);
   private readonly toast = inject(ToastService);
   private readonly popRef = viewChild<ElementRef<HTMLElement>>('pop');
+  private readonly destroyRef = inject(DestroyRef);
   readonly platformText = inject(PlatformTextService);
   readonly i18n = inject(I18nService);
   readonly t = this.i18n.t;
@@ -197,7 +198,14 @@ export class SocialDock {
   readonly popX = signal(0);
   readonly popY = signal(0);
   readonly popAbove = signal(false);
-  private anchor: DOMRect | null = null;
+  private anchorEl: HTMLElement | null = null;
+  private watching = false;
+  private sizeWatcher: ResizeObserver | null = null;
+  private readonly onViewportChange = (): void => this.placePop();
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.unwatchViewport());
+  }
 
   readonly draftMeta = computed<PlatformMeta>(() => platformMeta(this.draft()?.platform ?? 'CUSTOM'));
   readonly wantsHandle = computed(() => {
@@ -242,6 +250,11 @@ export class SocialDock {
 
   placeholderFor(platform: Platform): string {
     return platformMeta(platform).urlTemplate?.replace('{handle}', 'usuario') ?? 'https://';
+  }
+
+  onAddSettled(): void {
+    this.splash.set(false);
+    if (this.open()) this.placePop();
   }
 
   togglePicker(event: MouseEvent): void {
@@ -319,6 +332,7 @@ export class SocialDock {
   closePop(): void {
     this.draft.set(null);
     this.open.set(false);
+    this.unwatchViewport();
     const pop = this.popRef()?.nativeElement;
     try {
       if (pop?.matches(':popover-open')) pop.hidePopover();
@@ -330,7 +344,12 @@ export class SocialDock {
   onPopToggle(event: Event): void {
     const opened = (event as ToggleEvent).newState === 'open';
     this.open.set(opened);
-    if (!opened) this.draft.set(null);
+    if (opened) {
+      this.placePop();
+      return;
+    }
+    this.draft.set(null);
+    this.unwatchViewport();
   }
 
   private buildUrl(platform: Platform, handle: string): string {
@@ -357,16 +376,18 @@ export class SocialDock {
   private anchorPop(event: MouseEvent): void {
     const target = event.currentTarget as HTMLElement | null;
     if (!target) return;
-    this.anchor = target.getBoundingClientRect();
+    this.anchorEl = target;
     this.placePop();
   }
 
   private placePop(): void {
-    const anchor = this.anchor;
+    const anchorEl = this.anchorEl;
     const view = this.document.defaultView;
-    if (!anchor || !view) return;
+    if (!anchorEl || !anchorEl.isConnected || !view) return;
     const pop = this.popRef()?.nativeElement;
-    const lugar = placeAbove(anchor, pop?.offsetWidth || POP_W, pop?.offsetHeight || POP_H, view.innerWidth, view.innerHeight);
+    const width = Math.min(pop?.offsetWidth || POP_W, Math.max(0, view.innerWidth - 24));
+    const height = pop?.offsetHeight || POP_H;
+    const lugar = placeAbove(anchorEl.getBoundingClientRect(), width, height, view.innerWidth, view.innerHeight);
     this.popAbove.set(lugar.above);
     this.popX.set(lugar.x);
     this.popY.set(lugar.y);
@@ -374,11 +395,33 @@ export class SocialDock {
 
   private showPop(): void {
     const pop = this.popRef()?.nativeElement;
+    this.watchViewport();
     try {
       if (pop && !pop.matches(':popover-open')) pop.showPopover();
     } catch {
       return;
     }
     this.document.defaultView?.requestAnimationFrame(() => this.placePop());
+  }
+
+  private watchViewport(): void {
+    const view = this.document.defaultView;
+    if (this.watching || !view) return;
+    this.watching = true;
+    view.addEventListener('resize', this.onViewportChange);
+    const pop = this.popRef()?.nativeElement;
+    if (pop && typeof view.ResizeObserver === 'function') {
+      this.sizeWatcher = new view.ResizeObserver(this.onViewportChange);
+      this.sizeWatcher.observe(pop);
+    }
+  }
+
+  private unwatchViewport(): void {
+    if (!this.watching) return;
+    this.watching = false;
+    const view = this.document.defaultView;
+    view?.removeEventListener('resize', this.onViewportChange);
+    this.sizeWatcher?.disconnect();
+    this.sizeWatcher = null;
   }
 }

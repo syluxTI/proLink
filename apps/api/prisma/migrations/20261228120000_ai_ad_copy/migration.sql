@@ -1,0 +1,3 @@
+ALTER TABLE "Campaign" ADD COLUMN "aiAdCopy" TEXT,
+ADD COLUMN "aiAdCopyModel" TEXT,
+ADD COLUMN "aiAdCopyAt" TIMESTAMP(3);

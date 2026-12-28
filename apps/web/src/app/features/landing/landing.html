@@ -144,7 +144,11 @@
 <footer class="footer container">
   <app-logo class="footer-logo" [height]="24" />
   <nav class="footer-links" [attr.aria-label]="t('nav.institutional')">
-    <a [routerLink]="urls.plans()">{{ t('nav.plans') }}</a>
+    @if (auth.isAuthenticated()) {
+      <a [routerLink]="urls.billing()">{{ t('nav.subscription') }}</a>
+    } @else {
+      <a [routerLink]="urls.plans()">{{ t('nav.plans') }}</a>
+    }
     <a [routerLink]="urls.privacy()">{{ t('nav.privacy') }}</a>
     <a [routerLink]="urls.terms()">{{ t('nav.terms') }}</a>
   </nav>

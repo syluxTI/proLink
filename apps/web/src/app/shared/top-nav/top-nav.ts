@@ -26,7 +26,11 @@ import { SettingsSheet } from '../settings-sheet/settings-sheet';
           </a>
           <nav class="actions">
             <ng-content />
-            @if (!onPlans()) {
+            @if (auth.isAuthenticated()) {
+              @if (!onBilling()) {
+                <a [routerLink]="urls.billing()" class="btn btn-ghost btn-sm nav-plans">{{ i18n.t('nav.subscription') }}</a>
+              }
+            } @else if (!onPlans()) {
               <a [routerLink]="urls.plans()" class="btn btn-ghost btn-sm nav-plans">{{ i18n.t('nav.plans') }}</a>
             }
             @if (auth.isAuthenticated()) {
@@ -302,7 +306,8 @@ export class TopNav {
     { initialValue: this.router.url },
   );
   readonly onDashboard = computed(() => this.url().startsWith('/app'));
-  readonly onPlans = computed(() => this.url().startsWith('/planos'));
+  readonly onPlans = computed(() => this.url().startsWith(this.urls.plans()));
+  readonly onBilling = computed(() => this.url().startsWith(this.urls.billing()));
   readonly onAdmin = computed(() => this.url().startsWith(this.urls.admin()));
   readonly isAdmin = computed(() => this.auth.user()?.role === 'ADMIN');
 

@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { GeoService } from './geo.service';
+import { FxService } from './fx.service';
 import { browserLanguages, resolveLocale, type LocaleDecision, type LocaleSource } from './locale-resolver';
 import { loadMessages } from './messages';
 import { BASE_MESSAGES, type MessageCatalog, type MessageKey } from './messages/pt-BR';
@@ -31,6 +32,7 @@ const REGION_WAIT_MS = 1_200;
 export class I18nService {
   private readonly document = inject(DOCUMENT);
   private readonly geo = inject(GeoService);
+  private readonly fx = inject(FxService);
   private readonly view = this.document.defaultView;
 
   private readonly catalogs = new Map<LocaleCode, MessageCatalog>([[BASE_LOCALE, BASE_MESSAGES]]);
@@ -48,6 +50,9 @@ export class I18nService {
   readonly definition = computed<LocaleDefinition>(() => LOCALES[this.active()]);
   readonly dir = computed(() => this.definition().dir);
   readonly isRtl = computed(() => this.definition().dir === 'rtl');
+  readonly displayCurrency = computed(() => this.definition().displayCurrency);
+  readonly convertsCurrency = computed(() => this.displayCurrency() !== TRANSACTION_CURRENCY && this.fx.rateFor(this.displayCurrency()) !== null && this.fx.rateFor(TRANSACTION_CURRENCY) !== null);
+  readonly fxStale = computed(() => this.fx.rates()?.stale ?? false);
   readonly available = LOCALE_CODES.map((code) => LOCALES[code]);
   readonly detection = computed(() => {
     const snapshot = this.geo.snapshot();
@@ -74,6 +79,7 @@ export class I18nService {
   }
 
   async init(): Promise<void> {
+    void this.fx.resolve();
     const stored = this.manual();
     const query = this.queryLocale();
     if (!stored && !query) await this.waitForRegion();
@@ -118,8 +124,34 @@ export class I18nService {
     return this.numberFormat(options).format(value);
   }
 
-  formatCurrency(cents: number, currency: string = TRANSACTION_CURRENCY): string {
-    return this.numberFormat({ style: 'currency', currency, currencyDisplay: 'symbol' }).format(cents / 100);
+  formatCurrency(cents: number, currency?: string): string {
+    if (currency) return this.currencyFormat(currency).format(cents / 100);
+    if (!this.convertsCurrency()) return this.currencyFormat(TRANSACTION_CURRENCY).format(cents / 100);
+    return `\u2248\u00a0${this.currencyFormat(this.displayCurrency()).format(this.toDisplayAmount(cents))}`;
+  }
+
+  formatTransactionCurrency(cents: number): string {
+    return this.currencyFormat(TRANSACTION_CURRENCY).format(cents / 100);
+  }
+
+  formatLocalEstimate(cents: number): string | null {
+    if (!this.convertsCurrency()) return null;
+    return this.currencyFormat(this.displayCurrency()).format(this.toDisplayAmount(cents));
+  }
+
+  toDisplayAmount(cents: number): number {
+    if (!this.convertsCurrency()) return cents / 100;
+    return this.fx.convert(cents / 100, TRANSACTION_CURRENCY, this.displayCurrency());
+  }
+
+  toTransactionCents(displayAmount: number): number {
+    if (!Number.isFinite(displayAmount) || displayAmount <= 0) return 0;
+    if (!this.convertsCurrency()) return Math.round(displayAmount * 100);
+    return Math.round(this.fx.convert(displayAmount, this.displayCurrency(), TRANSACTION_CURRENCY) * 100);
+  }
+
+  private currencyFormat(currency: string): Intl.NumberFormat {
+    return this.numberFormat({ style: 'currency', currency, currencyDisplay: 'symbol' });
   }
 
   formatPercent(ratio: number, fractionDigits = 0): string {

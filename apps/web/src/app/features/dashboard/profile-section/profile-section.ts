@@ -69,10 +69,22 @@ function estimatedReach(cents: number): number {
             </div>
             @if (trialing()) {
               <div class="trial-track" [style.--pos]="trialProgress() + '%'">
-                <span class="trial-tip" [class.start]="tipAnchor() === 'start'" [class.end]="tipAnchor() === 'end'">{{
-                  t('account.trialTip', { count: daysLeft() })
-                }}</span>
-                <div class="bar trial" aria-hidden="true"><i [style.width.%]="trialProgress()"></i></div>
+                <span class="trial-tip" aria-hidden="true" [class.start]="tipAnchor() === 'start'" [class.end]="tipAnchor() === 'end'">
+                  <strong>{{ trialDayLabel() }}</strong>
+                  <small>{{ t('account.trialTip', { count: daysLeft() }) }}</small>
+                </span>
+                <div
+                  class="bar trial"
+                  role="progressbar"
+                  [attr.aria-label]="t('account.trial')"
+                  aria-valuemin="1"
+                  [attr.aria-valuemax]="trialDays()"
+                  [attr.aria-valuenow]="trialDay()"
+                  [attr.aria-valuetext]="trialDayLabel() + ' · ' + t('account.trialTip', { count: daysLeft() })"
+                >
+                  <i [style.width.%]="trialProgress()"></i>
+                </div>
+                <b class="trial-knob" aria-hidden="true"></b>
               </div>
               <p class="micro soft">
                 {{ t('account.trialRemaining', { count: daysLeft(), date: i18n.formatDate(periodEnd(), 'medium') }) }}
@@ -494,6 +506,13 @@ export class ProfileSection {
     const elapsed = Math.max(0, total - this.daysLeft());
     return Math.min(100, Math.max(0, (elapsed / total) * 100));
   });
+
+  readonly trialDay = computed(() => {
+    const total = Math.max(1, this.trialDays());
+    return Math.min(total, Math.max(1, total - this.daysLeft() + 1));
+  });
+
+  readonly trialDayLabel = computed(() => this.t('account.trialDay', { day: this.trialDay(), total: Math.max(1, this.trialDays()) }));
 
   readonly creditCents = computed(() => this.referral()?.creditCents ?? 0);
   readonly creditLabel = computed(() => this.i18n.formatCurrency(this.creditCents()));

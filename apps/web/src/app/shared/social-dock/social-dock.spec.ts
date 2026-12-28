@@ -73,6 +73,32 @@ function press(fixture: ComponentFixture<SocialDock>, selector: string): void {
   fixture.detectChanges();
 }
 
+function rectAt(top: number, left: number, size = 46): DOMRect {
+  return {
+    top,
+    bottom: top + size,
+    left,
+    right: left + size,
+    width: size,
+    height: size,
+    x: left,
+    y: top,
+    toJSON: () => ({}),
+  } as DOMRect;
+}
+
+function anchorAdd(fixture: ComponentFixture<SocialDock>, rect: DOMRect): HTMLElement {
+  const add = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.dock-add');
+  if (!add) throw new Error('nao achei .dock-add');
+  add.getBoundingClientRect = () => rect;
+  return add;
+}
+
+const POP_GAP = 9;
+const POP_MARGIN = 12;
+const FALLBACK_W = 272;
+const FALLBACK_H = 240;
+
 describe('dock de redes grava direto na api', () => {
   it('mostra o botao mais mesmo sem nenhuma rede', () => {
     const fixture = build();
@@ -282,5 +308,104 @@ describe('dock de redes grava direto na api', () => {
     }));
     const fixture = build(six);
     expect((fixture.nativeElement as HTMLElement).querySelector('.dock-add')).toBeNull();
+  });
+});
+
+describe('posicao do popover em relacao ao botao', () => {
+  const innerHeight = window.innerHeight;
+  const innerWidth = window.innerWidth;
+
+  afterEach(() => {
+    window.innerHeight = innerHeight;
+    window.innerWidth = innerWidth;
+  });
+
+  it('abre colado abaixo do botao quando ha espaco na tela', () => {
+    window.innerHeight = 768;
+    window.innerWidth = 1024;
+    const fixture = build();
+    const rect = rectAt(40, 400);
+    anchorAdd(fixture, rect);
+    press(fixture, '.dock-add');
+
+    expect(fixture.componentInstance.popAbove()).toBe(false);
+    expect(fixture.componentInstance.popY()).toBe(rect.bottom + POP_GAP);
+    expect(fixture.componentInstance.popX()).toBe(Math.round(rect.left + rect.width / 2));
+  });
+
+  it('abre colado acima do botao quando nao cabe abaixo', () => {
+    window.innerHeight = 768;
+    window.innerWidth = 1024;
+    const fixture = build();
+    const rect = rectAt(600, 400);
+    anchorAdd(fixture, rect);
+    press(fixture, '.dock-add');
+
+    expect(fixture.componentInstance.popAbove()).toBe(true);
+    expect(fixture.componentInstance.popY()).toBe(rect.top - POP_GAP - FALLBACK_H);
+  });
+
+  it('sem espaco em nenhum lado fica do lado com mais espaco', () => {
+    window.innerHeight = 400;
+    window.innerWidth = 1024;
+    const fixture = build();
+
+    anchorAdd(fixture, rectAt(250, 400));
+    press(fixture, '.dock-add');
+    expect(fixture.componentInstance.popAbove()).toBe(true);
+    fixture.componentInstance.closePop();
+
+    anchorAdd(fixture, rectAt(100, 400));
+    press(fixture, '.dock-add');
+    expect(fixture.componentInstance.popAbove()).toBe(false);
+  });
+
+  it('fica parado ao rolar e so recalcula ao redimensionar', () => {
+    window.innerHeight = 768;
+    window.innerWidth = 1024;
+    const fixture = build();
+    const add = anchorAdd(fixture, rectAt(40, 400));
+    press(fixture, '.dock-add');
+    expect(fixture.componentInstance.popAbove()).toBe(false);
+    const before = fixture.componentInstance.popY();
+
+    add.getBoundingClientRect = () => rectAt(650, 400);
+    document.documentElement.dispatchEvent(new Event('scroll', { bubbles: true }));
+    expect(fixture.componentInstance.popAbove()).toBe(false);
+    expect(fixture.componentInstance.popY()).toBe(before);
+
+    window.innerHeight = 2000;
+    window.dispatchEvent(new Event('resize'));
+    expect(fixture.componentInstance.popAbove()).toBe(false);
+    expect(fixture.componentInstance.popY()).toBe(650 + 46 + POP_GAP);
+  });
+
+  it('para de acompanhar a tela depois de fechar', () => {
+    window.innerHeight = 768;
+    window.innerWidth = 1024;
+    const fixture = build();
+    const add = anchorAdd(fixture, rectAt(40, 400));
+    press(fixture, '.dock-add');
+    fixture.componentInstance.closePop();
+    const before = fixture.componentInstance.popY();
+
+    add.getBoundingClientRect = () => rectAt(650, 400);
+    window.dispatchEvent(new Event('resize'));
+    expect(fixture.componentInstance.popY()).toBe(before);
+  });
+
+  it('nao deixa o popover cortar nas laterais', () => {
+    window.innerHeight = 768;
+    window.innerWidth = 360;
+    const fixture = build();
+
+    anchorAdd(fixture, rectAt(40, 0));
+    press(fixture, '.dock-add');
+    expect(fixture.componentInstance.popX() - FALLBACK_W / 2).toBeGreaterThanOrEqual(POP_MARGIN);
+    fixture.componentInstance.closePop();
+
+    anchorAdd(fixture, rectAt(40, 314));
+    press(fixture, '.dock-add');
+    expect(fixture.componentInstance.popX() + FALLBACK_W / 2).toBeLessThanOrEqual(360 - POP_MARGIN);
   });
 });

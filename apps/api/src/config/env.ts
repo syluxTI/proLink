@@ -1,5 +1,6 @@
 const MAX_MATCH_WINDOW_MINUTES = 5;
 const DEFAULT_GEOIP_URL = 'https://ipwho.is/{ip}';
+const DEFAULT_FX_URL = 'https://open.er-api.com/v6/latest/USD';
 const DISABLED = ['off', 'none', 'false', '0'];
 const STORAGE_DRIVERS = ['disk', 'local', 's3'];
 const S3_URL_STYLES = ['virtual-host', 'virtual', 'path'];
@@ -40,6 +41,7 @@ export interface AppEnv {
   ga4: { measurementId?: string; apiSecret?: string; enabled: boolean };
   pix: { key?: string; receiver?: string; bank: string; city: string; postalCode?: string };
   geo: { providerUrl?: string; providerToken?: string; cacheTtlMinutes: number };
+  fx: { providerUrl?: string; cacheTtlMinutes: number };
   referral: { rewardCents: number; rewardPlan: 'MONTHLY' };
   trafficReachPerBrl: number;
   trafficMediaSharePercent: number;
@@ -129,6 +131,20 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
   if (isProd && !googleClientId) {
     throw new Error('GOOGLE_CLIENT_ID must be configured in production');
   }
+  const fxSetting = raw.FX_PROVIDER_URL?.trim() || DEFAULT_FX_URL;
+  const fxProviderUrl = DISABLED.includes(fxSetting.toLowerCase()) ? undefined : fxSetting;
+  if (fxProviderUrl) {
+    let parsedFx: URL;
+    try {
+      parsedFx = new URL(fxProviderUrl);
+    } catch {
+      throw new Error('FX_PROVIDER_URL must be a valid URL');
+    }
+    if (nodeEnv === 'production' && parsedFx.protocol !== 'https:') {
+      throw new Error('FX_PROVIDER_URL must use https in production');
+    }
+  }
+
   const geoSetting = raw.GEOIP_URL?.trim() || DEFAULT_GEOIP_URL;
   const geoProviderUrl = DISABLED.includes(geoSetting.toLowerCase()) ? undefined : geoSetting;
   if (geoProviderUrl) {
@@ -238,6 +254,10 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
       providerUrl: geoProviderUrl,
       providerToken: raw.GEOIP_TOKEN?.trim() || undefined,
       cacheTtlMinutes: int(raw, 'GEOIP_CACHE_TTL_MINUTES', 720),
+    },
+    fx: {
+      providerUrl: fxProviderUrl,
+      cacheTtlMinutes: Math.max(5, int(raw, 'FX_CACHE_TTL_MINUTES', 720)),
     },
     referral: { rewardCents: int(raw, 'REFERRAL_REWARD_CENTS', 2000), rewardPlan: 'MONTHLY' },
     trafficReachPerBrl: int(raw, 'TRAFFIC_REACH_PER_BRL', 150),

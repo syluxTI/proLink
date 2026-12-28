@@ -17,6 +17,7 @@ import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
 const STACK_SCALE = 0.93;
 const STACK_LIFT = -14;
 const UNSTACK_MS = 280;
+const TOUCH_GUARDED = 'input, select, textarea, canvas, [contenteditable="true"], [role="slider"], [popover], app-image-cropper, app-image-picker';
 
 function bareUrl(value: string): string {
   return value.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '');
@@ -59,10 +60,12 @@ export interface LinkEditorResult {
     @if (!link()) {
       <div class="layer">
         <div class="sheet picker" [class.stacked]="stacked()" role="dialog" aria-modal="true" [attr.aria-label]="t('linkEditor.aria.add')" [attr.inert]="stacked() ? '' : null">
-          <header class="handle" (pointerdown)="handleDown($event)" (pointermove)="handleMove($event)" (pointerup)="handleUp($event)" (pointercancel)="handleUp($event)">
-            <span class="grabber" aria-hidden="true"></span>
-          </header>
-          <h2>{{ t('linkEditor.chooseTitle') }}</h2>
+          <div class="topbar" (pointerdown)="handleDown($event)" (pointermove)="handleMove($event)" (pointerup)="handleUp($event)" (pointercancel)="handleUp($event)">
+            <header class="handle">
+              <span class="grabber" aria-hidden="true"></span>
+            </header>
+            <h2>{{ t('linkEditor.chooseTitle') }}</h2>
+          </div>
           <div class="platform-grid">
             @for (item of platforms; track item.key) {
               <button type="button" class="platform" (click)="choose(item.key)">
@@ -239,6 +242,54 @@ export class LinkEditor {
     this.drag.up(event);
   }
 
+  private touchOrigin: { x: number; y: number; free: boolean } | null = null;
+
+  private atScrollTop(target: Element, sheet: HTMLElement): boolean {
+    let node: Element | null = target;
+    while (node) {
+      if (node.scrollTop > 0) return false;
+      if (node === sheet) break;
+      node = node.parentElement;
+    }
+    return true;
+  }
+
+  touchStart(event: TouchEvent): void {
+    const touch = event.touches[0];
+    const target = event.target as Element | null;
+    if (!touch || event.touches.length > 1 || !target) {
+      this.touchOrigin = null;
+      return;
+    }
+    const sheet = this.topSheet();
+    const guard = target.closest(TOUCH_GUARDED);
+    const guarded = Boolean(guard && sheet && sheet.contains(guard));
+    const free = Boolean(sheet && sheet.contains(target) && !guarded && this.atScrollTop(target, sheet));
+    this.touchOrigin = { x: touch.clientX, y: touch.clientY, free };
+  }
+
+  touchMove(event: TouchEvent): void {
+    if (!event.cancelable) return;
+    if (this.drag.dragging) {
+      event.preventDefault();
+      return;
+    }
+    const origin = this.touchOrigin;
+    const touch = event.touches[0];
+    if (!origin || !touch) return;
+    const dy = touch.clientY - origin.y;
+    const dx = touch.clientX - origin.x;
+    if (dy <= 0 || dy < Math.abs(dx)) {
+      this.touchOrigin = null;
+      return;
+    }
+    if (origin.free) event.preventDefault();
+  }
+
+  touchEnd(): void {
+    this.touchOrigin = null;
+  }
+
   tapClose(): void {
     if (this.drag.swallowedClick()) return;
     this.closeTop();
@@ -296,7 +347,21 @@ export class LinkEditor {
 
   constructor() {
     this.scrollLock.lock();
-    inject(DestroyRef).onDestroy(() => this.scrollLock.unlock());
+    const root = this.host.nativeElement;
+    const onTouchStart = (event: TouchEvent): void => this.touchStart(event);
+    const onTouchMove = (event: TouchEvent): void => this.touchMove(event);
+    const onTouchEnd = (): void => this.touchEnd();
+    root.addEventListener('touchstart', onTouchStart, { passive: true });
+    root.addEventListener('touchmove', onTouchMove, { passive: false });
+    root.addEventListener('touchend', onTouchEnd, { passive: true });
+    root.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    inject(DestroyRef).onDestroy(() => {
+      this.scrollLock.unlock();
+      root.removeEventListener('touchstart', onTouchStart);
+      root.removeEventListener('touchmove', onTouchMove);
+      root.removeEventListener('touchend', onTouchEnd);
+      root.removeEventListener('touchcancel', onTouchEnd);
+    });
 
     afterNextRender(() => {
       if (this.motion.reducedMotion()) return;

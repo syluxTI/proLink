@@ -19,6 +19,6 @@ export interface LegalDocument {
 
 export type LegalLibrary = Record<LegalSlug, LegalDocument>;
 
-export const LEGAL_UPDATED_AT = '2026-11-28';
+export const LEGAL_UPDATED_AT = '2026-12-28';
 
 export const LEGAL_CONTACT = 'contato@sylux.com.br';

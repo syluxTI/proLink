@@ -4,7 +4,6 @@ import type { Platform, PublicLink, Theme } from '../../../core/api/api.types';
 import type { PageBackground } from '../../../core/api/trailer.types';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import {
-  ICON_SHAPES,
   SLOT_SOURCES,
   type MediaSlot,
   type PageLayout,
@@ -18,10 +17,7 @@ import { LiquidRange } from '../../../shared/liquid-range/liquid-range';
 import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
 import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
 
-export type StudioSection = 'all' | 'page' | 'media' | 'hero' | 'title' | 'slots' | 'icons';
-
-const GLASS_BG = 'rgba(255,255,255,0.1)';
-const SOLID_BG = '#FFFFFF';
+export type StudioSection = 'all' | 'page' | 'media' | 'hero' | 'title' | 'slots';
 
 @Component({
   selector: 'app-layout-studio',
@@ -166,6 +162,7 @@ const SOLID_BG = '#FFFFFF';
               <p class="label">{{ t('layout.slots.title') }}</p>
               <span class="note soft">{{ t('layout.slots.hint') }}</span>
             </header>
+            @if (links().length > 0) {
             <div class="slot-list">
               @for (slot of layout().slots; track slot.id) {
                 <div class="slot-card" [class.open]="openSlot() === slot.id">
@@ -188,22 +185,6 @@ const SOLID_BG = '#FFFFFF';
 
                   @if (openSlot() === slot.id) {
                     <div class="slot-body">
-                      <p class="label">{{ t('layout.slots.network') }}</p>
-                      <div class="net-grid">
-                        @for (platform of platforms; track platform.key) {
-                          <button
-                            type="button"
-                            class="net"
-                            [class.on]="slot.platform === platform.key"
-                            [title]="platform.name"
-                            [attr.aria-label]="platform.name"
-                            (click)="patchSlot(slot.id, { platform: platform.key })"
-                          >
-                            <app-platform-icon [platform]="platform.key" [size]="42" />
-                          </button>
-                        }
-                      </div>
-
                       <p class="label">{{ t('layout.slots.source') }}</p>
                       <div class="chips" role="radiogroup" [attr.aria-label]="t('layout.slots.source')">
                         @for (source of sources; track source) {
@@ -220,6 +201,22 @@ const SOLID_BG = '#FFFFFF';
                         }
                       </div>
 
+                      <p class="label">{{ t('layout.slots.network') }}</p>
+                      <div class="net-grid">
+                        @for (platform of linkPlatforms(); track platform.key) {
+                          <button
+                            type="button"
+                            class="net"
+                            [class.on]="slot.platform === platform.key"
+                            [title]="platform.name"
+                            [attr.aria-label]="platform.name"
+                            (click)="patchSlot(slot.id, { platform: platform.key })"
+                          >
+                            <app-platform-icon [platform]="platform.key" [size]="42" />
+                          </button>
+                        }
+                      </div>
+
                       @if (slot.source === 'AI') {
                         <p class="note soft">{{ t('layout.slots.aiHint') }}</p>
                         @if (slot.platform && !hasTrailer(slot.platform)) {
@@ -232,56 +229,20 @@ const SOLID_BG = '#FFFFFF';
                           [placeholder]="t(slot.source === 'VIDEO' ? 'layout.slots.uploadVideo' : 'layout.slots.uploadImage')"
                           [value]="slot.mediaUrl"
                           (valueChange)="patchSlot(slot.id, { mediaUrl: $event })"
-                        />
+                        >
+                          @if (slot.mediaUrl) {
+                            <button type="button" class="btn btn-primary btn-sm slot-done" (click)="closeSlot()">{{ t('common.done') }}</button>
+                          }
+                        </app-image-picker>
                       }
                     </div>
                   }
                 </div>
               }
             </div>
-          </section>
-          }
-
-          @if (showIcons()) {
-          <section class="block">
-            <header class="block-head">
-              <p class="label">{{ t('layout.icons.title') }}</p>
-              <span class="note soft">{{ t('layout.icons.hint') }}</span>
-            </header>
-            <div class="chips shape-chips" role="radiogroup" [attr.aria-label]="t('layout.icons.shape')">
-              @for (shape of shapes; track shape) {
-                <button
-                  type="button"
-                  role="radio"
-                  class="chip"
-                  [class.on]="layout().icons.shape === shape"
-                  [attr.aria-checked]="layout().icons.shape === shape"
-                  (click)="patchIcons({ shape })"
-                >
-                  {{ t('layout.shape.' + shape) }}
-                </button>
-              }
-            </div>
-            <div class="chips extra-chips">
-              <button
-                type="button"
-                class="chip toggle"
-                [class.on]="layout().icons.outline"
-                [attr.aria-pressed]="layout().icons.outline"
-                (click)="toggleOutline()"
-              >
-                {{ t('layout.icons.outline') }}
-              </button>
-              <button
-                type="button"
-                class="chip toggle"
-                [class.on]="glassOn()"
-                [attr.aria-pressed]="glassOn()"
-                (click)="toggleGlass()"
-              >
-                {{ t('layout.icons.glass') }}
-              </button>
-            </div>
+            } @else {
+            <p class="note soft">{{ t('layout.slots.missingLink') }}</p>
+            }
           </section>
           }
         </div>
@@ -298,7 +259,6 @@ export class LayoutStudio {
   readonly showHero = computed(() => this.page() || this.sections() === 'hero');
   readonly showTitle = computed(() => this.page() || this.sections() === 'title');
   readonly showSlots = computed(() => this.media() || this.sections() === 'slots');
-  readonly showIcons = computed(() => this.media() || this.sections() === 'icons');
   readonly layout = input.required<PageLayout>();
   readonly background = input.required<PageBackground>();
   readonly accent = input('#0066FF');
@@ -317,9 +277,12 @@ export class LayoutStudio {
 
   readonly titlePresets = TITLE_PRESETS;
   readonly models = PAGE_PRESETS;
-  readonly shapes = ICON_SHAPES;
   readonly sources = SLOT_SOURCES;
   readonly platforms = PLATFORM_LIST;
+  readonly linkPlatforms = computed(() => {
+    const keys = new Set(this.links().map((link) => link.platform));
+    return this.platforms.filter((platform) => keys.has(platform.key));
+  });
 
   readonly openSlot = signal<string | null>(null);
 
@@ -337,17 +300,6 @@ export class LayoutStudio {
     const shape = this.layout().icons.shape;
     if (shape === 'ROUND') return '999px';
     return shape === 'SQUARE' ? '8px' : '30%';
-  });
-  readonly glassOn = computed(() => this.layout().icons.background.replace(/\s+/g, '').toLowerCase() === GLASS_BG);
-  readonly iconBgHex = computed(() => {
-    const value = this.layout().icons.background;
-    return /^#[0-9a-f]{6}$/i.test(value) ? value : '#FFFFFF';
-  });
-  readonly previewPlatforms = computed<Platform[]>(() => {
-    const fromLinks = this.links()
-      .map((link) => link.platform)
-      .slice(0, 5);
-    return fromLinks.length > 0 ? fromLinks : ['INSTAGRAM', 'YOUTUBE', 'TIKTOK', 'WHATSAPP'];
   });
 
   percent(value: number): string {
@@ -378,20 +330,12 @@ export class LayoutStudio {
     this.layoutChange.emit({ ...this.layout(), title: { ...this.layout().title, ...part } });
   }
 
-  patchIcons(part: Partial<PageLayout['icons']>): void {
-    this.layoutChange.emit({ ...this.layout(), icons: { ...this.layout().icons, ...part } });
-  }
-
-  toggleOutline(): void {
-    this.patchIcons({ outline: !this.layout().icons.outline });
-  }
-
-  toggleGlass(): void {
-    this.patchIcons({ background: this.glassOn() ? SOLID_BG : GLASS_BG });
-  }
-
   toggleSlot(id: string): void {
     this.openSlot.update((current) => (current === id ? null : id));
+  }
+
+  closeSlot(): void {
+    this.openSlot.set(null);
   }
 
   patchSlot(id: string, part: Partial<MediaSlot>): void {
