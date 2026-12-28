@@ -26,7 +26,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     }
     .device {
       position: relative;
-      aspect-ratio: 9 / 19.2;
+      aspect-ratio: var(--device-aspect, 9 / 19.2);
       border-radius: calc(var(--device-width) * 0.155);
       padding: calc(var(--device-width) * 0.028);
       background: linear-gradient(160deg, rgba(var(--fg-rgb), 0.22) 0%, rgba(var(--fg-rgb), 0.07) 40%, var(--accent-contrast) 100%);
@@ -38,7 +38,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     .viewport {
       position: relative;
       width: 100%;
-      height: 100%;
+      height: var(--device-viewport-height, 100%);
+      min-height: var(--device-viewport-min-height, 0);
       border-radius: calc(var(--device-width) * 0.13);
       overflow: hidden;
       background: var(--accent-contrast);

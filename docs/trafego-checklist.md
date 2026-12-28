@@ -8,6 +8,36 @@ peça esses primeiro, o resto do software pode ser construído enquanto espera.
 
 Prazos são de experiência típica no Brasil, não promessa das plataformas.
 
+## Estado apurado em 28/12/2026
+
+> Decisões de negócio fechadas pelo fundador nesta data, e o que mudou no código por causa delas:
+>
+> - **Margem e alcance mantidos.** `TRAFFIC_REACH_PER_BRL=150` e `TRAFFIC_MEDIA_SHARE_PERCENT=50` ficam
+>   como estão. O que mudou foi a transparência: a cláusula de uso do orçamento dizia que o valor era gasto
+>   "integralmente" em mídia, o que contradizia os 50%. A autorização de veiculação subiu para **v3**
+>   (`apps/api/src/campaigns/authorization.ts`), os consentimentos do assistente e os Termos de uso agora
+>   dizem que a parte destinada à mídia segue a proporção dos Termos (hoje 50%) e que o restante remunera o
+>   serviço. Campanhas aceitas em v1/v2 pedem novo aceite.
+> - **Piso mantido em R$ 20.** Nenhuma mudança em `TRAFFIC_MIN_CAMPAIGN_CENTS` nem nos pacotes.
+> - **Preços na moeda do visitante.** Quando o idioma muda, a interface converte os valores do real para a
+>   moeda do locale com o dólar como pivô (`GET /api/fx`, `FxService` no front). A cobrança continua em
+>   reais por Pix e o valor exato aparece na tela de pagamento. Ver README, "Câmbio para exibição de preços".
+> - **Política de nichos extinta.** Atendemos qualquer segmento lícito. Os Termos avisam que as plataformas
+>   podem recusar temas como saúde, finanças, apostas e adulto, e que nesse caso o crédito não gasto volta.
+> - **Termos de uso e de veiculação escritos** com base nos dados reais do produto (pt e en em
+>   `apps/web/src/app/core/i18n/legal/`), mais o dossiê para o advogado em
+>   `docs/termos-de-uso-e-veiculacao.md`. Aguardam auditoria jurídica.
+> - **PSP de Pix descartado.** A conciliação por e-mail do Nubank fica como está, com a auditoria fraca que
+>   já conhecemos. Item removido da lista de pendências.
+> - **Gancho do Claude para o texto do anúncio entregue** (`CampaignCopyService`): quando `adCopy` está
+>   vazio e `aiCopyAllowed` ligado, o lançador pede uma linha ao modelo, valida, grava em `Campaign.aiAdCopy`
+>   e usa no criativo da Meta. Fallback por idioma sem chave ou sem resposta válida.
+> - **Dono do trailer não é avisado** quando o roteiro é reescrito pela normalização de duração nem quando o
+>   texto é gerado por IA. Decisão de produto; os Termos e a autorização v3 dizem isso expressamente.
+>
+> O que continua pendente é só burocracia externa: faturamento e verificação de anunciante no Google Ads,
+> verificação de negócio, forma de pagamento, Instagram conectado e App Review na Meta.
+
 ## Estado apurado em 24/12/2026
 
 > Esta leva fechou: worker e mail-gateway no ar, uploads no Cloudflare R2, e-mail saindo pelo Brevo
@@ -167,25 +197,28 @@ listadas em **INFRA**.
 
 - [ ] **CNAE de publicidade no contrato social** · contador · 1 a 3 semanas
       Você revende mídia, não presta um serviço simples. O 7311-4/00 cobre agência de publicidade.
-- [ ] **PSP de Pix com API** · você · 1 a 2 semanas
-      Substitui o parser de e-mail, que não sobrevive a volume nem a auditoria, e devolve
-      confirmação com identificador.
+- [x] **PSP de Pix com API**: descartado (28/12/2026)
+      Decisão do fundador: a conciliação por e-mail do Nubank fica exatamente como está, aceitando a
+      auditoria fraca (casamento por nome, valor e janela de tempo). Não reabrir.
 - [ ] **Caixa para a fatura de mídia** · você · contínuo
       O crédito entra antes, mas Google e Meta cobram depois. Precisa cobrir o maior mês sem
       depender do recebido.
-- [ ] **Margem definida e alcance recalibrado** · nós dois · 1 dia · ⚠ gargalo
-      Hoje `TRAFFIC_REACH_PER_BRL=150` promete 150 pessoas por real, ou seja CPM de R$ 6,67 com
-      margem zero. Com 30% de margem o CPM efetivo cai para R$ 4,67, o que não se compra fora de
-      campanha de alcance puro.
-- [ ] **Piso de pedido acima de R$ 20** · você · 1 dia
-      O pacote mínimo atual não paga o custo de montar e acompanhar uma campanha. Piso sugerido
-      entre R$ 50 e R$ 100.
-- [ ] **Termos de uso da veiculação** · advogado · 1 a 3 semanas
-      Responsabilidade pelo criativo, reembolso, cancelamento e a promessa já escrita na interface
-      de que o crédito não expira.
-- [ ] **Política de nichos recusados** · você · 2 dias
-      Saúde, finanças, apostas e adulto são reprovados pelas plataformas. Melhor recusar na entrada
-      do que travar o crédito depois.
+- [x] **Margem definida e alcance recalibrado**: mantidos por decisão (28/12/2026)
+      `TRAFFIC_REACH_PER_BRL=150` e `TRAFFIC_MEDIA_SHARE_PERCENT=50` permanecem. A margem real é a
+      metade do valor que não vai para mídia; os Termos e a autorização v3 passaram a dizer isso.
+      O alcance exibido é apresentado como estimativa, não promessa.
+- [x] **Piso de pedido acima de R$ 20**: piso permanece em R$ 20 por decisão (28/12/2026)
+      `TRAFFIC_MIN_CAMPAIGN_CENTS=2000` e o menor pacote continuam em R$ 20,00.
+- [x] **Termos de uso da veiculação**: rascunho entregue, aguardando auditoria jurídica (28/12/2026)
+      Escritos a partir dos dados reais do produto: quem anuncia, crédito que não expira, reserva e
+      devolução, divisão 50/50, criativo e roteiro ajustados sem aviso, texto por IA, análise manual,
+      o que não garantimos, dados enviados às plataformas e conversão de moeda só para exibição.
+      Texto em pt e en na página `/termos`; dossiê com fontes e pontos abertos para o advogado em
+      `docs/termos-de-uso-e-veiculacao.md`.
+- [x] **Política de nichos recusados**: extinta (28/12/2026)
+      Decisão do fundador: atendemos todo segmento lícito. Os Termos avisam que as plataformas podem
+      recusar temas como saúde, finanças, apostas e adulto, e que nesse caso a parte não gasta do crédito
+      volta ao saldo e o custo do criativo não é devolvido.
 
 ## PROD — Produto
 
@@ -279,26 +312,31 @@ listadas em **INFRA**.
       ⚠ Um trailer standard legado de 7 cenas que caia exatamente em 6 s é reduzido a 5 cenas —
       7 cenas não cabem num bumper com piso de 1200 ms. É o único caso em que a cura descarta
       conteúdo, e o log registra a contagem antes e depois.
-      ⚠ O dono do trailer não é avisado quando o script dele é reescrito.
-- [ ] **Upload do criativo para YouTube e Meta** · eu · 1 semana
-      YouTube Data API para o vídeo do Google; upload direto na conta de anúncios da Meta.
-      ⚠⚠ **A cadeia de publicação está quebrada e em correção nesta leva.** Dois defeitos foram
-      achados na leitura de hoje: `PublishModule` **não estava registrado** em `app.module.ts`, então
-      o upload de criativo nunca rodava; e `AdsService`/`MetaService` **não são chamados por nenhum
-      fluxo de campanha**, então a cadeia para em `SCHEDULED` com o render enfileirado e não avança.
-      Outros agentes estão corrigindo isso agora — **não trate como pronto** até a correção ser
-      verificada de ponta a ponta.
-- [ ] **Integração Google Ads API** · eu · 2 semanas
-      Criar campanha, grupo, criativo e orçamento; pausar e retomar. O cliente e o serviço existem
-      (`apps/api/src/ads/`), mas nenhum fluxo de campanha os invoca — ver o aviso do item acima.
-- [ ] **Integração Meta Marketing API** · eu · 2 semanas
-      Mesmo ciclo pela conta de anúncios, com a Página como identidade do anúncio. Mesma situação:
-      `apps/api/src/meta/` existe e não é chamado por nenhum fluxo de campanha.
-- [ ] **Sincronização diária de gasto** · eu · 1 semana
-      Puxar os insights, debitar o ledger e pausar sozinho quando o crédito reservado acabar.
-- [ ] **Fila com retry e idempotência** · eu · 1 semana
-      As duas APIs são assíncronas, com rate limit e falha parcial. Sem worker, uma campanha duplica
-      ou some.
+      O dono do trailer **não é avisado** quando o script dele é reescrito: decisão de produto de
+      28/12/2026, registrada nos Termos de uso e na autorização v3.
+- [x] **Upload do criativo para YouTube e Meta**: entregue no código (verificado em 28/12/2026)
+      `PublishModule` está registrado em `app.module.ts` e o `RendersService` chama o upload depois do
+      render. A cadeia que antes parava em `SCHEDULED` agora segue pelo `CampaignLauncherService`
+      (`apps/api/src/campaigns/launcher/`), que varre a fila, cria as entidades nas plataformas e marca o
+      canal como `LIVE`. Só falta credencial externa (`META_SYSTEM_USER_TOKEN`, conta Google habilitada)
+      para rodar em produção.
+- [x] **Integração Google Ads API**: campanha e orçamento entregues, vídeo pendente
+      O lançador cria campanha e orçamento diário, ativa, pausa e retoma pelo `AdsService`, lendo o
+      briefing (período, fuso, orçamento rateado por canal). ⚠ O canal **YouTube** ainda não vai ao ar:
+      falta ad group, video ad e estratégia de lance de vídeo no `AdsService` (`YOUTUBE_UNSUPPORTED`). O
+      crédito do canal fica intacto até lá.
+- [x] **Integração Meta Marketing API**: entregue no código, travada pelo App Review
+      Cadeia completa no lançador: campanha, conjunto (segmentação por cidade/região/raio, idade,
+      idioma e interesses resolvidos na Graph API), criativo de vídeo com o texto do anúncio (escrito
+      pelo anunciante ou pelo Claude) e anúncio com pixel, tudo idempotente por coluna externa. Depende
+      de `META_SYSTEM_USER_TOKEN`.
+- [x] **Sincronização diária de gasto**: entregue
+      `CampaignSpendSyncService` puxa os insights por canal, debita o ledger e encerra a campanha sozinho
+      quando o orçamento ou o reservado acaba (`campaign-spend-sync.service.ts`).
+- [x] **Fila com retry e idempotência**: entregue
+      Fila por canal em Postgres com lease, até 8 tentativas com backoff exponencial, distinção entre
+      erro recuperável e precondição, e ids externos gravados passo a passo para nunca duplicar entidade
+      (`campaign-launcher.service.ts`).
 - [x] **Relatório de campanha para o usuário** — entregue (24/12/2026)
       Rota `/app/campanhas` com números por canal, barra de orçamento e botões de pausar e retomar,
       traduzida nos dez catálogos.
@@ -312,12 +350,12 @@ listadas em **INFRA**.
       `startsAt`/`endsAt` estavam **órfãos**: existiam no modelo e no select, mas nenhum DTO os
       escrevia e nada os validava. Agora são gravados, validados (fim > início) e obrigatórios no
       envio.
-      ⚠ Nada ainda **aplica** esse briefing: `ads/` e `meta/` não leem esses campos ao montar a
-      campanha. É o próximo passo das integrações.
-      ⚠ `aiCopyAllowed` registra a autorização mas não dispara geração — falta o gancho com o
-      Claude.
-      ⚠ O período é gravado como meia-noite local em ISO; sem guardar o fuso da campanha, a
-      veiculação pode começar horas antes ou depois em fusos distantes.
+      O briefing é aplicado pelo lançador (`launch.plan.ts`): lugar, raio, idade, idioma e interesses
+      viram segmentação na Meta; período e fuso viram datas das duas plataformas.
+      `aiCopyAllowed` dispara o `CampaignCopyService` (Claude) quando não há `adCopy`; entregue em
+      28/12/2026.
+      O fuso é gravado em `Campaign.timezone` e usado para abrir e fechar o período no horário local
+      (`timezone.ts`).
 - [x] **Autorização de veiculação em nome do usuário** — entregue
       `authorizedAt` + `authorizationVersion` na campanha, com endpoint próprio
       (`POST campaigns/current/authorization`) em vez de campo salvo por debounce — é ato

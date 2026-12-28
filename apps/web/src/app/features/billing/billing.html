@@ -73,6 +73,10 @@
         }
       }
 
+      @if (i18n.convertsCurrency()) {
+        <p class="micro soft fx-notice">{{ t('price.converted') }}</p>
+      }
+
       <section class="options" [attr.aria-label]="t('billing.paidPlansAria')">
         @for (plan of paidPlans(); track plan.code) {
           <article class="card option" [class.featured]="plan.highlight">
@@ -173,7 +177,10 @@
         <header class="pix-head">
           <div>
             <p class="eyebrow">{{ t('billing.pix.eyebrow') }}</p>
-            <h2>{{ i18n.formatCurrency(pix.amountCents) }}</h2>
+            <h2>{{ i18n.formatTransactionCurrency(pix.amountCents) }}</h2>
+            @if (i18n.formatLocalEstimate(pix.amountCents); as local) {
+              <p class="muted">{{ t('price.approxLocal', { amount: local }) }}</p>
+            }
             <p class="muted">{{ t('billing.pix.plan', { plan: pix.planName, reference: pix.reference }) }}</p>
           </div>
           <div class="timer" [class.over]="expired()">
@@ -191,7 +198,7 @@
             <div class="pay-side">
               <ol class="steps">
                 <li><app-rich [text]="t('billing.pix.qr.step1')" /></li>
-                <li><app-rich [text]="t('billing.pix.qr.step2', { amount: i18n.formatCurrency(pix.amountCents) })" /></li>
+                <li><app-rich [text]="t('billing.pix.qr.step2', { amount: i18n.formatTransactionCurrency(pix.amountCents) })" /></li>
                 <li><app-rich [text]="t('billing.pix.qr.step3', { count: pix.windowMinutes })" /></li>
               </ol>
               <button type="button" class="btn btn-glass copy-code" (click)="copyBrcode()">
@@ -215,7 +222,7 @@
           </div>
 
           <ol class="steps">
-            <li><app-rich [text]="t('billing.pix.key.step1', { amount: i18n.formatCurrency(pix.amountCents) })" /></li>
+            <li><app-rich [text]="t('billing.pix.key.step1', { amount: i18n.formatTransactionCurrency(pix.amountCents) })" /></li>
             <li><app-rich [text]="t('billing.pix.key.step2', { count: pix.windowMinutes })" /></li>
             <li>{{ t('billing.pix.key.step3') }}</li>
           </ol>

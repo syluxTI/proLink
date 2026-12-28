@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NotificationsService } from '../../core/api/notifications.service';
 import { ReferralsService } from '../../core/api/referrals.service';
@@ -18,6 +18,7 @@ const RING_MS = 1600;
   host: {
     '(document:keydown.escape)': 'close()',
     '(document:pointerdown)': 'onOutside($event)',
+    '(window:resize)': 'reposition()',
   },
   template: `
     <div class="wrap" [class.open]="open()">
@@ -42,7 +43,7 @@ const RING_MS = 1600;
       </button>
 
       @if (open()) {
-        <section class="panel liquid-glass rich" role="dialog" [attr.aria-label]="t('notifications.title')">
+        <section #panel class="panel liquid-glass rich" popover="manual" role="dialog" [attr.aria-label]="t('notifications.title')">
           <header class="panel-head">
             <div>
               <p class="eyebrow">{{ t('notifications.title') }}</p>
@@ -216,12 +217,17 @@ const RING_MS = 1600;
     }
 
     .panel {
-      position: absolute;
-      top: 0;
-      inset-inline-end: 0;
-      z-index: 60;
+      position: fixed;
+      inset: auto;
+      top: var(--panel-top, calc(17px + var(--safe-top, 0px)));
+      inset-inline-end: var(--panel-end, clamp(14px, 2.4vw, 26px));
+      z-index: 2147483100;
       width: min(92vw, 372px);
+      height: auto;
       max-height: min(82svh, 620px);
+      margin: 0;
+      border: 0;
+      color: var(--text);
       overflow-y: auto;
       overscroll-behavior: contain;
       display: flex;
@@ -232,6 +238,12 @@ const RING_MS = 1600;
       transform-origin: top right;
       animation: panel-grow 0.56s cubic-bezier(0.16, 0.84, 0.24, 1) both;
       --lg-blur: 30px;
+    }
+    .panel:popover-open {
+      display: flex;
+    }
+    .panel::backdrop {
+      background: transparent;
     }
     :host-context(.rtl) .panel {
       transform-origin: top left;
@@ -588,7 +600,6 @@ const RING_MS = 1600;
 
     @media (max-width: 560px) {
       .panel {
-        position: fixed;
         top: 62px;
         inset-inline: 12px;
         width: auto;
@@ -633,6 +644,7 @@ export class NotificationBell {
   readonly t = this.i18n.t;
 
   readonly open = signal(false);
+  private readonly panelRef = viewChild<ElementRef<HTMLElement>>('panel');
   readonly ringing = signal(false);
   readonly loading = signal(false);
   readonly copied = signal(false);
@@ -662,6 +674,15 @@ export class NotificationBell {
     effect(() => {
       if (!this.auth.isAuthenticated()) this.open.set(false);
     });
+    afterRenderEffect(() => {
+      const panel = this.panelRef()?.nativeElement as (HTMLElement & { showPopover?: () => void }) | undefined;
+      if (!panel) return;
+      try {
+        if (!panel.matches(':popover-open')) panel.showPopover?.();
+      } catch {
+        return;
+      }
+    });
   }
 
   toggle(): void {
@@ -669,6 +690,7 @@ export class NotificationBell {
       this.close();
       return;
     }
+    this.reposition();
     this.open.set(true);
     this.copied.set(false);
     void this.load();
@@ -677,6 +699,18 @@ export class NotificationBell {
 
   close(): void {
     this.open.set(false);
+  }
+
+  reposition(): void {
+    const view = this.document.defaultView;
+    const bell = this.host.nativeElement.querySelector('.bell') as HTMLElement | null;
+    if (!view || !bell) return;
+    const rect = bell.getBoundingClientRect();
+    const rtl = view.getComputedStyle(this.host.nativeElement).direction === 'rtl';
+    const end = rtl ? rect.left : view.innerWidth - rect.right;
+    const style = this.host.nativeElement.style;
+    style.setProperty('--panel-top', `${Math.round(rect.top)}px`);
+    style.setProperty('--panel-end', `${Math.round(end)}px`);
   }
 
   onOutside(event: Event): void {

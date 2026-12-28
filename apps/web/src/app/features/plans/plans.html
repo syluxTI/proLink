@@ -70,6 +70,10 @@
       }
     </section>
 
+    @if (i18n.convertsCurrency()) {
+      <p class="container micro soft fx-notice">{{ t('price.converted') }}</p>
+    }
+
     <section class="container how" appReveal=".how-item">
       <p class="eyebrow">{{ t('plans.how.eyebrow') }}</p>
       <div class="how-grid">

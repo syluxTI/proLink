@@ -123,7 +123,7 @@ export class CampaignWizard {
   readonly budgetCents = computed(() => {
     const raw = Number(this.budgetInput().replace(',', '.'));
     if (!Number.isFinite(raw) || raw <= 0) return 0;
-    return Math.round(raw * 100);
+    return this.i18n.toTransactionCents(raw);
   });
   readonly budgetLabel = computed(() => this.i18n.formatCurrency(this.budgetCents()));
   readonly creditLabel = computed(() => this.i18n.formatCurrency(this.creditCents()));
@@ -325,7 +325,7 @@ export class CampaignWizard {
       });
     }
     if (typeof draft.budgetCents === 'number' && draft.budgetCents > 0) {
-      this.budgetInput.set((draft.budgetCents / 100).toFixed(2));
+      this.budgetInput.set(this.i18n.toDisplayAmount(draft.budgetCents).toFixed(2));
     }
     if (draft.startsAt) this.startsAt.set(draft.startsAt.slice(0, 10));
     if (draft.endsAt) this.endsAt.set(draft.endsAt.slice(0, 10));

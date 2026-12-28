@@ -33,7 +33,7 @@ function candidate(overrides: Partial<LaunchCandidate> = {}): LaunchCandidate {
     generatedCopy: COPY,
     imageAssets: IMAGES,
     authorizedAt: ACCEPTED,
-    authorizationVersion: 'v2',
+    authorizationVersion: 'v3',
     policyAcceptedAt: ACCEPTED,
     imageRightsAcceptedAt: ACCEPTED,
     spendAuthorizedAt: ACCEPTED,

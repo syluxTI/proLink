@@ -21,6 +21,7 @@ import { formatBrl } from '../../billing/plans.js';
 import type { AdChannel, CampaignStatus, ChannelLaunchStatus } from '../../generated/prisma/enums.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { MetaTargetingResolver } from './meta-targeting.resolver.js';
+import { CampaignCopyService, type CopyProfile } from './campaign-copy.service.js';
 import {
   CHANNEL_PLATFORM,
   LaunchPreconditionError,
@@ -102,10 +103,29 @@ const launchCampaignSelect = {
   ageMax: true,
   adCopy: true,
   aiCopyAllowed: true,
+  aiAdCopy: true,
   startsAt: true,
   endsAt: true,
   timezone: true,
-  user: { select: { profile: { select: { username: true } } } },
+  user: {
+    select: {
+      profile: {
+        select: {
+          username: true,
+          displayName: true,
+          headline: true,
+          bio: true,
+          tasteNotes: true,
+          links: {
+            where: { isActive: true },
+            orderBy: { position: 'asc' },
+            take: 8,
+            select: { platform: true, label: true, handle: true },
+          },
+        },
+      },
+    },
+  },
 } as const;
 
 export interface LaunchChannelRow {
@@ -144,7 +164,8 @@ export interface LaunchCampaignRow extends CampaignBriefing {
   videoLinkId: string | null;
   heldCents: number;
   spentCents: number;
-  user: { profile: { username: string } | null };
+  aiAdCopy: string | null;
+  user: { profile: CopyProfile | null };
 }
 
 export interface ChannelLaunchOutcome {
@@ -200,6 +221,7 @@ export class CampaignLauncherService implements OnModuleInit, OnModuleDestroy {
     private readonly meta: MetaService,
     private readonly ads: AdsService,
     private readonly targeting: MetaTargetingResolver,
+    private readonly copy: CampaignCopyService,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -421,6 +443,7 @@ export class CampaignLauncherService implements OnModuleInit, OnModuleDestroy {
       return context;
     }
 
+    context.adCopy = await this.copy.ensure(campaign, { channel: channel.channel, objective: channel.objective });
     this.assertMetaReady();
     const metaAccount = await this.meta.assertAccountUsable();
     context.accountId = metaAccount.id;

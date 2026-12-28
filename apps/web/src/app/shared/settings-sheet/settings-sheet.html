@@ -72,10 +72,12 @@
           <span>{{ t('consent.manage') }}</span>
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
-        <a [routerLink]="urls.plans()" class="row" (click)="dismiss()">
-          <span>{{ t('nav.plans') }}</span>
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </a>
+        @if (!auth.isAuthenticated()) {
+          <a [routerLink]="urls.plans()" class="row" (click)="dismiss()">
+            <span>{{ t('nav.plans') }}</span>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </a>
+        }
         <button
           type="button"
           class="row locale-toggle"

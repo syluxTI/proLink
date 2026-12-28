@@ -17,7 +17,7 @@ const ACCEPTED = new Date('2026-12-20T09:00:00Z');
 function state(overrides: Record<string, unknown> = {}) {
   return {
     authorizedAt: ACCEPTED,
-    authorizationVersion: 'v2',
+    authorizationVersion: 'v3',
     policyAcceptedAt: ACCEPTED,
     imageRightsAcceptedAt: ACCEPTED,
     spendAuthorizedAt: ACCEPTED,
@@ -32,15 +32,16 @@ function state(overrides: Record<string, unknown> = {}) {
 }
 
 describe('ad authorization term', () => {
-  it('runs on v2 and still accepts v1 for the old campaigns', () => {
-    expect(AD_AUTHORIZATION_VERSION).toBe('v2');
-    expect(AD_AUTHORIZATION_VERSIONS).toEqual(['v1', 'v2']);
+  it('runs on v3 and still accepts v1 and v2 for the old campaigns', () => {
+    expect(AD_AUTHORIZATION_VERSION).toBe('v3');
+    expect(AD_AUTHORIZATION_VERSIONS).toEqual(['v1', 'v2', 'v3']);
     expect(authorizationTerm('v1')).not.toBeNull();
-    expect(authorizationTerm('v3')).toBeNull();
+    expect(authorizationTerm('v2')).not.toBeNull();
+    expect(authorizationTerm('v4')).toBeNull();
   });
 
-  it('splits v2 into the three legally distinct consents', () => {
-    expect(AD_AUTHORIZATION_TERM.version).toBe('v2');
+  it('splits v3 into the three legally distinct consents', () => {
+    expect(AD_AUTHORIZATION_TERM.version).toBe('v3');
     expect(AD_AUTHORIZATION_TERM.clauses.map((clause) => clause.key)).toEqual([...AD_AUTHORIZATION_CONSENTS]);
     expect(AD_AUTHORIZATION_TERMS.v1.clauses).toHaveLength(1);
     for (const clause of AD_AUTHORIZATION_TERM.clauses) {

@@ -80,9 +80,12 @@ export class SheetDrag {
     if (this.options.reducedMotion?.()) return;
     const origin = event.target as Element | null;
     if (!this.options.anywhere && origin?.closest?.(INTERACTIVE)) return;
-    if (this.options.anywhere && origin?.closest?.(GUARDED)) return;
     const sheet = this.options.sheet();
     if (!sheet) return;
+    if (this.options.anywhere) {
+      const guard = origin?.closest?.(GUARDED) ?? null;
+      if (guard && sheet.contains(guard)) return;
+    }
 
     this.prime(sheet, event);
 

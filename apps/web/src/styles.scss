@@ -173,6 +173,23 @@
   background: transparent;
 }
 
+@media (max-width: 900px) {
+  html,
+  body,
+  * {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar,
+  *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}
+
 body.has-theme-switch .nav .shell {
   padding-inline-start: var(--chrome-left);
 }

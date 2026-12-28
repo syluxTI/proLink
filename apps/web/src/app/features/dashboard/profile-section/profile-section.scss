@@ -109,17 +109,37 @@
 }
 
 .trial-track {
+  --accent-rgb: var(--fg-rgb);
+  --accent-soft: color-mix(in srgb, var(--accent) 38%, transparent);
+  --accent-mid: color-mix(in srgb, var(--accent) 72%, transparent);
   position: relative;
   width: 100%;
-  padding-top: 26px;
+  padding-top: 44px;
+  padding-bottom: 5px;
 }
 
 .bar.trial {
   height: 7px;
+  background: rgba(var(--accent-rgb), 0.1);
 
   i {
-    background: linear-gradient(90deg, color-mix(in srgb, var(--brand) 30%, var(--ground)), var(--brand));
+    background: linear-gradient(90deg, var(--accent-soft), var(--accent-mid) 55%, var(--accent));
+    box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.22);
   }
+}
+
+.trial-knob {
+  position: absolute;
+  bottom: 1px;
+  inset-inline-start: clamp(0%, var(--pos, 0%), 100%);
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--surface-solid), 0 0 0 4px rgba(var(--accent-rgb), 0.35), 0 2px 8px rgba(var(--accent-rgb), 0.3);
+  transition: inset-inline-start 0.8s var(--ease);
+  pointer-events: none;
 }
 
 .trial-tip {
@@ -127,8 +147,12 @@
   top: 0;
   inset-inline-start: clamp(0%, var(--pos, 0%), 100%);
   transform: translateX(-50%);
-  padding: 3px 9px;
-  border-radius: 999px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 4px 11px 5px;
+  border-radius: 14px;
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -137,6 +161,21 @@
   background: color-mix(in srgb, var(--brand) 14%, var(--surface-solid));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 40%, transparent), var(--edge-soft);
   transition: inset-inline-start 0.8s var(--ease);
+
+  strong {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+
+  small {
+    font-size: 9.5px;
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--text-2);
+  }
 
   &::after {
     content: '';

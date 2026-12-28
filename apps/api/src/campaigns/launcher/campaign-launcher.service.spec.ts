@@ -1,7 +1,8 @@
 import { BadRequestException, ForbiddenException, HttpException, HttpStatus } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { CampaignLauncherService, MAX_LAUNCH_ATTEMPTS, launchRetryDelayMs, launchRetryable } from './campaign-launcher.service.js';
-import { LaunchPreconditionError, YOUTUBE_UNSUPPORTED } from './launch.plan.js';
+import { LaunchPreconditionError, YOUTUBE_UNSUPPORTED, adCopyOf, type CampaignBriefing } from './launch.plan.js';
+import type { CampaignCopyService, CopyBriefing } from './campaign-copy.service.js';
 import { MetaNotConfiguredException } from '../../meta/meta.errors.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import type { NotificationsService } from '../../notifications/notifications.service.js';
@@ -66,12 +67,13 @@ function campaignRow(overrides: Row = {}): Row {
     ageMax: 45,
     adCopy: 'Conheça a minha página',
     aiCopyAllowed: false,
+    aiAdCopy: null,
     startsAt: new Date('2026-12-26T03:00:00Z'),
     endsAt: new Date('2027-01-10T03:00:00Z'),
     timezone: 'America/Sao_Paulo',
     launchedAt: null,
     lastSyncedAt: null,
-    user: { profile: { username: 'ana' } },
+    user: { profile: { username: 'ana', displayName: 'Ana', headline: null, bio: null, tasteNotes: null, links: [] } },
     ...overrides,
   };
 }
@@ -191,6 +193,9 @@ function harness(channels: Row[] = [channelRow()], campaigns: Row[] = [campaignR
 
   const notifications = { push: vi.fn(async () => undefined) };
   const credits = { release: vi.fn(async () => undefined), spend: vi.fn(async () => undefined), balance: vi.fn() };
+  const copy = {
+    ensure: vi.fn(async (campaign: CopyBriefing) => adCopyOf(campaign as unknown as CampaignBriefing, campaign.aiAdCopy)),
+  };
 
   const service = new CampaignLauncherService(
     prisma as unknown as PrismaService,
@@ -199,10 +204,11 @@ function harness(channels: Row[] = [channelRow()], campaigns: Row[] = [campaignR
     meta as unknown as MetaService,
     ads as unknown as AdsService,
     targeting as unknown as MetaTargetingResolver,
+    copy as unknown as CampaignCopyService,
     { publicUrl: 'https://loopgate.test' } as AppEnv,
   );
 
-  return { service, prisma, meta, ads, targeting, notifications, credits, channelRows, campaignRows };
+  return { service, prisma, meta, ads, targeting, notifications, credits, copy, channelRows, campaignRows };
 }
 
 describe('launchRetryable', () => {

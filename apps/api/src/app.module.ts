@@ -25,6 +25,7 @@ import { RendersModule } from './renders/renders.module.js';
 import { PublishModule } from './publish/publish.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { GeoModule } from './geo/geo.module.js';
+import { FxModule } from './fx/fx.module.js';
 import { ReferralsModule } from './referrals/referrals.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { TrackingModule } from './tracking/tracking.module.js';
@@ -65,6 +66,7 @@ import { TokenService } from './auth/token.service.js';
     PublishModule,
     PaymentsModule,
     GeoModule,
+    FxModule,
     ReferralsModule,
     NotificationsModule,
     TrackingModule,

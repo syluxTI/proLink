@@ -65,7 +65,7 @@ function campaignRow(overrides: Record<string, unknown> = {}) {
     generatedCopy: GENERATED_COPY,
     imageAssets: IMAGE_ASSETS,
     authorizedAt: new Date('2026-12-20T09:00:00Z'),
-    authorizationVersion: 'v2',
+    authorizationVersion: 'v3',
     policyAcceptedAt: new Date('2026-12-20T09:00:00Z'),
     imageRightsAcceptedAt: new Date('2026-12-20T09:00:00Z'),
     spendAuthorizedAt: new Date('2026-12-20T09:00:00Z'),
@@ -325,7 +325,7 @@ describe('CampaignsService review', () => {
     expect(readiness).toMatchObject({
       ready: false,
       missing: ['Informe a página de destino do anúncio com uma URL http ou https.'],
-      authorizationRequired: 'v2',
+      authorizationRequired: 'v3',
       consents: { serving: true, imageRights: true, spend: true },
     });
     expect(readiness.authorizationTerm.clauses).toHaveLength(3);
@@ -382,9 +382,9 @@ describe('CampaignsService review', () => {
       campaignRow({ status: 'DRAFT', policyAcceptedAt: null, imageRightsAcceptedAt: null, spendAuthorizedAt: null }),
     );
 
-    await service.authorize('user-1', { accepted: true, imageRights: true, spend: false, version: 'v2' });
+    await service.authorize('user-1', { accepted: true, imageRights: true, spend: false, version: 'v3' });
     const accepted = prisma.campaign.update.mock.calls[0][0].data;
-    expect(accepted.authorizationVersion).toBe('v2');
+    expect(accepted.authorizationVersion).toBe('v3');
     expect(accepted.policyAcceptedAt).toBeInstanceOf(Date);
     expect(accepted.imageRightsAcceptedAt).toBeInstanceOf(Date);
     expect(accepted.spendAuthorizedAt).toBeNull();

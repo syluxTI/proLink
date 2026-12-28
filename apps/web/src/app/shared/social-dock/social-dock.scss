@@ -162,7 +162,10 @@
   border-radius: 18px;
   overflow: visible;
   color: var(--text);
+  border: 0;
+  outline: none;
   --lg-spec: transparent;
+  box-shadow: 0 9px 24px rgba(var(--shadow-rgb), var(--shadow-a-062, 0.62));
 
   &:popover-open {
     display: flex;
@@ -178,6 +181,16 @@
   &::backdrop {
     background: transparent;
   }
+}
+
+.dock-pop.liquid-glass,
+.dock-pop.liquid-glass.rich,
+:host-context([data-theme='light']) .dock-pop.liquid-glass,
+:host-context([data-theme='light']) .dock-pop.liquid-glass.rich {
+  --lg-spec: transparent;
+  border: 0;
+  outline: none;
+  box-shadow: 0 9px 24px rgba(var(--shadow-rgb), var(--shadow-a-062, 0.62));
 }
 
 @keyframes dock-pop-in {

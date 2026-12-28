@@ -640,16 +640,33 @@
     overflow: visible;
   }
 
+  .preview app-device-frame {
+    --device-aspect: auto;
+    --device-viewport-height: auto;
+    --device-viewport-min-height: calc(var(--device-width) * 2.08);
+
+    app-bio-screen {
+      height: auto;
+      min-height: calc(var(--device-width) * 2.08);
+    }
+  }
+
   .stage {
+    --stage-min: clamp(300px, calc(100dvh - var(--stage-reserved, 200px) - var(--bottom-safe)), 60dvh);
     display: block;
     width: 100%;
-    height: calc(100dvh - var(--stage-reserved, 200px) - var(--bottom-safe));
-    min-height: 300px;max-height: 60vh;
+    height: auto;
+    min-height: var(--stage-min);
+    max-height: none;
     border-radius: 30px;
-    overflow: auto;
+    overflow: hidden;
     box-shadow: var(--edge-soft), var(--shadow-m);
-    
     background: var(--accent-contrast);
+
+    app-bio-screen {
+      height: auto;
+      min-height: var(--stage-min);
+    }
   }
 
   .bar-action {
@@ -1360,6 +1377,13 @@
 
   .fold-body {
     padding: 0 13px 15px;
+
+    app-bio-screen {
+      height: auto;
+      min-height: min(62dvh, 600px);
+      aspect-ratio: auto;
+      width: 100%;
+    }
   }
 }
 

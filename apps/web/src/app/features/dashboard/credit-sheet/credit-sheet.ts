@@ -44,7 +44,10 @@ type Stage = 'picking' | 'paying' | 'done';
         <header class="head drag-zone" (pointerdown)="drag.down($event)" (pointermove)="drag.move($event)" (pointerup)="drag.up($event)" (pointercancel)="drag.up($event)">
           <div>
             <p class="eyebrow">{{ t('credits.pay.eyebrow') }}</p>
-            <h2>{{ pix.amountLabel }}</h2>
+            <h2>{{ i18n.formatTransactionCurrency(pix.amountCents) }}</h2>
+            @if (i18n.formatLocalEstimate(pix.amountCents); as local) {
+              <p class="muted small">{{ t('price.approxLocal', { amount: local }) }}</p>
+            }
             <p class="muted small">{{ t('credits.pay.reference', { reference: pix.reference }) }}</p>
           </div>
           <div class="timer" [class.over]="expired()">
@@ -116,7 +119,7 @@ type Stage = 'picking' | 'paying' | 'done';
               @if (pack.highlight) {
                 <span class="pack-tag">{{ t('credits.best') }}</span>
               }
-              <strong>{{ pack.amountLabel }}</strong>
+              <strong>{{ i18n.formatCurrency(pack.amountCents) }}</strong>
               <span class="note soft">{{ t('credits.reach', { people: i18n.formatNumber(pack.reachPeople) }) }}</span>
             </button>
           }
@@ -182,7 +185,10 @@ export class CreditSheet {
   private clock: ReturnType<typeof setInterval> | null = null;
 
   readonly selectedPack = computed(() => this.packs().find((pack) => pack.id === this.selected()) ?? null);
-  readonly selectedLabel = computed(() => this.selectedPack()?.amountLabel ?? '');
+  readonly selectedLabel = computed(() => {
+    const pack = this.selectedPack();
+    return pack ? this.i18n.formatCurrency(pack.amountCents) : '';
+  });
   readonly selectedReach = computed(() => this.i18n.formatNumber(this.selectedPack()?.reachPeople ?? 0));
 
   readonly remaining = computed(() => {

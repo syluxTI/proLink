@@ -1,6 +1,6 @@
-export const AD_AUTHORIZATION_VERSION = 'v2';
+export const AD_AUTHORIZATION_VERSION = 'v3';
 
-export const AD_AUTHORIZATION_VERSIONS = ['v1', 'v2'] as const;
+export const AD_AUTHORIZATION_VERSIONS = ['v1', 'v2', 'v3'] as const;
 
 export type AdAuthorizationVersion = (typeof AD_AUTHORIZATION_VERSIONS)[number];
 
@@ -45,9 +45,28 @@ const V2_CLAUSES: AuthorizationClause[] = [
   },
 ];
 
+const V3_CLAUSES: AuthorizationClause[] = [
+  {
+    key: 'serving',
+    title: 'Autorização de veiculação em nome da marca',
+    text: 'Autorizo a Sylux a criar, configurar e veicular anúncios em meu nome nas plataformas selecionadas, e a usar o meu nome comercial, a minha marca e o meu logo nos anúncios, nas contas de anúncio e nas páginas de destino indicadas por mim. Autorizo também a Sylux a adaptar o criativo às exigências técnicas de cada plataforma, inclusive ajustando a duração e o roteiro do trailer e, quando eu tiver permitido, escrevendo o texto do anúncio com inteligência artificial, sem aviso prévio a cada ajuste. Declaro que tenho poderes para dar essa autorização pelo titular da marca e que o conteúdo enviado respeita as políticas de publicidade das plataformas e a legislação aplicável.',
+  },
+  {
+    key: 'imageRights',
+    title: 'Direitos das imagens enviadas',
+    text: 'Declaro que detenho os direitos de uso das imagens, vídeos, textos e demais materiais que enviei, ou que tenho licença válida para usá-los em publicidade paga, incluindo o direito de imagem das pessoas retratadas. Respondo por qualquer reclamação de terceiros sobre esses materiais e autorizo a Sylux a enviá-los às plataformas de anúncio.',
+  },
+  {
+    key: 'spend',
+    title: 'Uso do orçamento',
+    text: 'Estou ciente de que, do valor desta campanha, a parcela destinada à compra de mídia nas plataformas segue a proporção informada nos Termos de uso vigentes, e que o restante remunera a produção do criativo, a configuração e o acompanhamento da campanha pela Sylux. O valor já veiculado não é reembolsável. A parte reservada e ainda não gasta volta ao meu saldo de crédito se a campanha for reprovada, pausada ou encerrada. Alcance, cliques e conversões são estimativas e não são garantidos pela Sylux.',
+  },
+];
+
 export const AD_AUTHORIZATION_TERMS: Record<AdAuthorizationVersion, AuthorizationTerm> = {
   v1: { version: 'v1', clauses: V1_CLAUSES },
   v2: { version: 'v2', clauses: V2_CLAUSES },
+  v3: { version: 'v3', clauses: V3_CLAUSES },
 };
 
 export const AD_AUTHORIZATION_TERM = AD_AUTHORIZATION_TERMS[AD_AUTHORIZATION_VERSION];
