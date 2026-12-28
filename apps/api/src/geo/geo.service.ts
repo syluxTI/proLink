@@ -4,7 +4,16 @@ import { APP_ENV } from '../config/config.module.js';
 import type { AppEnv } from '../config/env.js';
 import type { GeoLocation, GeoResponse } from './geo.types.js';
 
-const EMPTY: GeoLocation = { ip: null, country: null, region: null, city: null, timezone: null, source: 'none' };
+const EMPTY: GeoLocation = {
+  ip: null,
+  country: null,
+  region: null,
+  city: null,
+  timezone: null,
+  latitude: null,
+  longitude: null,
+  source: 'none',
+};
 const COUNTRY = /^[A-Za-z]{2}$/;
 const PRIVATE_V4 = /^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
 const MAX_CACHE_ENTRIES = 5_000;
@@ -27,6 +36,10 @@ interface ProviderPayload {
   city?: unknown;
   timezone?: unknown;
   time_zone?: unknown;
+  latitude?: unknown;
+  longitude?: unknown;
+  lat?: unknown;
+  lon?: unknown;
   status?: unknown;
   success?: unknown;
   error?: unknown;
@@ -49,7 +62,7 @@ export class GeoService {
     return { ...(located ?? { ...EMPTY, ip }), languages, resolvedAt: new Date().toISOString() };
   }
 
-  private clientIp(req: Request): string | null {
+  clientIp(req: Request): string | null {
     const direct = typeof req.ip === 'string' ? req.ip : null;
     const forwarded = req.headers['x-forwarded-for'];
     const chain = Array.isArray(forwarded) ? forwarded[0] : forwarded;
@@ -76,6 +89,8 @@ export class GeoService {
         null,
       city: this.header(req, 'cf-ipcity') ?? this.header(req, 'x-vercel-ip-city') ?? this.header(req, 'x-appengine-city') ?? null,
       timezone: this.header(req, 'cf-timezone') ?? this.header(req, 'x-vercel-ip-timezone') ?? null,
+      latitude: this.coordinate(this.header(req, 'cf-iplatitude') ?? this.header(req, 'x-vercel-ip-latitude'), 90),
+      longitude: this.coordinate(this.header(req, 'cf-iplongitude') ?? this.header(req, 'x-vercel-ip-longitude'), 180),
       source: 'header',
     };
   }
@@ -148,8 +163,16 @@ export class GeoService {
       region: region?.trim() ?? null,
       city,
       timezone: this.timezoneOf(payload),
+      latitude: this.coordinate(payload.latitude ?? payload.lat, 90),
+      longitude: this.coordinate(payload.longitude ?? payload.lon, 180),
       source: 'provider',
     };
+  }
+
+  private coordinate(raw: unknown, limit: number): number | null {
+    const value = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() ? Number.parseFloat(raw) : Number.NaN;
+    if (!Number.isFinite(value) || Math.abs(value) > limit) return null;
+    return Math.round(value * 100) / 100;
   }
 
   private timezoneOf(payload: ProviderPayload): string | null {

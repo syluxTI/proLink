@@ -36,6 +36,7 @@ export class PublicService {
         background: true,
         layout: true,
         isPublished: true,
+        user: { select: { suspendedAt: true } },
         socialIcons: { select: socialIconSelect, orderBy: { position: 'asc' } },
         links: {
           where: { isActive: true },
@@ -59,11 +60,11 @@ export class PublicService {
         },
       },
     });
-    if (!profile || !profile.isPublished) {
+    if (!profile || !profile.isPublished || profile.user.suspendedAt) {
       throw new NotFoundException('Page not found');
     }
     void this.prisma.profile.update({ where: { id: profile.id }, data: { views: { increment: 1 } } }).catch(() => undefined);
-    const { isPublished: _published, id: _id, links, ...page } = profile;
+    const { isPublished: _published, id: _id, user: _user, links, ...page } = profile;
     this.covers.queueMany(links);
     return {
       ...page,
@@ -79,7 +80,7 @@ export class PublicService {
       throw new NotFoundException('Page not found');
     }
     const profile = await this.prisma.profile.findFirst({
-      where: { username, isPublished: true },
+      where: { username, isPublished: true, user: { suspendedAt: null } },
       select: { id: true },
     });
     if (!profile) {
@@ -93,7 +94,7 @@ export class PublicService {
   async registerClick(rawUsername: string, linkId: string, meta: { referrer?: string; userAgent?: string }): Promise<void> {
     const username = rawUsername.trim().toLowerCase();
     const link = await this.prisma.link.findFirst({
-      where: { id: linkId, isActive: true, profile: { username, isPublished: true } },
+      where: { id: linkId, isActive: true, profile: { username, isPublished: true, user: { suspendedAt: null } } },
       select: { id: true },
     });
     if (!link) {

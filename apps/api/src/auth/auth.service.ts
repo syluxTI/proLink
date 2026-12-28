@@ -10,6 +10,7 @@ import type { VerifiedIdentity } from './providers/identity.types.js';
 import type { AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
 
 export interface SessionResult {
+  joined?: boolean;
   accessToken: string;
   expiresIn: number;
   refresh: IssuedRefreshToken;
@@ -48,7 +49,7 @@ export class AuthService {
         include: { user: { include: { profile: { select: { username: true } } } } },
       });
       if (linked) {
-        if (linked.user.deletedAt) {
+        if (linked.user.deletedAt || linked.user.suspendedAt) {
           throw new ForbiddenException('This account has been deactivated');
         }
         return tx.user.update({
@@ -68,7 +69,7 @@ export class AuthService {
         include: { profile: { select: { username: true } } },
       });
       if (byEmail) {
-        if (byEmail.deletedAt) {
+        if (byEmail.deletedAt || byEmail.suspendedAt) {
           throw new ForbiddenException('This account has been deactivated');
         }
         if (!identity.emailVerified) {
@@ -115,7 +116,7 @@ export class AuthService {
         .attachGuest(user.id, referralCode, { ip: meta.ip, userAgent: meta.userAgent })
         .catch((error: Error) => this.logger.warn(`Referral ${referralCode} not attached to ${user.id}: ${error.message}`));
     }
-    return this.buildSession(
+    const session = await this.buildSession(
       {
         id: user.id,
         email: user.email,
@@ -127,6 +128,7 @@ export class AuthService {
       },
       meta,
     );
+    return { ...session, joined };
   }
 
   async refresh(presented: string, meta: ClientMeta): Promise<SessionResult> {
@@ -135,7 +137,7 @@ export class AuthService {
       where: { id: userId },
       include: { profile: { select: { username: true } } },
     });
-    if (!user || user.deletedAt) {
+    if (!user || user.deletedAt || user.suspendedAt) {
       await this.tokens.revokeAllForUser(userId);
       throw new ForbiddenException('This account is no longer active');
     }

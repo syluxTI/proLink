@@ -166,6 +166,11 @@ enum NotificationType {
   CAMPAIGN_FINISHED
 }
 
+enum PageVisitScope {
+  LANDING
+  PROFILE
+}
+
 enum Platform {
   INSTAGRAM
   TIKTOK
@@ -206,6 +211,15 @@ model User {
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
   deletedAt          DateTime?
+  suspendedAt        DateTime?
+  suspendedReason    String?
+  lastSeenAt         DateTime?
+  lastCountry        String?          @db.VarChar(2)
+  lastCity           String?
+  activeSeconds      Int              @default(0)
+  activityEvents     ActivityEvent[]
+  usageDays          UsageDay[]
+  accessLocations    AccessLocation[]
   identities         Identity[]
   profile            Profile?
   refreshTokens      RefreshToken[]
@@ -223,6 +237,7 @@ model User {
 
   @@index([deletedAt])
   @@index([referralCode])
+  @@index([lastSeenAt])
 }
 
 model Referral {
@@ -298,6 +313,7 @@ model Profile {
   links       Link[]
   socialIcons SocialIcon[]
   adVisits    AdVisit[]
+  pageVisits  PageVisit[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -688,4 +704,95 @@ model AdVisit {
 
   @@index([gclid])
   @@index([uploadedAt, visitedAt])
+}
+
+model ActivityEvent {
+  id        BigInt   @id @default(autoincrement())
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String   @db.VarChar(96)
+  method    String?  @db.VarChar(8)
+  path      String?  @db.VarChar(255)
+  status    Int?
+  ip        String?  @db.VarChar(64)
+  country   String?  @db.VarChar(2)
+  region    String?
+  city      String?
+  userAgent String?  @db.VarChar(255)
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+model UsageDay {
+  userId  String   @db.Uuid
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day     DateTime @db.Date
+  seconds Int      @default(0)
+
+  @@id([userId, day])
+  @@index([day])
+}
+
+model AccessLocation {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  country     String   @default("") @db.VarChar(2)
+  region      String   @default("")
+  city        String   @default("")
+  latitude    Float?
+  longitude   Float?
+  hits        Int      @default(1)
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  @@unique([userId, country, region, city])
+  @@index([userId, lastSeenAt])
+}
+
+model PageVisit {
+  id           BigInt         @id @default(autoincrement())
+  scope        PageVisitScope
+  profileId    String?        @db.Uuid
+  profile      Profile?       @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  path         String?        @db.VarChar(255)
+  referrerHost String?        @db.VarChar(255)
+  visitorKey   String?        @db.VarChar(64)
+  country      String?        @db.VarChar(2)
+  region       String?
+  city         String?
+  createdAt    DateTime       @default(now())
+
+  @@index([scope, createdAt])
+  @@index([profileId, createdAt])
+}
+
+model HubSession {
+  id         String    @id @default(uuid()) @db.Uuid
+  tokenHash  String    @unique
+  label      String
+  ip         String?   @db.VarChar(64)
+  userAgent  String?   @db.VarChar(255)
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime?
+  expiresAt  DateTime
+  revokedAt  DateTime?
+
+  @@index([expiresAt])
+}
+
+model HubAuditEntry {
+  id           BigInt   @id @default(autoincrement())
+  sessionId    String?  @db.VarChar(64)
+  actor        String?  @db.VarChar(120)
+  action       String   @db.VarChar(64)
+  targetUserId String?  @db.Uuid
+  detail       Json?
+  ip           String?  @db.VarChar(64)
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([targetUserId, createdAt])
 }
