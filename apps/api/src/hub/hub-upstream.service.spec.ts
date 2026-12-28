@@ -130,6 +130,27 @@ describe('HubUpstreamService', () => {
     expect(JSON.parse(String(res.body))).toEqual({ error: { code: 'not_found' } });
   });
 
+  it('signs in with the password alone and returns the cookies instead of relaying them', async () => {
+    const fetchSpy = upstreamAnswers(new Response(null, { status: 204, headers: { 'set-cookie': '__Host-sid=abc; Path=/; HttpOnly; Secure' } }));
+    const cookies = await new HubUpstreamService(env).login(request({ method: 'POST', body: { email: 'a@b.c', password: 'segredo' } }), 'segredo');
+    expect(cookies).toEqual(['sx_h_sid=abc; HttpOnly; Secure; Path=/api/v1']);
+    const [url, init] = fetchSpy.mock.calls[0] as [URL, RequestInit];
+    expect(url.href).toBe('https://sylux-api.test/v1/auth/login');
+    expect(init.body).toBe(JSON.stringify({ password: 'segredo' }));
+  });
+
+  it('tells a refused password apart from a Sylux API failure', async () => {
+    const service = new HubUpstreamService(env);
+    upstreamAnswers(Response.json({ error: { code: 'unauthorized' } }, { status: 401 }));
+    await expect(service.login(request({ method: 'POST' }), 'errada')).rejects.toThrow('E-mail ou senha incorretos');
+    upstreamAnswers(new Response(null, { status: 429 }));
+    await expect(service.login(request({ method: 'POST' }), 'errada')).rejects.toThrow('Muitas tentativas');
+    upstreamAnswers(new Response(null, { status: 500 }));
+    await expect(service.login(request({ method: 'POST' }), 'certa')).rejects.toThrow('não concluiu o login');
+    upstreamAnswers(new Response(null, { status: 204 }));
+    await expect(service.login(request({ method: 'POST' }), 'certa')).rejects.toThrow('não abriu a sessão');
+  });
+
   it('answers 502 when the Sylux API cannot be reached', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('fetch failed'))));
     const { res } = reply();

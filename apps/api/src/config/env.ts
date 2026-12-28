@@ -43,6 +43,7 @@ export interface AppEnv {
   pix: { key?: string; receiver?: string; bank: string; city: string; postalCode?: string };
   geo: { providerUrl?: string; providerToken?: string; cacheTtlMinutes: number };
   hub: {
+    adminEmail?: string;
     adminPassword?: string;
     upstreamUrl?: string;
     upstreamTimeoutMs: number;
@@ -169,6 +170,10 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
     if (!geoProviderUrl.includes('{ip}')) {
       throw new Error('GEOIP_URL must contain the {ip} placeholder');
     }
+  }
+  const hubEmail = raw.HUB_ADMIN_EMAIL?.trim().toLowerCase() || undefined;
+  if (hubEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(hubEmail)) {
+    throw new Error('HUB_ADMIN_EMAIL must be a valid e-mail address');
   }
   const hubPassword = raw.HUB_ADMIN_PASSWORD?.trim() || undefined;
   if (hubPassword && hubPassword.length < HUB_PASSWORD_MIN_LENGTH) {
@@ -309,6 +314,7 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
       cacheTtlMinutes: int(raw, 'GEOIP_CACHE_TTL_MINUTES', 720),
     },
     hub: {
+      adminEmail: hubEmail,
       adminPassword: hubPassword,
       upstreamUrl: hubUpstreamRaw,
       upstreamTimeoutMs: int(raw, 'HUB_UPSTREAM_TIMEOUT_MS', 10000),

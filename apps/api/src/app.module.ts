@@ -96,11 +96,14 @@ export class AppModule implements OnModuleInit {
       this.logger.warn('MAIL_DRIVER=log: transactional e-mails are only written to the log');
     }
     if (this.env.hub.upstreamUrl && this.env.hub.adminPassword) {
-      this.logger.warn('HUB_UPSTREAM_URL and HUB_ADMIN_PASSWORD are both set: the Sylux API session wins and the local password is ignored');
+      this.logger.warn('HUB_UPSTREAM_URL and HUB_ADMIN_PASSWORD are both set: the Sylux API checks the password and the local one is ignored');
     }
     if (!this.env.hub.upstreamUrl && !this.env.hub.adminPassword) {
       this.logger.warn('Neither HUB_UPSTREAM_URL nor HUB_ADMIN_PASSWORD is configured: the Sylux Hub console cannot sign in');
-    } else if (this.env.hub.origins.length === 0) this.logger.warn('HUB_ORIGIN not configured: browsers on the Sylux Hub will be refused');
+    } else {
+      if (!this.env.hub.adminEmail) this.logger.warn('HUB_ADMIN_EMAIL not configured: the Sylux Hub console cannot sign in');
+      if (this.env.hub.origins.length === 0) this.logger.warn('HUB_ORIGIN not configured: browsers on the Sylux Hub will be refused');
+    }
     if (this.env.nodeEnv === 'production' && !this.env.cookieSecure) {
       this.logger.warn('COOKIE_SECURE=false in production: refresh cookies will be sent over plain HTTP');
     }

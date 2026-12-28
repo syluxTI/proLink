@@ -1,4 +1,4 @@
-import { BadGatewayException, GatewayTimeoutException, Inject, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { BadGatewayException, GatewayTimeoutException, HttpException, HttpStatus, Inject, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { APP_ENV } from '../config/config.module.js';
 import type { AppEnv } from '../config/env.js';
@@ -113,6 +113,27 @@ export class HubUpstreamService {
     return session;
   }
 
+  async login(req: Request, password: string): Promise<string[]> {
+    const response = await this.call('POST', 'auth/login', '', req, JSON.stringify({ password }));
+    if ([400, 401, 422].includes(response.status)) throw new UnauthorizedException('E-mail ou senha incorretos');
+    if (response.status === 429) throw new HttpException('Muitas tentativas. Aguarde um minuto.', HttpStatus.TOO_MANY_REQUESTS);
+    if (!response.ok) {
+      this.logger.error(`Sylux API answered ${response.status} to the sign-in`);
+      throw new BadGatewayException('A API da Sylux não concluiu o login');
+    }
+    const cookies = this.localCookies(response);
+    if (cookies.length === 0) throw new BadGatewayException('A API da Sylux não abriu a sessão');
+    return cookies;
+  }
+
+  async logout(req: Request): Promise<string[]> {
+    this.forget(req);
+    if (upstreamCookieHeader(req.headers.cookie).length === 0) return [];
+    const response = await this.call('POST', 'auth/logout', '', req, undefined);
+    if (!response.ok && response.status !== 401) this.logger.warn(`Sylux API answered ${response.status} to the sign-out`);
+    return this.localCookies(response);
+  }
+
   forget(req: Request): void {
     const cookie = upstreamCookieHeader(req.headers.cookie);
     if (cookie.length > 0) this.sessions.delete(sha256(cookie));
@@ -128,14 +149,18 @@ export class HubUpstreamService {
       const value = response.headers.get(name);
       if (value !== null) res.setHeader(name, value);
     }
-    const cookies = response.headers
-      .getSetCookie()
-      .map((raw) => rewriteSetCookie(raw, `/${this.env.apiPrefix}`))
-      .filter((entry): entry is string => entry !== null);
+    const cookies = this.localCookies(response);
     if (cookies.length > 0) res.setHeader('set-cookie', cookies);
     const payload = Buffer.from(await response.arrayBuffer());
     if (payload.length === 0) res.end();
     else res.end(payload);
+  }
+
+  private localCookies(response: globalThis.Response): string[] {
+    return response.headers
+      .getSetCookie()
+      .map((raw) => rewriteSetCookie(raw, `/${this.env.apiPrefix}`))
+      .filter((entry): entry is string => entry !== null);
   }
 
   private async call(method: string, path: string, search: string, req: Request, body: string | undefined): Promise<globalThis.Response> {
