@@ -114,13 +114,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .hero .word,
-  .hero .intro {
-    opacity: 1;
-  }
-}
-
 @keyframes cue {
   0% {
     transform: translateY(0);

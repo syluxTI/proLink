@@ -202,6 +202,7 @@ export class SocialDock {
   private watching = false;
   private sizeWatcher: ResizeObserver | null = null;
   private readonly onViewportChange = (): void => this.placePop();
+  private readonly onScroll = (): void => this.placePop(true);
 
   constructor() {
     this.destroyRef.onDestroy(() => this.unwatchViewport());
@@ -380,17 +381,18 @@ export class SocialDock {
     this.placePop();
   }
 
-  private placePop(): void {
+  private placePop(keepSide = false): void {
     const anchorEl = this.anchorEl;
     const view = this.document.defaultView;
     if (!anchorEl || !anchorEl.isConnected || !view) return;
     const pop = this.popRef()?.nativeElement;
     const width = Math.min(pop?.offsetWidth || POP_W, Math.max(0, view.innerWidth - 24));
     const height = pop?.offsetHeight || POP_H;
-    const lugar = placeAbove(anchorEl.getBoundingClientRect(), width, height, view.innerWidth, view.innerHeight);
+    const lado = keepSide ? this.popAbove() : undefined;
+    const lugar = placeAbove(anchorEl.getBoundingClientRect(), width, height, view.innerWidth, view.innerHeight, lado);
     this.popAbove.set(lugar.above);
-    this.popX.set(lugar.x);
-    this.popY.set(lugar.y);
+    this.popX.set(lugar.x + Math.round(view.scrollX || 0));
+    this.popY.set(lugar.y + Math.round(view.scrollY || 0));
   }
 
   private showPop(): void {
@@ -409,6 +411,7 @@ export class SocialDock {
     if (this.watching || !view) return;
     this.watching = true;
     view.addEventListener('resize', this.onViewportChange);
+    this.document.addEventListener('scroll', this.onScroll, { capture: true, passive: true });
     const pop = this.popRef()?.nativeElement;
     if (pop && typeof view.ResizeObserver === 'function') {
       this.sizeWatcher = new view.ResizeObserver(this.onViewportChange);
@@ -421,6 +424,7 @@ export class SocialDock {
     this.watching = false;
     const view = this.document.defaultView;
     view?.removeEventListener('resize', this.onViewportChange);
+    this.document.removeEventListener('scroll', this.onScroll, { capture: true });
     this.sizeWatcher?.disconnect();
     this.sizeWatcher = null;
   }

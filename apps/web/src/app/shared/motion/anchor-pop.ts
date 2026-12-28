@@ -12,16 +12,14 @@ export interface Lugar {
 }
 
 export const POP_MARGIN = 12;
-export const POP_GAP = 9;
+export const POP_GAP = 6;
 
-export function placeAbove(anchor: Caixa, largura: number, altura: number, vw: number, vh: number): Lugar {
+export function placeAbove(anchor: Caixa, largura: number, altura: number, vw: number, vh: number, lado?: boolean): Lugar {
   const abaixo = vh - anchor.bottom - POP_GAP - POP_MARGIN;
   const acima = anchor.top - POP_GAP - POP_MARGIN;
-  const above = abaixo < altura && acima > abaixo;
+  const above = lado ?? (abaixo < altura && acima > abaixo);
 
-  const topo = above ? anchor.top - POP_GAP - altura : anchor.bottom + POP_GAP;
-  const limite = Math.max(POP_MARGIN, vh - POP_MARGIN - altura);
-  const y = Math.round(Math.min(Math.max(POP_MARGIN, topo), limite));
+  const y = Math.round(above ? anchor.top - POP_GAP - altura : anchor.bottom + POP_GAP);
 
   const meio = anchor.left + anchor.width / 2;
   const minimo = POP_MARGIN + largura / 2;

@@ -94,7 +94,7 @@ function anchorAdd(fixture: ComponentFixture<SocialDock>, rect: DOMRect): HTMLEl
   return add;
 }
 
-const POP_GAP = 9;
+const POP_GAP = 6;
 const POP_MARGIN = 12;
 const FALLBACK_W = 272;
 const FALLBACK_H = 240;
@@ -360,7 +360,7 @@ describe('posicao do popover em relacao ao botao', () => {
     expect(fixture.componentInstance.popAbove()).toBe(false);
   });
 
-  it('fica parado ao rolar e so recalcula ao redimensionar', () => {
+  it('segue o botao ao rolar sem trocar de lado e so troca ao redimensionar', () => {
     window.innerHeight = 768;
     window.innerWidth = 1024;
     const fixture = build();
@@ -372,12 +372,12 @@ describe('posicao do popover em relacao ao botao', () => {
     add.getBoundingClientRect = () => rectAt(650, 400);
     document.documentElement.dispatchEvent(new Event('scroll', { bubbles: true }));
     expect(fixture.componentInstance.popAbove()).toBe(false);
-    expect(fixture.componentInstance.popY()).toBe(before);
-
-    window.innerHeight = 2000;
-    window.dispatchEvent(new Event('resize'));
-    expect(fixture.componentInstance.popAbove()).toBe(false);
+    expect(fixture.componentInstance.popY()).not.toBe(before);
     expect(fixture.componentInstance.popY()).toBe(650 + 46 + POP_GAP);
+
+    window.dispatchEvent(new Event('resize'));
+    expect(fixture.componentInstance.popAbove()).toBe(true);
+    expect(fixture.componentInstance.popY()).toBe(650 - POP_GAP - FALLBACK_H);
   });
 
   it('para de acompanhar a tela depois de fechar', () => {
@@ -391,6 +391,7 @@ describe('posicao do popover em relacao ao botao', () => {
 
     add.getBoundingClientRect = () => rectAt(650, 400);
     window.dispatchEvent(new Event('resize'));
+    document.documentElement.dispatchEvent(new Event('scroll', { bubbles: true }));
     expect(fixture.componentInstance.popY()).toBe(before);
   });
 

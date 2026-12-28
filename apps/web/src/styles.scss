@@ -791,12 +791,12 @@ img {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
+  html:not(.force-motion) {
     scroll-behavior: auto;
   }
-  *,
-  *::before,
-  *::after {
+  html:not(.force-motion) *,
+  html:not(.force-motion) *::before,
+  html:not(.force-motion) *::after {
     animation-duration: 0.001ms !important;
     transition-duration: 0.001ms !important;
   }
