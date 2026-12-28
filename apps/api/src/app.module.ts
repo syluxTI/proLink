@@ -27,6 +27,8 @@ import { PaymentsModule } from './payments/payments.module.js';
 import { GeoModule } from './geo/geo.module.js';
 import { ReferralsModule } from './referrals/referrals.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
+import { TrackingModule } from './tracking/tracking.module.js';
+import { HubModule } from './hub/hub.module.js';
 import { HealthController } from './health/health.controller.js';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
@@ -65,6 +67,8 @@ import { TokenService } from './auth/token.service.js';
     GeoModule,
     ReferralsModule,
     NotificationsModule,
+    TrackingModule,
+    HubModule,
   ],
   controllers: [HealthController],
   providers: [
@@ -89,6 +93,8 @@ export class AppModule implements OnModuleInit {
     if (this.env.mail.driver === 'log') {
       this.logger.warn('MAIL_DRIVER=log: transactional e-mails are only written to the log');
     }
+    if (!this.env.hub.adminPassword) this.logger.warn('HUB_ADMIN_PASSWORD not configured: the Sylux Hub console cannot sign in');
+    else if (this.env.hub.origins.length === 0) this.logger.warn('HUB_ORIGIN not configured: browsers on the Sylux Hub will be refused');
     if (this.env.nodeEnv === 'production' && !this.env.cookieSecure) {
       this.logger.warn('COOKIE_SECURE=false in production: refresh cookies will be sent over plain HTTP');
     }

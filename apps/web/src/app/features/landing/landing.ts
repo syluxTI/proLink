@@ -1,3 +1,4 @@
+import { InsightsService } from '../../core/insights/insights.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { animate, stagger } from 'animejs';
@@ -35,6 +36,7 @@ export class Landing {
   readonly auroraAccent = computed(() => (this.themeService.resolved() === 'light' ? '#0D0D0C' : '#F0EEE6'));
 
   readonly auth = inject(AuthService);
+  private readonly insights = inject(InsightsService);
   private readonly toast = inject(ToastService);
   private readonly motion = inject(MotionService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -74,7 +76,10 @@ export class Landing {
   private ctx?: gsap.Context;
 
   constructor() {
-    afterNextRender(() => this.setupMotion());
+    afterNextRender(() => {
+      this.insights.visit('LANDING');
+      this.setupMotion();
+    });
     this.destroyRef.onDestroy(() => {
       this.smoother?.kill();
       this.ctx?.revert();

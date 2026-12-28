@@ -594,6 +594,55 @@ catálogo base e registre o loader em `messages/index.ts`. O TypeScript acusa qu
 Os documentos legais seguem apenas em português e inglês: o original é o português (é ele que vale
 juridicamente) e as demais línguas recebem a versão em inglês com um aviso de tradução de cortesia.
 
+## Console administrativo (Sylux Hub)
+
+O painel de administração do LoopGate vive no **Sylux Hub** (repositório `sylux`, rota `/hub/loopgate`).
+Esta API expõe para ele um conjunto próprio de rotas em **`/api/v1`**, separado do login dos usuários.
+No hub, a URL base a informar é a origem da API com o prefixo, por exemplo `https://loopgate.sylux.com.br/api`.
+
+| Variável                | Para que serve                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------ |
+| `HUB_ADMIN_PASSWORD`    | Senha do console (mínimo de 16 caracteres). Sem ela, o login do hub responde 503.                 |
+| `HUB_ORIGIN`            | Origens do hub autorizadas, separadas por vírgula (ex.: `https://sylux.com.br`).                  |
+| `HUB_SESSION_TTL_HOURS` | Validade da sessão do console. Padrão: 12 horas.                                                  |
+| `HUB_COOKIE_SAMESITE`   | `lax`, `none` ou `strict`. Padrão: `none` com `COOKIE_SECURE=true`, senão `lax`.                  |
+
+Como funciona:
+
+- `POST /api/v1/auth/login` confere a senha em tempo constante (5 tentativas por minuto por IP) e grava a
+  sessão na tabela `HubSession`, guardando só o hash do token. O cookie `lg_hub` é `httpOnly` e restrito a `/api/v1`.
+- Toda rota do hub valida o header `Origin` contra `HUB_ORIGIN`; escrita sem `Origin` é recusada.
+- Desativar ou reativar uma conta e remover uma rede social ficam registrados em `HubAuditEntry`, com o motivo.
+
+| Método | Rota                                                  | O que devolve ou faz                                              |
+| ------ | ----------------------------------------------------- | ----------------------------------------------------------------- |
+| GET    | `/api/v1/loopgate/overview`                           | Totais de perfis, links, cliques e visualizações                  |
+| GET    | `/api/v1/loopgate/users`                              | Contas com situação, criação, último acesso e tempo de uso        |
+| GET    | `/api/v1/loopgate/users/:id`                          | Detalhe da conta: redes, uso por dia, locais de acesso, convites  |
+| POST   | `/api/v1/loopgate/users/:id/suspend`                  | Desativa a conta, revoga as sessões e tira a página pública do ar |
+| POST   | `/api/v1/loopgate/users/:id/reactivate`               | Reativa a conta                                                   |
+| DELETE | `/api/v1/loopgate/users/:id/socials/:kind/:socialId`  | Remove uma telinha (`link`) ou um ícone (`icon`) da conta         |
+| GET    | `/api/v1/loopgate/users/:id/activity`                 | Log de atividade da conta                                         |
+| GET    | `/api/v1/loopgate/activity`                           | Log de atividade de todas as contas                               |
+| GET    | `/api/v1/loopgate/analytics?days=30`                  | Visitas da landing e dos perfis, cliques, cadastros e origens     |
+| GET    | `/api/v1/loopgate/map`                                | Último local conhecido de cada conta e as ligações por convite    |
+| GET    | `/api/v1/loopgate/profiles`, `/links`, `/domains`     | Listagens de perfis, links e domínios                             |
+
+### O que passa a ser coletado
+
+- **Atividade** (`ActivityEvent`): toda requisição de escrita feita por um usuário logado vira uma linha com a
+  rota, o status, o IP, a cidade aproximada e o navegador. O corpo da requisição nunca é guardado.
+- **Tempo na plataforma** (`UsageDay`): o app envia `POST /api/me/pulse` a cada 30 s enquanto a aba está visível
+  e houve interação nos últimos 5 minutos. O servidor nunca credita mais tempo do que o decorrido.
+- **Locais de acesso** (`AccessLocation`): país, região e cidade resolvidos pelo IP, com coordenadas
+  arredondadas a duas casas (precisão de cidade), do primeiro acesso ao mais recente.
+- **Visitas** (`PageVisit`): a landing e as páginas públicas enviam `POST /api/insights/visit`. Não há cookie nem
+  identificador persistente: o visitante único do dia é um hash que muda a cada dia. Quem recusou a categoria
+  de análise no banner de consentimento não é contado.
+
+Ao excluir a própria conta, o usuário tem a atividade, os locais e o tempo de uso apagados junto.
+**Essa coleta precisa estar descrita na política de privacidade** antes de ir ao ar.
+
 ## Segurança
 
 - Access token JWT de curta duração (15 min) em memória no frontend; refresh token opaco de 30 dias em cookie `httpOnly`, `SameSite=Strict`, `Secure`, com rotação e detecção de reuso (a família inteira é revogada se um token antigo for reapresentado). Há uma janela de tolerância de 30 s após cada rotação para não derrubar a sessão quando duas abas ou uma navegação abortada fazem refresh ao mesmo tempo.

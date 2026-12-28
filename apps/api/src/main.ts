@@ -42,10 +42,10 @@ async function bootstrap(): Promise<void> {
   }
   app.useBodyParser('json', { limit: '64kb' });
   app.enableCors({
-    origin: env.webOrigins,
+    origin: [...new Set([...env.webOrigins, ...env.hub.origins])],
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Correlation-ID'],
     maxAge: 600,
   });
   app.useGlobalPipes(

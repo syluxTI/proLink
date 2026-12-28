@@ -26,6 +26,7 @@ import { AuthService, type SessionResult } from './auth.service.js';
 import { GoogleVerifier } from './providers/google.verifier.js';
 import { DevLoginDto, SocialLoginDto } from './dto/social-login.dto.js';
 import type { ClientMeta } from './token.service.js';
+import { TrackingService } from '../tracking/tracking.service.js';
 
 export const REFRESH_COOKIE = 'pl_rt';
 
@@ -36,6 +37,7 @@ export class AuthController {
     @Inject(APP_ENV) private readonly env: AppEnv,
     private readonly auth: AuthService,
     private readonly google: GoogleVerifier,
+    private readonly tracking: TrackingService,
   ) {}
 
   @Public()
@@ -70,6 +72,7 @@ export class AuthController {
       this.meta(req),
       dto.referralCode,
     );
+    this.recordLogin(req, session);
     return this.respond(res, session);
   }
 
@@ -82,6 +85,7 @@ export class AuthController {
     this.assertSameOriginRequest(req);
     const identity = await this.google.verify(dto.idToken, dto.nonce);
     const session = await this.auth.loginWithIdentity(identity, this.meta(req), dto.referralCode);
+    this.recordLogin(req, session);
     return this.respond(res, session);
   }
 
@@ -132,6 +136,10 @@ export class AuthController {
     const host = hostPart.replace(/[^a-z0-9.-]/g, '').replace(/^\.+|\.+$/g, '');
     if (!host) return `${local}@dev.local`;
     return host.includes('.') ? `${local}@${host}` : `${local}@${host}.local`;
+  }
+
+  private recordLogin(req: Request, session: SessionResult): void {
+    void this.tracking.record(session.user.id, req, { type: session.joined ? 'auth.signup' : 'auth.login', status: HttpStatus.OK });
   }
 
   private respond(res: Response, session: SessionResult) {

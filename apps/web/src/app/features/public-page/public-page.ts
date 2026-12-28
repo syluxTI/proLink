@@ -1,3 +1,4 @@
+import { InsightsService } from '../../core/insights/insights.service';
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -49,6 +50,7 @@ export class PublicPage {
 
   private readonly service = inject(PublicService);
   private readonly consent = inject(ConsentService);
+  private readonly insights = inject(InsightsService);
   private readonly router = inject(Router);
   private readonly seo = inject(SeoService);
   readonly i18n = inject(I18nService);
@@ -179,6 +181,7 @@ export class PublicPage {
       this.status.set('ready');
       this.seo.setDocument('seo.public.title', 'seo.public.description', { name: data.displayName });
       void this.reportAdVisit(data.username);
+      this.insights.visit('PROFILE', data.username);
       afterNextRender(() => this.enter(), { injector: this.injector });
     } catch {
       this.status.set('missing');

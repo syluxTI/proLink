@@ -71,6 +71,17 @@ describe('GeoService', () => {
     expect(vi.mocked(fetch).mock.calls[0]?.[0]).toBe('https://geo.test/198.51.100.9?key=secret');
   });
 
+  it('keeps coordinates at city precision and drops impossible ones', async () => {
+    answer({ success: true, country_code: 'BR', city: 'Brasília', latitude: -15.779722, longitude: -47.929722 });
+    const located = await new GeoService(withProvider).resolve(request({}, '198.51.100.9'));
+    expect(located.latitude).toBe(-15.78);
+    expect(located.longitude).toBe(-47.93);
+    answer({ success: true, country_code: 'BR', latitude: 123, longitude: 'abc' });
+    const broken = await new GeoService(withProvider).resolve(request({}, '198.51.100.10'));
+    expect(broken.latitude).toBeNull();
+    expect(broken.longitude).toBeNull();
+  });
+
   it('reuses the cached answer for the same address', async () => {
     answer({ success: true, country_code: 'FR', timezone: 'Europe/Paris' });
     const service = new GeoService(withProvider);

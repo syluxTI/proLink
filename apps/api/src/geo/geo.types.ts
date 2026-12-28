@@ -6,6 +6,8 @@ export interface GeoLocation {
   region: string | null;
   city: string | null;
   timezone: string | null;
+  latitude: number | null;
+  longitude: number | null;
   source: GeoSource;
 }
 

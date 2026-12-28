@@ -1,3 +1,4 @@
+import { InsightsService } from './core/insights/insights.service';
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
 import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
@@ -58,6 +59,7 @@ export class App {
   readonly showChrome = computed(() => !this.bare && this.navigation()?.snapshot.data['chrome'] !== false);
 
   constructor() {
+    inject(InsightsService).start();
     effect(() => {
       this.document.body.classList.toggle('has-theme-switch', this.showChrome());
     });

@@ -1,6 +1,7 @@
 const MAX_MATCH_WINDOW_MINUTES = 5;
 const DEFAULT_GEOIP_URL = 'https://ipwho.is/{ip}';
 const DISABLED = ['off', 'none', 'false', '0'];
+const HUB_PASSWORD_MIN_LENGTH = 16;
 const STORAGE_DRIVERS = ['disk', 'local', 's3'];
 const S3_URL_STYLES = ['virtual-host', 'virtual', 'path'];
 
@@ -40,6 +41,7 @@ export interface AppEnv {
   ga4: { measurementId?: string; apiSecret?: string; enabled: boolean };
   pix: { key?: string; receiver?: string; bank: string; city: string; postalCode?: string };
   geo: { providerUrl?: string; providerToken?: string; cacheTtlMinutes: number };
+  hub: { adminPassword?: string; origins: string[]; sessionTtlHours: number; cookieSameSite: 'lax' | 'none' | 'strict' };
   referral: { rewardCents: number; rewardPlan: 'MONTHLY' };
   trafficReachPerBrl: number;
   trafficMediaSharePercent: number;
@@ -145,6 +147,32 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
       throw new Error('GEOIP_URL must contain the {ip} placeholder');
     }
   }
+  const hubPassword = raw.HUB_ADMIN_PASSWORD?.trim() || undefined;
+  if (hubPassword && hubPassword.length < HUB_PASSWORD_MIN_LENGTH) {
+    throw new Error(`HUB_ADMIN_PASSWORD must have at least ${HUB_PASSWORD_MIN_LENGTH} characters`);
+  }
+  const hubOrigins = (raw.HUB_ORIGIN ?? '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  for (const origin of hubOrigins) {
+    let parsed: URL;
+    try {
+      parsed = new URL(origin);
+    } catch {
+      throw new Error(`HUB_ORIGIN contains an invalid URL: ${origin}`);
+    }
+    if (isProd && parsed.protocol !== 'https:') {
+      throw new Error('HUB_ORIGIN must use https in production');
+    }
+  }
+  const hubSameSite = (raw.HUB_COOKIE_SAMESITE?.trim().toLowerCase() || (cookieSecure ? 'none' : 'lax')) as 'lax' | 'none' | 'strict';
+  if (!['lax', 'none', 'strict'].includes(hubSameSite)) {
+    throw new Error('HUB_COOKIE_SAMESITE must be lax, none or strict');
+  }
+  if (hubSameSite === 'none' && !cookieSecure) {
+    throw new Error('HUB_COOKIE_SAMESITE=none requires COOKIE_SECURE=true');
+  }
   const mailDriver = str(raw, 'MAIL_DRIVER', 'log').toLowerCase();
   if (!['resend', 'smtp', 'log'].includes(mailDriver)) {
     throw new Error('MAIL_DRIVER must be resend, smtp or log');
@@ -238,6 +266,12 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
       providerUrl: geoProviderUrl,
       providerToken: raw.GEOIP_TOKEN?.trim() || undefined,
       cacheTtlMinutes: int(raw, 'GEOIP_CACHE_TTL_MINUTES', 720),
+    },
+    hub: {
+      adminPassword: hubPassword,
+      origins: hubOrigins,
+      sessionTtlHours: int(raw, 'HUB_SESSION_TTL_HOURS', 12),
+      cookieSameSite: hubSameSite,
     },
     referral: { rewardCents: int(raw, 'REFERRAL_REWARD_CENTS', 2000), rewardPlan: 'MONTHLY' },
     trafficReachPerBrl: int(raw, 'TRAFFIC_REACH_PER_BRL', 150),
