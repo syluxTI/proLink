@@ -514,8 +514,8 @@
 }
 
 @if (slotsOpen()) {
-<app-slots-sheet (close)="closeSlots()">
-  <app-layout-studio sections="slots" [layout]="layout()" [background]="background()" [accent]="accentColor()"
+<app-slots-sheet #slotsSheet (close)="closeSlots()">
+  <app-layout-studio sections="slots" [closable]="true" (closed)="slotsSheet.dismiss()" [layout]="layout()" [background]="background()" [accent]="accentColor()"
     [links]="preview().links" [taken]="pageNetworks()" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
     [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
     (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />

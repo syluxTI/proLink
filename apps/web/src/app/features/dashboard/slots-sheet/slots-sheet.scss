@@ -37,15 +37,13 @@
   --lg-blur: 34px;
   position: relative;
   width: min(620px, 100%);
-  max-height: calc(min(92svh, 900px) + var(--sheet-bleed, 0px));
+  max-height: calc(70svh + var(--sheet-bleed, 0px));
   border-radius: 30px 30px 0 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .top {
-  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -76,46 +74,7 @@
 }
 
 .body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0 14px 6px;
-}
-
-.foot {
-  flex: 0 0 auto;
-  display: flex;
-  justify-content: center;
-  padding: 12px 24px calc(16px + var(--sheet-safe-bottom, env(safe-area-inset-bottom, 0px)));
-}
-
-.close {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  color: var(--text);
-  background: var(--surface-solid);
-  box-shadow:
-    0 0 0 1px var(--border-strong),
-    var(--edge-soft),
-    0 10px 26px rgba(var(--shadow-rgb), var(--shadow-a-05, 0.4));
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform 0.2s var(--ease);
-
-  svg {
-    width: 26px;
-    height: 26px;
-  }
-
-  &:active {
-    transform: scale(0.92);
-  }
+  padding: 0 14px calc(16px + var(--sheet-safe-bottom, env(safe-area-inset-bottom, 0px)));
 }
 
 @media (min-width: 640px) {
@@ -125,11 +84,11 @@
 
   .sheet {
     border-radius: 32px;
-    max-height: min(86svh, 860px);
+    max-height: 70svh;
   }
 
-  .foot {
-    padding-bottom: 18px;
+  .body {
+    padding-bottom: 16px;
   }
 }
 

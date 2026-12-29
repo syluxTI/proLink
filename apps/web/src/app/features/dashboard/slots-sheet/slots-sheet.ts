@@ -30,14 +30,6 @@ import { SheetDrag } from '../../../shared/motion/sheet-drag';
       <div class="body">
         <ng-content />
       </div>
-
-      <footer class="foot">
-        <button type="button" class="close" (click)="dismiss()" [attr.aria-label]="t('common.close')" [attr.title]="t('common.close')">
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-          </svg>
-        </button>
-      </footer>
     </div>
   `,
   styleUrl: './slots-sheet.scss',

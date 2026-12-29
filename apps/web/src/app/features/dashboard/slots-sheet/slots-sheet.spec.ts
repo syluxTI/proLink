@@ -10,7 +10,7 @@ import { SlotsSheet } from './slots-sheet';
   imports: [SlotsSheet],
   template: `
     @if (open()) {
-      <app-slots-sheet (close)="open.set(false)"><p class="inside">conteúdo</p></app-slots-sheet>
+      <app-slots-sheet #sheet (close)="open.set(false)"><button class="inside" (click)="sheet.dismiss()">fechar</button></app-slots-sheet>
     }
   `,
 })
@@ -28,21 +28,21 @@ function mount(reduced: boolean) {
 }
 
 describe('SlotsSheet', () => {
-  it('mostra o conteúdo dentro do modal, trava o scroll e põe o fechar centralizado no rodapé', async () => {
+  it('mostra o conteúdo dentro do modal, sem botão de fechar próprio, e trava o scroll', async () => {
     const fixture = mount(true);
     await fixture.whenStable();
     const root: HTMLElement = fixture.nativeElement;
     expect(root.querySelector('.sheet .body .inside')).not.toBeNull();
-    expect(root.querySelector('.sheet .foot .close')).not.toBeNull();
-    expect(root.querySelector('.sheet .top .close')).toBeNull();
+    expect(root.querySelector('.sheet .foot')).toBeNull();
+    expect(root.querySelector('.sheet .close')).toBeNull();
     expect(document.body.classList.contains(SCROLL_LOCK_CLASS)).toBe(true);
   });
 
-  it('o botão de fechar remove o modal e libera o scroll', async () => {
+  it('o fechar de dentro do conteúdo remove o modal e libera o scroll', async () => {
     const fixture = mount(true);
     await fixture.whenStable();
     const root: HTMLElement = fixture.nativeElement;
-    root.querySelector<HTMLButtonElement>('.foot .close')!.click();
+    root.querySelector<HTMLButtonElement>('.inside')!.click();
     fixture.detectChanges();
     await fixture.whenStable();
     expect(root.querySelector('app-slots-sheet')).toBeNull();

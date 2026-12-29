@@ -282,6 +282,13 @@ export type StudioSection = 'all' | 'page' | 'media' | 'hero' | 'title' | 'slots
                 </div>
               }
             </div>
+            @if (closable()) {
+              <button type="button" class="studio-close" (click)="closed.emit()" [attr.aria-label]="t('common.close')" [attr.title]="t('common.close')">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+                </svg>
+              </button>
+            }
           </section>
           }
         </div>
@@ -310,7 +317,9 @@ export class LayoutStudio {
   readonly themeChange = output<Theme>();
   readonly layoutChange = output<PageLayout>();
   readonly backgroundChange = output<PageBackground>();
+  readonly closable = input(false);
   readonly generate = output<MediaSlot>();
+  readonly closed = output<void>();
 
   readonly i18n = inject(I18nService);
   readonly t = this.i18n.t;

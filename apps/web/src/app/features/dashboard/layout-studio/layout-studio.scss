@@ -474,3 +474,33 @@ app-premium-gate {
     padding-inline-start: 3px;
   }
 }
+
+.studio-close {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 52px;
+  height: 52px;
+  margin: 6px auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: var(--text);
+  background: var(--surface-solid);
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    var(--edge-soft),
+    0 10px 26px rgba(var(--shadow-rgb), var(--shadow-a-05, 0.4));
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.2s var(--ease);
+
+  svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  &:active {
+    transform: scale(0.92);
+  }
+}
