@@ -6,6 +6,7 @@ import { MotionService } from '../../../core/motion/motion';
 import { ScrollLockService } from '../../../core/motion/scroll-lock';
 import { FormsModule } from '@angular/forms';
 import type { CreateLinkPayload, Link, Platform } from '../../../core/api/api.types';
+import { LINK_CHECK_DELAY_MS, LinksService, linkCheckState, type LinkCheckState } from '../../../core/api/links.service';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { PlatformTextService } from '../../../core/platforms/platform-text';
 import { PLATFORM_LIST, platformMeta, type PlatformMeta } from '../../../core/platforms/platforms';
@@ -101,20 +102,52 @@ export interface LinkEditorResult {
             @if (meta().acceptsHandle) {
               <div class="field">
                 <label for="le-handle">{{ handleLabel() }}</label>
-                <div class="prefixed">
+                <div class="prefixed" [class.checked]="check() === 'ok'" [class.missing]="check() === 'bad'">
                   @if (meta().prefix) {
                     <span class="prefix">{{ meta().prefix }}</span>
                   }
-                  <input id="le-handle" name="handle" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" [ngModel]="handle()" (ngModelChange)="handle.set($event)" [placeholder]="platformText.handlePlaceholder(meta())" />
+                  <input id="le-handle" name="handle" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" [attr.aria-invalid]="check() === 'bad' ? 'true' : null" [ngModel]="handle()" (ngModelChange)="setHandle($event)" [placeholder]="platformText.handlePlaceholder(meta())" />
+                  @if (check() === 'ok') {
+                    <span class="seal" role="img" [attr.aria-label]="t('layout.slots.checkOk')">✅</span>
+                  }
                 </div>
-                @if (platform() !== 'EMAIL') {
-                  <span class="hint">{{ t('linkEditor.handleHint') }}</span>
+                @switch (check()) {
+                  @case ('checking') {
+                    <span class="hint" aria-live="polite">{{ t('layout.slots.checking') }}</span>
+                  }
+                  @case ('bad') {
+                    <span class="hint missing-note" role="alert">{{ t('layout.slots.checkMissing') }}</span>
+                  }
+                  @case ('blocked') {
+                    <span class="hint">{{ t('layout.slots.checkBlocked') }}</span>
+                  }
+                  @default {
+                    @if (platform() !== 'EMAIL') {
+                      <span class="hint">{{ t('linkEditor.handleHint') }}</span>
+                    }
+                  }
                 }
               </div>
             } @else {
               <div class="field">
                 <label for="le-url">{{ t('linkEditor.url') }}</label>
-                <input id="le-url" name="url" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" [ngModel]="url()" (ngModelChange)="url.set($event)" [placeholder]="platformText.urlPlaceholder(meta())" />
+                <div class="prefixed" [class.checked]="check() === 'ok'" [class.missing]="check() === 'bad'">
+                  <input id="le-url" name="url" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" [attr.aria-invalid]="check() === 'bad' ? 'true' : null" [ngModel]="url()" (ngModelChange)="setUrl($event)" [placeholder]="platformText.urlPlaceholder(meta())" />
+                  @if (check() === 'ok') {
+                    <span class="seal" role="img" [attr.aria-label]="t('layout.slots.checkOk')">✅</span>
+                  }
+                </div>
+                @switch (check()) {
+                  @case ('checking') {
+                    <span class="hint" aria-live="polite">{{ t('layout.slots.checking') }}</span>
+                  }
+                  @case ('bad') {
+                    <span class="hint missing-note" role="alert">{{ t('layout.slots.checkMissing') }}</span>
+                  }
+                  @case ('blocked') {
+                    <span class="hint">{{ t('layout.slots.checkBlocked') }}</span>
+                  }
+                }
               </div>
             }
 
@@ -173,6 +206,7 @@ export class LinkEditor {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly linksApi = inject(LinksService);
   private readonly motion = inject(MotionService);
   private readonly scrollLock = inject(ScrollLockService);
   readonly platformText = inject(PlatformTextService);
@@ -184,6 +218,7 @@ export class LinkEditor {
   readonly platform = signal<Platform | null>(null);
   readonly handle = signal('');
   readonly url = signal('');
+  readonly check = signal<LinkCheckState>('idle');
   readonly label = signal('');
   readonly cover = signal<string | null>(null);
   readonly coverMuted = signal(true);
@@ -206,6 +241,52 @@ export class LinkEditor {
 
   private fechando = false;
   private voltando = false;
+  private checkTimer: ReturnType<typeof setTimeout> | null = null;
+
+  setHandle(text: string): void {
+    this.handle.set(text);
+    this.scheduleCheck();
+  }
+
+  setUrl(text: string): void {
+    this.url.set(text);
+    this.scheduleCheck();
+  }
+
+  private checkValue(): string {
+    return (this.meta().acceptsHandle ? this.handle() : this.url()).trim();
+  }
+
+  private scheduleCheck(): void {
+    if (this.checkTimer) clearTimeout(this.checkTimer);
+    const platform = this.platform();
+    const value = this.checkValue();
+    if (!platform || !value) {
+      this.check.set('idle');
+      return;
+    }
+    this.check.set('checking');
+    this.checkTimer = setTimeout(() => void this.runCheck(platform, value), LINK_CHECK_DELAY_MS);
+  }
+
+  private async runCheck(platform: Platform, value: string): Promise<void> {
+    this.checkTimer = null;
+    const payload = this.meta().acceptsHandle ? { handle: value } : { url: value };
+    try {
+      const result = await this.linksApi.check(platform, payload);
+      if (this.checkValue() !== value) return;
+      this.check.set(linkCheckState(result.status, result.exists));
+    } catch {
+      if (this.checkValue() !== value) return;
+      this.check.set('blocked');
+    }
+  }
+
+  private dropCheck(): void {
+    if (this.checkTimer) clearTimeout(this.checkTimer);
+    this.checkTimer = null;
+    this.check.set('idle');
+  }
 
   readonly drag = new SheetDrag({
     sheet: () => this.topSheet(),
@@ -335,6 +416,7 @@ export class LinkEditor {
     const picker = this.pickerSheet();
     const clear = (): void => {
       this.platform.set(null);
+      this.dropCheck();
       this.voltando = false;
     };
     if (this.motion.reducedMotion() || !form) {
@@ -357,6 +439,7 @@ export class LinkEditor {
     root.addEventListener('touchend', onTouchEnd, { passive: true });
     root.addEventListener('touchcancel', onTouchEnd, { passive: true });
     inject(DestroyRef).onDestroy(() => {
+      if (this.checkTimer) clearTimeout(this.checkTimer);
       this.scrollLock.unlock();
       root.removeEventListener('touchstart', onTouchStart);
       root.removeEventListener('touchmove', onTouchMove);
@@ -413,6 +496,7 @@ export class LinkEditor {
     this.platform.set(platform);
     this.handle.set('');
     this.url.set('');
+    this.dropCheck();
     if (this.motion.reducedMotion()) return;
     const picker = this.pickerSheet();
     if (picker) animate(picker, { scale: STACK_SCALE, translateY: STACK_LIFT, duration: SHEET_MS, ease: sheetEase });
