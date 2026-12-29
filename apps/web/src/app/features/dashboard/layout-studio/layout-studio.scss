@@ -419,3 +419,58 @@ app-premium-gate {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.net-chosen {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  strong {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.prefixed {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  background: var(--glass-6);
+  border-radius: var(--radius-s);
+  box-shadow: var(--edge-soft);
+  overflow: hidden;
+
+  &:focus-within {
+    box-shadow: 0 0 0 1px rgba(var(--fg-rgb), 0.45), var(--edge-soft);
+  }
+
+  .prefix {
+    flex: 0 0 auto;
+    padding-inline-start: 12px;
+    font-size: 13px;
+    color: var(--text-3);
+    white-space: nowrap;
+  }
+
+  input {
+    flex: 1 1 auto;
+    min-width: 0;
+    background: transparent;
+    border-radius: 0;
+    box-shadow: none;
+
+    &:focus {
+      box-shadow: none;
+      outline: none;
+    }
+  }
+
+  .prefix + input {
+    padding-inline-start: 3px;
+  }
+}

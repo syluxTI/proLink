@@ -727,6 +727,8 @@ export const ptBR = {
   'layout.slots.source': 'Conteúdo',
   'layout.slots.aiHint': 'A IA monta o trailer com base nas suas redes e no seu gosto.',
   'layout.slots.generate': 'Gerar com a LoopGate IA',
+  'layout.slots.changeNetwork': 'Trocar rede',
+  'layout.slots.linkHint': 'Ao tocar neste espaço na sua página, a pessoa abre este endereço.',
   'layout.slots.uploadVideo': 'Enviar vídeo',
   'layout.slots.uploadImage': 'Enviar arte',
   'layout.source.AI': 'LoopGate IA',

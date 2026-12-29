@@ -733,6 +733,8 @@ export const deDE: MessageCatalog = {
   'layout.slots.source': 'Inhalt',
   'layout.slots.aiHint': 'Die KI baut den Trailer aus deinen Netzwerken und deinen Stilnotizen.',
   'layout.slots.generate': 'Mit LoopGate KI erzeugen',
+  'layout.slots.changeNetwork': 'Netzwerk wechseln',
+  'layout.slots.linkHint': 'Ein Tipp auf diesen Bereich deiner Seite öffnet diese Adresse.',
   'layout.slots.uploadVideo': 'Video hochladen',
   'layout.slots.uploadImage': 'Artwork hochladen',
   'layout.source.AI': 'LoopGate KI',

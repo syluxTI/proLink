@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { Platform, PublicLink, Theme } from '../../../core/api/api.types';
 import type { PageBackground } from '../../../core/api/trailer.types';
@@ -10,12 +10,28 @@ import {
 } from '../../../core/layout/page-layout';
 import { PAGE_PRESETS } from '../../../core/layout/page-presets';
 import { TITLE_PRESETS } from '../../../core/layout/title-presets';
-import { PLATFORM_LIST } from '../../../core/platforms/platforms';
+import { handlePrefix, inputFromLink, linkFromInput, wantsHandle } from '../../../core/platforms/handle-url';
+import { PLATFORM_LIST, platformMeta } from '../../../core/platforms/platforms';
 import { BrandTitle } from '../../../shared/brand-title/brand-title';
 import { ImagePicker } from '../../../shared/image-picker/image-picker';
 import { LiquidRange } from '../../../shared/liquid-range/liquid-range';
 import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
 import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
+
+export function pullsPage(dx: number, dy: number, offsets: number[]): boolean {
+  if (dy <= 0 || Math.abs(dx) >= Math.abs(dy)) return false;
+  return offsets.every((top) => top <= 0);
+}
+
+function scrollOffsets(target: EventTarget | null, doc: Document): number[] {
+  const offsets = [doc.defaultView?.scrollY ?? 0, doc.scrollingElement?.scrollTop ?? 0];
+  let node = target instanceof Element ? target : null;
+  while (node && node !== doc.documentElement) {
+    if (node.scrollHeight > node.clientHeight + 1) offsets.push(node.scrollTop);
+    node = node.parentElement;
+  }
+  return offsets;
+}
 
 export type StudioSection = 'all' | 'page' | 'media' | 'hero' | 'title' | 'slots';
 
@@ -201,20 +217,47 @@ export type StudioSection = 'all' | 'page' | 'media' | 'hero' | 'title' | 'slots
                       </div>
 
                       <p class="label">{{ t('layout.slots.network') }}</p>
-                      <div class="net-grid">
-                        @for (platform of freePlatforms(); track platform.key) {
-                          <button
-                            type="button"
-                            class="net"
-                            [class.on]="slot.platform === platform.key"
-                            [title]="platform.name"
-                            [attr.aria-label]="platform.name"
-                            (click)="patchSlot(slot.id, { platform: platform.key })"
-                          >
-                            <app-platform-icon [platform]="platform.key" [size]="42" />
-                          </button>
-                        }
-                      </div>
+                      @if (slot.platform; as chosen) {
+                        <div class="net-chosen">
+                          <app-platform-icon [platform]="chosen" [size]="34" />
+                          <strong>{{ platformName(chosen) }}</strong>
+                          <button type="button" class="chip" (click)="clearNetwork(slot.id)">{{ t('layout.slots.changeNetwork') }}</button>
+                        </div>
+                        <div class="field">
+                          <label [attr.for]="'slot-link-' + slot.id">{{ t(linkLabel(chosen)) }}</label>
+                          <div class="prefixed">
+                            @if (prefixFor(chosen); as prefix) {
+                              <span class="prefix">{{ prefix }}</span>
+                            }
+                            <input
+                              [id]="'slot-link-' + slot.id"
+                              [type]="chosen === 'EMAIL' ? 'email' : usesHandle(chosen) ? 'text' : 'url'"
+                              [attr.inputmode]="chosen === 'EMAIL' ? 'email' : usesHandle(chosen) ? 'text' : 'url'"
+                              autocomplete="off"
+                              autocapitalize="none"
+                              spellcheck="false"
+                              [placeholder]="linkPlaceholder(chosen)"
+                              [ngModel]="linkText(slot)"
+                              (ngModelChange)="setLink(slot, $event)"
+                            />
+                          </div>
+                          <span class="note soft">{{ t('layout.slots.linkHint') }}</span>
+                        </div>
+                      } @else {
+                        <div class="net-grid">
+                          @for (platform of freePlatforms(); track platform.key) {
+                            <button
+                              type="button"
+                              class="net"
+                              [title]="platform.name"
+                              [attr.aria-label]="platform.name"
+                              (click)="pickNetwork(slot.id, platform.key)"
+                            >
+                              <app-platform-icon [platform]="platform.key" [size]="42" />
+                            </button>
+                          }
+                        </div>
+                      }
 
                       @if (slot.source === 'AI') {
                         <p class="note soft">{{ t('layout.slots.aiHint') }}</p>
@@ -282,12 +325,16 @@ export class LayoutStudio {
   });
 
   readonly openSlot = signal<string | null>(null);
+  private readonly linkDrafts = signal<Record<string, string>>({});
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
     effect(() => {
       const id = this.focusSlot();
       if (id) this.openSlot.set(id);
     });
+    this.blockPullToRefresh();
   }
 
   readonly activeLabel = computed(() => this.models.find((model) => model.id === this.activeModel())?.label ?? null);
@@ -298,6 +345,30 @@ export class LayoutStudio {
     if (shape === 'ROUND') return '999px';
     return shape === 'SQUARE' ? '8px' : '30%';
   });
+
+  private blockPullToRefresh(): void {
+    const el = this.host.nativeElement;
+    let startX = 0;
+    let startY = 0;
+    const start = (event: TouchEvent): void => {
+      const touch = event.touches[0];
+      if (!touch) return;
+      startX = touch.clientX;
+      startY = touch.clientY;
+    };
+    const move = (event: TouchEvent): void => {
+      const touch = event.touches[0];
+      if (!touch || event.touches.length > 1 || !event.cancelable) return;
+      if (!pullsPage(touch.clientX - startX, touch.clientY - startY, scrollOffsets(event.target, el.ownerDocument))) return;
+      event.preventDefault();
+    };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    this.destroyRef.onDestroy(() => {
+      el.removeEventListener('touchstart', start);
+      el.removeEventListener('touchmove', move);
+    });
+  }
 
   percent(value: number): string {
     return this.i18n.formatPercent(value);
@@ -333,6 +404,55 @@ export class LayoutStudio {
 
   closeSlot(): void {
     this.openSlot.set(null);
+  }
+
+  usesHandle(platform: Platform): boolean {
+    return wantsHandle(platform);
+  }
+
+  prefixFor(platform: Platform): string {
+    return wantsHandle(platform) ? handlePrefix(platform) : '';
+  }
+
+  linkLabel(platform: Platform): string {
+    if (platform === 'EMAIL') return 'layout.icons.email';
+    return wantsHandle(platform) ? 'layout.icons.handle' : 'layout.icons.url';
+  }
+
+  linkPlaceholder(platform: Platform): string {
+    if (platform === 'EMAIL') return this.t('layout.icons.emailPlaceholder');
+    if (wantsHandle(platform)) return this.t('layout.icons.handlePlaceholder');
+    return platformMeta(platform).urlTemplate?.replace('{handle}', 'usuario') ?? 'https://';
+  }
+
+  linkText(slot: MediaSlot): string {
+    const draft = this.linkDrafts()[slot.id];
+    if (draft !== undefined) return draft;
+    return slot.platform ? inputFromLink(slot.platform, slot.url) : '';
+  }
+
+  setLink(slot: MediaSlot, text: string): void {
+    if (!slot.platform) return;
+    this.linkDrafts.update((drafts) => ({ ...drafts, [slot.id]: text }));
+    const url = linkFromInput(slot.platform, text);
+    if (url !== slot.url) this.patchSlot(slot.id, { url });
+  }
+
+  pickNetwork(id: string, platform: Platform): void {
+    this.dropDraft(id);
+    this.patchSlot(id, { platform, url: null });
+  }
+
+  clearNetwork(id: string): void {
+    this.dropDraft(id);
+    this.patchSlot(id, { platform: null, url: null });
+  }
+
+  private dropDraft(id: string): void {
+    this.linkDrafts.update((drafts) => {
+      const { [id]: _gone, ...rest } = drafts;
+      return rest;
+    });
   }
 
   patchSlot(id: string, part: Partial<MediaSlot>): void {

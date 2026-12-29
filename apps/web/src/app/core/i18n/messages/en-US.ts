@@ -731,6 +731,8 @@ export const enUS: MessageCatalog = {
   'layout.slots.source': 'Content',
   'layout.slots.aiHint': 'The AI builds the trailer from your networks and your taste notes.',
   'layout.slots.generate': 'Generate with LoopGate AI',
+  'layout.slots.changeNetwork': 'Change network',
+  'layout.slots.linkHint': 'Tapping this space on your page opens this address.',
   'layout.slots.uploadVideo': 'Upload video',
   'layout.slots.uploadImage': 'Upload art',
   'layout.source.AI': 'LoopGate AI',

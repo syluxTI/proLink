@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import type { Platform } from '../../core/api/api.types';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { PlatformTextService } from '../../core/platforms/platform-text';
+import { buildHandleUrl, handleFromUrl, handlePrefix, wantsHandle } from '../../core/platforms/handle-url';
 import { PLATFORM_LIST, platformMeta, type PlatformMeta } from '../../core/platforms/platforms';
 import type { IconStyle } from '../../core/layout/page-layout';
 import type { SavedSocialIcon } from '../../core/api/api.types';
@@ -244,19 +245,8 @@ export class SocialDock {
   }
 
   readonly draftMeta = computed<PlatformMeta>(() => platformMeta(this.draft()?.platform ?? 'CUSTOM'));
-  readonly wantsHandle = computed(() => {
-    const meta = this.draftMeta();
-    if (!meta.acceptsHandle) return false;
-    return meta.key === 'EMAIL' || Boolean(meta.urlTemplate?.includes('{handle}'));
-  });
-  readonly handlePrefix = computed(() => {
-    const meta = this.draftMeta();
-    if (meta.key === 'EMAIL') return '';
-    const template = meta.urlTemplate;
-    if (!template || !template.includes('{handle}')) return meta.prefix;
-    const head = template.split('{handle}')[0] ?? '';
-    return head.replace(/^https?:\/\//i, '').replace(/^www\./i, '') || meta.prefix;
-  });
+  readonly wantsHandle = computed(() => wantsHandle(this.draftMeta().key));
+  readonly handlePrefix = computed(() => handlePrefix(this.draftMeta().key));
   readonly ready = computed(() => {
     const draft = this.draft();
     if (!draft) return false;
@@ -308,7 +298,7 @@ export class SocialDock {
       this.closePop();
       return;
     }
-    this.draft.set({ id: item.id, platform: item.platform, handle: this.handleFromUrl(item.platform, item.url), url: item.url });
+    this.draft.set({ id: item.id, platform: item.platform, handle: handleFromUrl(item.platform, item.url), url: item.url });
     this.openAt(item.id, event);
   }
 
@@ -331,7 +321,7 @@ export class SocialDock {
   async commitDraft(): Promise<void> {
     const draft = this.draft();
     if (!draft || !this.ready() || this.busy()) return;
-    const url = this.wantsHandle() ? this.buildUrl(draft.platform, draft.handle) : draft.url.trim();
+    const url = this.wantsHandle() ? buildHandleUrl(draft.platform, draft.handle) : draft.url.trim();
     if (!draft.id && this.items().length >= this.maxIcons) return;
     this.busy.set(true);
     try {
@@ -365,27 +355,6 @@ export class SocialDock {
     this.draft.set(null);
     this.anchorId.set(null);
     this.anchorEl = null;
-  }
-
-  private buildUrl(platform: Platform, handle: string): string {
-    const meta = platformMeta(platform);
-    const clean = handle.trim().replace(/^@+/, '').replace(/^\/+/, '');
-    if (platform === 'EMAIL') return `mailto:${clean}`;
-    if (!meta.urlTemplate) return clean;
-    return meta.urlTemplate.replace('{handle}', clean);
-  }
-
-  private handleFromUrl(platform: Platform, url: string): string {
-    if (platform === 'EMAIL') return url.replace(/^mailto:/i, '');
-    const template = platformMeta(platform).urlTemplate;
-    if (!template || !template.includes('{handle}') || !url.trim()) return '';
-    const [head, tail] = template.split('{handle}');
-    const bare = url.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '');
-    const headBare = (head ?? '').replace(/^https?:\/\//i, '').replace(/^www\./i, '');
-    if (headBare && !bare.toLowerCase().startsWith(headBare.toLowerCase())) return '';
-    let value = bare.slice(headBare.length);
-    if (tail && value.toLowerCase().endsWith(tail.toLowerCase())) value = value.slice(0, value.length - tail.length);
-    return value.replace(/^@/, '').replace(/^\/+/, '').replace(/\/+$/, '');
   }
 
   private openAt(anchor: string, event: MouseEvent): void {

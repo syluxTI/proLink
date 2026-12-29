@@ -741,6 +741,8 @@ export const heIL: MessageCatalog = {
   'layout.slots.source': 'תוכן',
   'layout.slots.aiHint': 'ה-AI בונה את הטריילר מהרשתות שלכם ומהערות הטעם.',
   'layout.slots.generate': 'ליצור עם LoopGate AI',
+  'layout.slots.changeNetwork': 'החלפת רשת',
+  'layout.slots.linkHint': 'הקשה על האזור הזה בעמוד שלך פותחת את הכתובת הזו.',
   'layout.slots.uploadVideo': 'העלאת וידאו',
   'layout.slots.uploadImage': 'העלאת אמנות',
   'layout.source.AI': 'LoopGate AI',

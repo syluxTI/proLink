@@ -719,6 +719,8 @@ export const zhCN: MessageCatalog = {
   'layout.slots.source': '内容',
   'layout.slots.aiHint': 'AI 会根据你的平台和风格笔记生成预告片。',
   'layout.slots.generate': '用 LoopGate AI 生成',
+  'layout.slots.changeNetwork': '更换平台',
+  'layout.slots.linkHint': '在你的页面上点按此区域会打开这个地址。',
   'layout.slots.uploadVideo': '上传视频',
   'layout.slots.uploadImage': '上传图像',
   'layout.source.AI': 'LoopGate AI',

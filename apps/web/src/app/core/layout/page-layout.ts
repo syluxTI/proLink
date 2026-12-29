@@ -1,4 +1,5 @@
 import type { Platform } from '../api/api.types';
+import { safeLink } from '../platforms/handle-url';
 
 export type IconShape = 'ROUND' | 'SQUIRCLE' | 'SQUARE';
 
@@ -37,6 +38,7 @@ export interface MediaSlot {
   platform: Platform | null;
   source: SlotSource;
   mediaUrl: string | null;
+  url: string | null;
 }
 
 export interface PageLayout {
@@ -61,7 +63,7 @@ function slotId(): string {
 }
 
 export function emptySlot(): MediaSlot {
-  return { id: slotId(), platform: null, source: 'AI', mediaUrl: null };
+  return { id: slotId(), platform: null, source: 'AI', mediaUrl: null, url: null };
 }
 
 export function slotHasMedia(slot: MediaSlot): boolean {
@@ -136,6 +138,7 @@ export function normalizeLayout(value: unknown, accent: string): PageLayout {
         platform: typeof item.platform === 'string' ? (item.platform as Platform) : null,
         source: SLOT_SOURCES.includes(item.source as SlotSource) ? (item.source as SlotSource) : 'AI',
         mediaUrl: typeof item.mediaUrl === 'string' && item.mediaUrl.length > 0 ? item.mediaUrl : null,
+        url: safeLink(item.url),
       };
     }),
   };

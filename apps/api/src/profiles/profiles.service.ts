@@ -321,6 +321,7 @@ function normalizeLayout(input: LayoutDto) {
       platform: slot.platform ?? null,
       source: slot.source,
       mediaUrl: slot.mediaUrl ?? null,
+      url: slot.url ?? null,
     })),
   };
 }

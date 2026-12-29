@@ -729,6 +729,8 @@ export const jaJP: MessageCatalog = {
   'layout.slots.source': 'コンテンツ',
   'layout.slots.aiHint': 'AIがあなたのSNSと好みのメモからトレーラーを組み立てます。',
   'layout.slots.generate': 'LoopGate AIで生成',
+  'layout.slots.changeNetwork': 'ネットワークを変更',
+  'layout.slots.linkHint': 'ページでこのスペースをタップすると、このアドレスが開きます。',
   'layout.slots.uploadVideo': '動画をアップロード',
   'layout.slots.uploadImage': 'アートをアップロード',
   'layout.source.AI': 'LoopGate AI',

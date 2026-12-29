@@ -51,7 +51,7 @@
     @if (visibleSlots().length > 0) {
       <section class="slots" [attr.aria-label]="t('layout.slots.title')">
         @for (slot of visibleSlots(); track slot.id) {
-          <div class="slot">
+          <ng-template #slotArt>
             @if (slot.mediaUrl; as media) {
               @if (slot.source === 'VIDEO') {
                 <video [src]="media" autoplay muted loop playsinline></video>
@@ -61,7 +61,16 @@
             } @else if (slotLink(slot); as link) {
               <app-mini-screen [link]="link" [playing]="opened() === null" />
             }
-          </div>
+          </ng-template>
+          @if (slot.url; as url) {
+            <a class="slot" [href]="url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="slotLabel(slot)">
+              <ng-container [ngTemplateOutlet]="slotArt" />
+            </a>
+          } @else {
+            <div class="slot">
+              <ng-container [ngTemplateOutlet]="slotArt" />
+            </div>
+          }
         }
       </section>
     }

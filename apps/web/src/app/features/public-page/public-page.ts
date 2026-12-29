@@ -1,5 +1,5 @@
 import { InsightsService } from '../../core/insights/insights.service';
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { animate, spring, stagger, utils } from 'animejs';
@@ -35,7 +35,7 @@ interface HeroMedia {
 @Component({
   selector: 'app-public-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, BioBackground, BrandTitle, MiniScreen, PlatformIcon, TrailerPlayer, RichText, LocaleSwitch],
+  imports: [NgTemplateOutlet, RouterLink, BioBackground, BrandTitle, MiniScreen, PlatformIcon, TrailerPlayer, RichText, LocaleSwitch],
   host: {
     '[style.--accent]': 'page()?.accentColor ?? null',
     '[style.--accent-ink]': 'accentInk()',
@@ -92,6 +92,10 @@ export class PublicPage {
   );
   readonly iconStyle = computed(() => this.pageLayout()?.icons ?? null);
   readonly iconItems = computed(() => this.page()?.socialIcons ?? []);
+  slotLabel(slot: MediaSlot): string {
+    return this.t('bio.openAria', { label: slot.platform ? this.platformText.name(slot.platform) : (slot.url ?? '') });
+  }
+
   slotLink(slot: MediaSlot) {
     if (slot.source !== 'AI' || !slot.platform) return null;
     return this.page()?.links.find((link) => link.platform === slot.platform && link.trailer) ?? null;

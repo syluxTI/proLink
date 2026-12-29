@@ -753,6 +753,8 @@ export const arSA: MessageCatalog = {
   'layout.slots.source': 'المحتوى',
   'layout.slots.aiHint': 'يبني الذكاء الاصطناعي الإعلان من شبكاتك وملاحظات ذوقك.',
   'layout.slots.generate': 'توليد بذكاء LoopGate',
+  'layout.slots.changeNetwork': 'تغيير الشبكة',
+  'layout.slots.linkHint': 'عند النقر على هذه المساحة في صفحتك يُفتح هذا العنوان.',
   'layout.slots.uploadVideo': 'رفع فيديو',
   'layout.slots.uploadImage': 'رفع تصميم',
   'layout.source.AI': 'ذكاء LoopGate',

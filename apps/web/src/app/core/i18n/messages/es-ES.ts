@@ -731,6 +731,8 @@ export const esES: MessageCatalog = {
   'layout.slots.source': 'Contenido',
   'layout.slots.aiHint': 'La IA arma el tráiler con tus redes y tus notas de gusto.',
   'layout.slots.generate': 'Generar con LoopGate IA',
+  'layout.slots.changeNetwork': 'Cambiar red',
+  'layout.slots.linkHint': 'Al tocar este espacio en tu página se abre esta dirección.',
   'layout.slots.uploadVideo': 'Subir vídeo',
   'layout.slots.uploadImage': 'Subir arte',
   'layout.source.AI': 'LoopGate IA',

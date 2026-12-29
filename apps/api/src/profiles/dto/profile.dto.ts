@@ -142,6 +142,8 @@ export class IconStyleDto {
   items!: SocialIconDto[];
 }
 
+export const SLOT_LINK_PATTERN = /^(https?:\/\/[^\s/]+\.[^\s]+|mailto:[^\s@]+@[^\s@]+\.[^\s@]+)$/i;
+
 export class MediaSlotDto {
   @Transform(trim)
   @IsString()
@@ -159,6 +161,13 @@ export class MediaSlotDto {
   @Transform(emptyToNull)
   @Matches(MEDIA_URL_PATTERN, { message: MEDIA_URL_MESSAGE })
   mediaUrl?: string | null;
+
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
+  @MaxLength(300)
+  @Matches(SLOT_LINK_PATTERN, { message: 'url must be an http(s) or mailto link' })
+  url?: string | null;
 }
 
 export class LayoutDto {
