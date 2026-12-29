@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { Platform } from '../generated/prisma/enums.js';
 import { SocialProfileService } from '../social/social-profile.service.js';
-import { resolveLink } from './platforms.js';
+import { isVerifiable, resolveLink } from './platforms.js';
 
 export type LinkCheckStatus = 'FOUND' | 'NOT_FOUND' | 'UNREACHABLE';
 
@@ -218,7 +218,7 @@ export class LinkCheckService {
       return miss('NOT_FOUND', null, null);
     }
 
-    if (UNVERIFIABLE.has(input.platform) || !/^https?:\/\//i.test(url)) {
+    if (UNVERIFIABLE.has(input.platform) || !isVerifiable(input.platform) || !/^https?:\/\//i.test(url)) {
       return { exists: true, status: 'FOUND', url, handle, displayName: null, avatarUrl: null };
     }
 

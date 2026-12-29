@@ -4,7 +4,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { linkSelect } from '../profiles/profiles.service.js';
 import { LinkCheckService } from './link-check.service.js';
 import { inspectLink } from './link-safety.js';
-import { acceptsHandle, isAdultPlatform, resolveLink } from './platforms.js';
+import { SafeBrowsingService } from './safe-browsing.service.js';
+import { acceptsHandle, isAdultPlatform, isVerifiable, resolveLink } from './platforms.js';
 import type { CreateLinkDto, LayoutDto, ReorderLinksDto, TrailerRequestDto, UpdateLinkDto } from './dto/link.dto.js';
 import { PreviewService, type LinkPreview } from '../trailers/preview.service.js';
 import { TrailerService } from '../trailers/trailer.service.js';
@@ -47,6 +48,7 @@ export class LinksService {
     private readonly trailers: TrailerService,
     private readonly trailerLibrary: TrailerLibraryService,
     private readonly checks: LinkCheckService,
+    private readonly safeBrowsing: SafeBrowsingService,
     private readonly billing: BillingService,
     private readonly entitlements: EntitlementsService,
     private readonly covers: SocialCoverService,
@@ -71,7 +73,7 @@ export class LinksService {
     }
     const resolved = this.resolve(dto.platform, dto);
     await this.assertAdultAllowed(userId, dto.platform);
-    this.assertSafeUrl(resolved.url);
+    await this.assertSafeUrl(resolved.url);
     await this.assertProfileExists(dto, resolved);
     const preview = await this.previews.fetchPreview(resolved.url);
     const link = await this.prisma.$transaction(async (tx) => {
@@ -124,7 +126,7 @@ export class LinksService {
 
     if (needsResolve) {
       await this.assertAdultAllowed(userId, platform);
-      this.assertSafeUrl(resolved.url);
+      await this.assertSafeUrl(resolved.url);
       if (dto.url === undefined && dto.handle) {
         await this.assertProfileExists({ platform, handle: dto.handle }, resolved);
       }
@@ -292,15 +294,19 @@ export class LinksService {
     throw new ForbiddenException('Confirme que você tem 18 anos ou mais para adicionar esta rede.');
   }
 
-  private assertSafeUrl(url: string): void {
+  private async assertSafeUrl(url: string): Promise<void> {
     const verdict = inspectLink(url);
-    if (verdict.safe) return;
-    throw new BadRequestException('Este endereço foi bloqueado por parecer um link suspeito.');
+    if (!verdict.safe) {
+      throw new BadRequestException('Este endereço foi bloqueado por parecer um link suspeito.');
+    }
+    if (await this.safeBrowsing.flagged(url)) {
+      throw new BadRequestException('Este endereço está na lista de navegação segura do Google como link perigoso.');
+    }
   }
 
   private async assertProfileExists(dto: { platform: Platform; url?: string; handle?: string }, resolved: { url: string; handle: string | null }): Promise<void> {
     if (dto.url?.trim()) return;
-    if (!dto.handle?.trim() || !acceptsHandle(dto.platform)) return;
+    if (!dto.handle?.trim() || !acceptsHandle(dto.platform) || !isVerifiable(dto.platform)) return;
     const result = await this.checks
       .check({ platform: dto.platform, handle: dto.handle, url: undefined })
       .catch(() => null);

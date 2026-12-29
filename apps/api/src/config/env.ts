@@ -23,6 +23,7 @@ export interface AppEnv {
   throttleLimit: number;
   devAuthEnabled: boolean;
   anthropicApiKey?: string;
+  safeBrowsingKey?: string;
   claudeModel: string;
   uploadsDir: string;
   publicUrl: string;
@@ -280,6 +281,7 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
     throttleLimit: int(raw, 'THROTTLE_LIMIT', 120),
     devAuthEnabled,
     anthropicApiKey: raw.ANTHROPIC_API_KEY?.trim() || undefined,
+    safeBrowsingKey: raw.GOOGLE_SAFE_BROWSING_KEY?.trim() || undefined,
     claudeModel: str(raw, 'CLAUDE_MODEL', 'claude-opus-5'),
     uploadsDir: str(raw, 'UPLOADS_DIR', './uploads'),
     publicUrl: str(raw, 'PUBLIC_URL', webOrigins[0]).replace(/\/+$/, ''),

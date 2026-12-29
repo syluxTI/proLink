@@ -406,6 +406,7 @@ export const arSA: MessageCatalog = {
   'linkEditor.checkBlocked': 'تعذر تأكيد هذا الحساب الآن. الصق رابط الملف الشخصي كاملًا.',
   'linkEditor.checkSuspect': 'يبدو هذا الرابط مريبًا وتم حظره.',
   'linkEditor.needCheck': 'أكد اسم المستخدم أو الصق رابط الملف الشخصي كاملًا.',
+  'linkEditor.noCheck': 'هذه الشبكة لا تتيح لنا التحقق من الحساب. راجع العنوان قبل الحفظ.',
   'linkEditor.fullUrlOnly': 'هذه الشبكة تقبل الرابط الكامل فقط. مثال: {example}',
   'linkEditor.url': 'الرابط',
   'linkEditor.urlOptional': '(اختياري)',

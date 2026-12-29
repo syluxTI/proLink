@@ -41,6 +41,7 @@ describe('LinksService.update com o teste expirado', () => {
       { claudeEnabled: false } as never,
       { save: vi.fn(), saveFromLink: vi.fn() } as never,
       { check: vi.fn(async () => ({ status: 'FOUND', exists: true })) } as never,
+      { flagged: vi.fn(async () => false), enabled: false } as never,
       { assertCanAddLink: vi.fn(), assertActive: vi.fn() } as never,
       entitlements as never,
       { queue: vi.fn() } as never,

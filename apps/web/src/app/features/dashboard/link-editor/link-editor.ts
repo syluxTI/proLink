@@ -13,6 +13,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { ToastService } from '../../../shared/toast/toast';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { PlatformTextService } from '../../../core/platforms/platform-text';
+import { handlePrefix } from '../../../core/platforms/handle-url';
 import { PLATFORM_LIST, platformMeta, type PlatformMeta } from '../../../core/platforms/platforms';
 import { MAX_VIDEO_SECONDS } from '../../../core/api/uploads.service';
 import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
@@ -133,8 +134,8 @@ export interface LinkEditorResult {
               <div class="field">
                 <label for="le-handle">{{ handleLabel() }}</label>
                 <div class="prefixed" [class.checked]="check() === 'ok'" [class.missing]="check() === 'bad'" [class.suspect]="check() === 'suspicious'">
-                  @if (meta().prefix && !fullUrlMode()) {
-                    <span class="prefix">{{ meta().prefix }}</span>
+                  @if (livePrefix(); as prefix) {
+                    <span class="prefix">{{ prefix }}</span>
                   }
                   <input id="le-handle" name="handle" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" [attr.aria-invalid]="check() === 'bad' || check() === 'suspicious' ? 'true' : null" [ngModel]="handle()" (ngModelChange)="setHandle($event)" [placeholder]="platformText.handlePlaceholder(meta())" />
                   @if (check() === 'ok') {
@@ -155,7 +156,9 @@ export interface LinkEditorResult {
                     <span class="suspect-note" role="alert">{{ t('linkEditor.checkSuspect') }}</span>
                   }
                   @default {
-                    @if (platform() !== 'EMAIL') {
+                    @if (!verifies()) {
+                      <span class="hint">{{ t('linkEditor.noCheck') }}</span>
+                    } @else if (platform() !== 'EMAIL') {
                       <span class="hint">{{ t('linkEditor.needCheck') }}</span>
                     }
                   }
@@ -291,6 +294,15 @@ export class LinkEditor {
 
   readonly fullUrlMode = computed(() => !this.meta().acceptsHandle || this.typedUrl() !== null);
 
+  readonly verifies = computed(() => this.meta().verifiable !== false);
+
+  readonly livePrefix = computed(() => {
+    if (this.fullUrlMode()) return '';
+    const meta = this.meta();
+    if (meta.verifiable === false) return handlePrefix(meta.key);
+    return meta.prefix;
+  });
+
   readonly filled = computed(() => {
     const platform = this.platform();
     if (!platform) return false;
@@ -306,6 +318,7 @@ export class LinkEditor {
     if (!this.dirty()) return true;
     const state = this.check();
     if (state === 'suspicious' || state === 'bad' || state === 'checking') return false;
+    if (!this.verifies()) return true;
     if (this.fullUrlMode()) return state !== 'idle' || this.platform() === 'EMAIL';
     return state === 'ok';
   });
@@ -333,6 +346,10 @@ export class LinkEditor {
     const platform = this.platform();
     const value = this.checkValue();
     if (!platform || !value) {
+      this.check.set('idle');
+      return;
+    }
+    if (!this.verifies() && !this.typedUrl()) {
       this.check.set('idle');
       return;
     }

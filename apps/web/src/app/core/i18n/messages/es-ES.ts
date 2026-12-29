@@ -382,6 +382,7 @@ export const esES: MessageCatalog = {
   'linkEditor.checkBlocked': 'No pudimos confirmar esta cuenta ahora. Pega el enlace completo del perfil.',
   'linkEditor.checkSuspect': 'Este enlace es sospechoso y fue bloqueado.',
   'linkEditor.needCheck': 'Confirma el nombre de usuario o pega el enlace completo del perfil.',
+  'linkEditor.noCheck': 'Esta red no nos deja comprobar la cuenta. Revisa la dirección antes de guardar.',
   'linkEditor.fullUrlOnly': 'Esta red solo acepta el enlace completo. Ejemplo: {example}',
   'linkEditor.url': 'URL',
   'linkEditor.urlOptional': '(opcional)',

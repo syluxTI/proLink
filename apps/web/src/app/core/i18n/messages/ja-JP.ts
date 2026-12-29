@@ -380,6 +380,7 @@ export const jaJP: MessageCatalog = {
   'linkEditor.checkBlocked': '今はこのアカウントを確認できません。プロフィールの完全なリンクを貼ってください。',
   'linkEditor.checkSuspect': 'このリンクは危険の可能性があるためブロックしました。',
   'linkEditor.needCheck': 'ユーザー名を確認するか、プロフィールの完全なリンクを貼ってください。',
+  'linkEditor.noCheck': 'このネットワークではアカウントを確認できません。保存する前にアドレスを確認してください。',
   'linkEditor.fullUrlOnly': 'このネットワークは完全なリンクのみ受け付けます。例: {example}',
   'linkEditor.url': 'URL',
   'linkEditor.urlOptional': '（任意）',

@@ -394,6 +394,7 @@ export const heIL: MessageCatalog = {
   'linkEditor.checkBlocked': 'לא הצלחנו לאמת את החשבון כרגע. הדביקו את הקישור המלא לפרופיל.',
   'linkEditor.checkSuspect': 'הקישור נראה חשוד ונחסם.',
   'linkEditor.needCheck': 'אשרו את שם המשתמש או הדביקו את הקישור המלא לפרופיל.',
+  'linkEditor.noCheck': 'הרשת הזו לא מאפשרת לנו לאמת את החשבון. בדקו את הכתובת לפני השמירה.',
   'linkEditor.fullUrlOnly': 'הרשת הזו מקבלת רק קישור מלא. דוגמה: {example}',
   'linkEditor.url': 'כתובת',
   'linkEditor.urlOptional': '(רשות)',

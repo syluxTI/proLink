@@ -382,6 +382,7 @@ export const enUS: MessageCatalog = {
   'linkEditor.checkBlocked': 'We could not confirm this account now. Paste the full profile link.',
   'linkEditor.checkSuspect': 'This link looks unsafe and was blocked.',
   'linkEditor.needCheck': 'Confirm the username or paste the full profile link.',
+  'linkEditor.noCheck': 'This network does not let us verify the account. Double check the address before saving.',
   'linkEditor.fullUrlOnly': 'This network only takes the full link. Example: {example}',
   'linkEditor.url': 'URL',
   'linkEditor.urlOptional': '(optional)',

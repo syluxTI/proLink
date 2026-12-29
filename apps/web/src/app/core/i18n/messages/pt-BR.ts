@@ -378,6 +378,7 @@ export const ptBR = {
   'linkEditor.checkBlocked': 'Não deu para confirmar essa conta agora. Cole o link completo do perfil.',
   'linkEditor.checkSuspect': 'Este link é suspeito e foi bloqueado por segurança.',
   'linkEditor.needCheck': 'Confirme o nome de usuário ou cole o link completo do perfil.',
+  'linkEditor.noCheck': 'Esta rede não deixa a gente conferir a conta. Confira o endereço antes de salvar.',
   'linkEditor.fullUrlOnly': 'Esta rede aceita só o link completo. Exemplo: {example}',
   'linkEditor.url': 'URL',
   'linkEditor.urlOptional': '(opcional)',

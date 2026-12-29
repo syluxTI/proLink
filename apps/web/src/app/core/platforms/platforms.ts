@@ -71,6 +71,7 @@ export interface PlatformMeta {
   example: string;
   adult?: boolean;
   fullUrlOnly?: boolean;
+  verifiable?: boolean;
 }
 
 const LINKEDIN_PATH =
@@ -102,7 +103,7 @@ function g(from: string, to: string): string {
 }
 
 export const PLATFORM_META: Record<Platform, PlatformMeta> = {
-  INSTAGRAM: { key: 'INSTAGRAM', name: 'Instagram', nameKey: null, path: siInstagram.path, color: '#E1306C', gradient: 'linear-gradient(145deg,#feda75 0%,#fa7e1e 30%,#d62976 60%,#962fbf 85%,#4f5bd5 100%)', acceptsHandle: true, handleToken: 'username', urlTemplate: 'https://instagram.com/{handle}', prefix: '@', cta: 'open', example: 'https://www.instagram.com/kberror/' },
+  INSTAGRAM: { key: 'INSTAGRAM', name: 'Instagram', nameKey: null, path: siInstagram.path, color: '#E1306C', gradient: 'linear-gradient(145deg,#feda75 0%,#fa7e1e 30%,#d62976 60%,#962fbf 85%,#4f5bd5 100%)', acceptsHandle: true, handleToken: 'username', urlTemplate: 'https://instagram.com/{handle}', prefix: '@', cta: 'open', verifiable: false, example: 'https://www.instagram.com/kberror/' },
   TIKTOK: { key: 'TIKTOK', name: 'TikTok', nameKey: null, path: siTiktok.path, color: '#010101', gradient: g('#2b2b2b', '#000000'), dark: true, acceptsHandle: true, handleToken: 'username', urlTemplate: 'https://www.tiktok.com/@{handle}', prefix: '@', cta: 'open', example: 'https://www.tiktok.com/@mrbeast' },
   YOUTUBE: { key: 'YOUTUBE', name: 'YouTube', nameKey: null, path: siYoutube.path, color: '#FF0000', gradient: g('#ff3b30', '#c40000'), acceptsHandle: true, handleToken: 'channel', urlTemplate: 'https://www.youtube.com/@{handle}', prefix: '@', cta: 'watch', example: 'https://www.youtube.com/@MrBeast' },
   X: { key: 'X', name: 'X', nameKey: null, path: siX.path, color: '#000000', gradient: g('#333333', '#000000'), dark: true, acceptsHandle: true, handleToken: 'handle', urlTemplate: 'https://x.com/{handle}', prefix: '@', cta: 'open', example: 'https://x.com/SnowiiTS' },
@@ -111,10 +112,10 @@ export const PLATFORM_META: Record<Platform, PlatformMeta> = {
   WHATSAPP: { key: 'WHATSAPP', name: 'WhatsApp', nameKey: null, path: siWhatsapp.path, color: '#25D366', gradient: g('#5ff08a', '#1bb955'), acceptsHandle: true, handleToken: 'phone', urlTemplate: 'https://wa.me/{handle}', prefix: '', cta: 'chat', example: 'https://wa.me/5511999998888' },
   TELEGRAM: { key: 'TELEGRAM', name: 'Telegram', nameKey: null, path: siTelegram.path, color: '#26A5E4', gradient: g('#4fc3f7', '#1e8fd0'), acceptsHandle: true, handleToken: 'handle', urlTemplate: 'https://t.me/{handle}', prefix: '@', cta: 'open', example: 'https://t.me/seu_usuario' },
   FACEBOOK: { key: 'FACEBOOK', name: 'Facebook', nameKey: null, path: siFacebook.path, color: '#0866FF', gradient: g('#3b8bff', '#0855d6'), acceptsHandle: true, handleToken: 'profile', urlTemplate: 'https://facebook.com/{handle}', prefix: '', cta: 'open', example: 'https://web.facebook.com/luis.hdsg/' },
-  THREADS: { key: 'THREADS', name: 'Threads', nameKey: null, path: siThreads.path, color: '#000000', gradient: g('#2a2a2a', '#000000'), dark: true, acceptsHandle: true, handleToken: 'username', urlTemplate: 'https://www.threads.com/@{handle}', prefix: '@', cta: 'open', example: 'https://www.threads.com/@kberror' },
-  PINTEREST: { key: 'PINTEREST', name: 'Pinterest', nameKey: null, path: siPinterest.path, color: '#BD081C', gradient: g('#e60023', '#a0061a'), acceptsHandle: true, handleToken: 'handle', urlTemplate: 'https://pinterest.com/{handle}', prefix: '@', cta: 'view', example: 'https://pinterest.com/Chicavirabrikin/' },
+  THREADS: { key: 'THREADS', name: 'Threads', nameKey: null, path: siThreads.path, color: '#000000', gradient: g('#2a2a2a', '#000000'), dark: true, acceptsHandle: true, handleToken: 'username', urlTemplate: 'https://www.threads.com/@{handle}', prefix: '@', cta: 'open', verifiable: false, example: 'https://www.threads.com/@kberror' },
+  PINTEREST: { key: 'PINTEREST', name: 'Pinterest', nameKey: null, path: siPinterest.path, color: '#BD081C', gradient: g('#e60023', '#a0061a'), acceptsHandle: true, handleToken: 'handle', urlTemplate: 'https://pinterest.com/{handle}', prefix: '@', cta: 'view', verifiable: false, example: 'https://pinterest.com/Chicavirabrikin/' },
   SPOTIFY: { key: 'SPOTIFY', name: 'Spotify', nameKey: null, path: siSpotify.path, color: '#1ED760', gradient: g('#1ed760', '#15903f'), acceptsHandle: false, handleToken: null, urlTemplate: 'https://open.spotify.com/artist/...', prefix: '', cta: 'listen', example: 'https://open.spotify.com/artist/0du5cEVh5yTK9QJze8zA0C', fullUrlOnly: true },
-  TWITCH: { key: 'TWITCH', name: 'Twitch', nameKey: null, path: siTwitch.path, color: '#9146FF', gradient: g('#a970ff', '#7b2fe0'), acceptsHandle: true, handleToken: 'channel', urlTemplate: 'https://www.twitch.tv/{handle}', prefix: '', cta: 'watch', example: 'https://www.twitch.tv/cellbit' },
+  TWITCH: { key: 'TWITCH', name: 'Twitch', nameKey: null, path: siTwitch.path, color: '#9146FF', gradient: g('#a970ff', '#7b2fe0'), acceptsHandle: true, handleToken: 'channel', urlTemplate: 'https://www.twitch.tv/{handle}', prefix: '', cta: 'watch', verifiable: false, example: 'https://www.twitch.tv/cellbit' },
   DISCORD: { key: 'DISCORD', name: 'Discord', nameKey: null, path: siDiscord.path, color: '#5865F2', gradient: g('#7289da', '#4752c4'), acceptsHandle: false, handleToken: 'invite', urlTemplate: 'https://discord.gg/{handle}', prefix: '', cta: 'join', example: 'https://discord.gg/seu-convite', fullUrlOnly: true },
   BEHANCE: { key: 'BEHANCE', name: 'Behance', nameKey: null, path: siBehance.path, color: '#1769FF', gradient: g('#3d86ff', '#0d55d6'), acceptsHandle: true, handleToken: 'handle', urlTemplate: 'https://behance.net/{handle}', prefix: '', cta: 'portfolio', example: 'https://www.behance.net/louisslane' },
   DRIBBBLE: { key: 'DRIBBBLE', name: 'Dribbble', nameKey: null, path: siDribbble.path, color: '#EA4C89', gradient: g('#f27aa8', '#d3326f'), acceptsHandle: true, handleToken: 'handle', urlTemplate: 'https://dribbble.com/{handle}', prefix: '', cta: 'view', example: 'https://dribbble.com/louis-slane' },
@@ -123,13 +124,13 @@ export const PLATFORM_META: Record<Platform, PlatformMeta> = {
   ODYSEE: { key: 'ODYSEE', name: 'Odysee', nameKey: null, path: siOdysee.path, color: '#EF1970', gradient: g('#f8558f', '#c71259'), acceptsHandle: true, handleToken: 'channel', urlTemplate: 'https://odysee.com/@{handle}', prefix: '@', cta: 'watch', example: 'https://odysee.com/@perrywinkle:8' },
   BLUESKY: { key: 'BLUESKY', name: 'Bluesky', nameKey: null, path: siBluesky.path, color: '#1185FE', gradient: g('#4aa8ff', '#0a6ad6'), acceptsHandle: true, handleToken: 'handle', urlTemplate: 'https://bsky.app/profile/{handle}', prefix: '@', cta: 'open', example: 'https://bsky.app/profile/mrbeastyt.bsky.social' },
   SNAPCHAT: { key: 'SNAPCHAT', name: 'Snapchat', nameKey: null, path: siSnapchat.path, color: '#FFFC00', gradient: g('#fffd5c', '#e6e300'), acceptsHandle: true, handleToken: 'username', urlTemplate: 'https://www.snapchat.com/@{handle}', prefix: '@', cta: 'open', example: 'https://www.snapchat.com/@mrbeast' },
-  REDDIT: { key: 'REDDIT', name: 'Reddit', nameKey: null, path: siReddit.path, color: '#FF4500', gradient: g('#ff6a33', '#d63a00'), acceptsHandle: true, handleToken: 'handle', urlTemplate: 'https://www.reddit.com/r/{handle}', prefix: 'r/', cta: 'read', example: 'https://www.reddit.com/r/MrBeast/' },
+  REDDIT: { key: 'REDDIT', name: 'Reddit', nameKey: null, path: siReddit.path, color: '#FF4500', gradient: g('#ff6a33', '#d63a00'), acceptsHandle: true, handleToken: 'handle', urlTemplate: 'https://www.reddit.com/r/{handle}', prefix: 'r/', cta: 'read', verifiable: false, example: 'https://www.reddit.com/r/MrBeast/' },
   QUORA: { key: 'QUORA', name: 'Quora', nameKey: null, path: siQuora.path, color: '#B92B27', gradient: g('#d9453f', '#8f1f1c'), acceptsHandle: true, handleToken: 'profile', urlTemplate: 'https://www.quora.com/profile/{handle}', prefix: 'profile/', cta: 'read', example: 'https://www.quora.com/profile/Mr-Noah-Ayara' },
   VIBER: { key: 'VIBER', name: 'Viber', nameKey: null, path: siViber.path, color: '#7360F2', gradient: g('#9388f7', '#5a46d6'), acceptsHandle: false, handleToken: 'invite', urlTemplate: null, prefix: '', cta: 'chat', example: 'https://invite.viber.com/?g2=seu-convite', fullUrlOnly: true },
   BAIDU_TIEBA: { key: 'BAIDU_TIEBA', name: 'Tieba', nameKey: null, path: siBaidu.path, color: '#2932E1', gradient: g('#5a61f0', '#1f27b8'), acceptsHandle: false, handleToken: null, urlTemplate: null, prefix: '', cta: 'open', example: 'https://tieba.baidu.com/home/main?un=seu_usuario', fullUrlOnly: true },
   LINE: { key: 'LINE', name: 'LINE', nameKey: null, path: siLine.path, color: '#00C300', gradient: g('#4ade4a', '#009e00'), acceptsHandle: false, handleToken: null, urlTemplate: null, prefix: '', cta: 'chat', example: 'https://line.me/seu_id', fullUrlOnly: true },
   AMEBA: { key: 'AMEBA', name: 'Ameba', nameKey: null, path: siAmeba.path, color: '#2D8C3C', gradient: g('#4cb65c', '#1f6b2b'), acceptsHandle: true, handleToken: 'username', urlTemplate: 'https://www.ameba.jp/profile/ameba/{handle}/', prefix: '', cta: 'read', example: 'https://www.ameba.jp/profile/ameba/chunta-2011/' },
-  ONLYFANS: { key: 'ONLYFANS', name: 'OnlyFans', nameKey: null, path: siOnlyfans.path, color: '#00AFF0', gradient: g('#45c9f7', '#0090c7'), acceptsHandle: true, handleToken: 'username', urlTemplate: 'https://onlyfans.com/{handle}', prefix: '', cta: 'view', example: 'https://onlyfans.com/veronicaperassotv', adult: true },
+  ONLYFANS: { key: 'ONLYFANS', name: 'OnlyFans', nameKey: null, path: siOnlyfans.path, color: '#00AFF0', gradient: g('#45c9f7', '#0090c7'), acceptsHandle: true, handleToken: 'username', urlTemplate: 'https://onlyfans.com/{handle}', prefix: '', cta: 'view', verifiable: false, example: 'https://onlyfans.com/veronicaperassotv', adult: true },
   PRIVACY: { key: 'PRIVACY', name: 'Privacy', nameKey: null, path: PRIVACY_PATH, color: '#FF2E63', gradient: g('#ff6a8d', '#d61c47'), acceptsHandle: true, handleToken: 'username', urlTemplate: 'https://privacy.com.br/checkout/{handle}', prefix: '', cta: 'view', example: 'https://privacy.com.br/checkout/Bellybarbizinha', adult: true },
   FANSLY: { key: 'FANSLY', name: 'Fansly', nameKey: null, path: FANSLY_PATH, color: '#1B82E2', gradient: g('#4ea4f0', '#1366b8'), acceptsHandle: true, handleToken: 'username', urlTemplate: 'https://fansly.com/{handle}', prefix: '', cta: 'view', example: 'https://fansly.com/CraigslistModel', adult: true },
   LOYALFANS: { key: 'LOYALFANS', name: 'LoyalFans', nameKey: null, path: LOYALFANS_PATH, color: '#DD2E44', gradient: g('#ec5f71', '#b31f31'), acceptsHandle: true, handleToken: 'username', urlTemplate: 'https://www.loyalfans.com/{handle}', prefix: '', cta: 'view', example: 'https://www.loyalfans.com/pixiejames', adult: true },
@@ -150,6 +151,10 @@ export const ADULT_PLATFORMS: readonly Platform[] = PLATFORM_LIST.filter((meta) 
 
 export function platformMeta(key: Platform): PlatformMeta {
   return PLATFORM_META[key] ?? PLATFORM_META.CUSTOM;
+}
+
+export function isVerifiable(key: Platform): boolean {
+  return PLATFORM_META[key]?.verifiable !== false;
 }
 
 export function isAdultPlatform(key: Platform): boolean {

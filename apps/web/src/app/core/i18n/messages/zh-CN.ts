@@ -374,6 +374,7 @@ export const zhCN: MessageCatalog = {
   'linkEditor.checkBlocked': '现在无法核实这个账号，请粘贴完整的主页链接。',
   'linkEditor.checkSuspect': '这个链接可疑，已被拦截。',
   'linkEditor.needCheck': '请确认用户名，或粘贴完整的主页链接。',
+  'linkEditor.noCheck': '这个网络不允许我们核实账号。保存前请检查地址。',
   'linkEditor.fullUrlOnly': '这个网络只接受完整链接。示例：{example}',
   'linkEditor.url': '网址',
   'linkEditor.urlOptional': '（可选）',

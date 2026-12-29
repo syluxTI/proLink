@@ -385,6 +385,7 @@ export const frFR: MessageCatalog = {
   'linkEditor.checkBlocked': 'Impossible de confirmer ce compte maintenant. Collez le lien complet du profil.',
   'linkEditor.checkSuspect': 'Ce lien semble douteux et a été bloqué.',
   'linkEditor.needCheck': 'Confirmez le nom d\'utilisateur ou collez le lien complet du profil.',
+  'linkEditor.noCheck': 'Ce réseau ne nous laisse pas vérifier le compte. Vérifiez l’adresse avant d’enregistrer.',
   'linkEditor.fullUrlOnly': 'Ce réseau accepte seulement le lien complet. Exemple : {example}',
   'linkEditor.url': 'URL',
   'linkEditor.urlOptional': '(facultatif)',

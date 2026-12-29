@@ -7,7 +7,8 @@ export type LinkThreat =
   | 'CREDENTIALS'
   | 'SCHEME'
   | 'EXECUTABLE'
-  | 'LOOKALIKE';
+  | 'LOOKALIKE'
+  | 'SAFE_BROWSING';
 
 export interface LinkSafety {
   safe: boolean;

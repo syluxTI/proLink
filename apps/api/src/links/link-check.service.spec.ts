@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LinkCheckService, looksMissing } from './link-check.service.js';
 
+const verifiable = vi.fn((_platform: string) => true);
+
 vi.mock('./platforms.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./platforms.js')>();
   const extras: Record<string, (handle: string) => string> = {
@@ -13,6 +15,7 @@ vi.mock('./platforms.js', async (importOriginal) => {
   const known = actual.PLATFORMS as unknown as Record<string, unknown>;
   return {
     ...actual,
+    isVerifiable: (platform: string) => verifiable(platform),
     resolveLink: (platform: string, input: { url?: string; handle?: string }) => {
       if (known[platform]) return actual.resolveLink(platform as never, input);
       const handle = input.handle?.trim().replace(/^@/, '') || null;
@@ -104,6 +107,8 @@ describe('LinkCheckService', () => {
     };
     checks = new LinkCheckService(profiles as never);
     doFetch = vi.fn();
+    verifiable.mockReset();
+    verifiable.mockReturnValue(true);
     vi.stubGlobal('fetch', doFetch);
   });
 
@@ -157,6 +162,15 @@ describe('LinkCheckService', () => {
     const result = await checks.check({ platform: 'X', handle: 'fulano' });
     expect(result.status).toBe('UNREACHABLE');
     expect(result.exists).toBe(false);
+  });
+
+  it('nao vai na rede quando a plataforma esta marcada como sem verificacao', async () => {
+    verifiable.mockReturnValue(false);
+    const result = await checks.check({ platform: 'PINTEREST', handle: 'alguem' });
+    expect(result.status).toBe('FOUND');
+    expect(result.exists).toBe(true);
+    expect(result.url).toBe('https://pinterest.com/alguem');
+    expect(doFetch).not.toHaveBeenCalled();
   });
 
   it('aceita EMAIL sem fazer requisicao nenhuma', async () => {

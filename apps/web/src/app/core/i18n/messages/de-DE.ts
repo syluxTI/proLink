@@ -384,6 +384,7 @@ export const deDE: MessageCatalog = {
   'linkEditor.checkBlocked': 'Dieses Konto lässt sich gerade nicht bestätigen. Füge den vollständigen Profillink ein.',
   'linkEditor.checkSuspect': 'Dieser Link wirkt unsicher und wurde blockiert.',
   'linkEditor.needCheck': 'Bestätige den Nutzernamen oder füge den vollständigen Profillink ein.',
+  'linkEditor.noCheck': 'Dieses Netzwerk lässt keine Prüfung des Kontos zu. Prüfe die Adresse vor dem Speichern.',
   'linkEditor.fullUrlOnly': 'Dieses Netzwerk nimmt nur den vollständigen Link. Beispiel: {example}',
   'linkEditor.url': 'URL',
   'linkEditor.urlOptional': '(optional)',

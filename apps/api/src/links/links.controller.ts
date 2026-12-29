@@ -6,6 +6,7 @@ import { CurrentUser, type AuthenticatedUser } from '../common/decorators/curren
 import { LinksService } from './links.service.js';
 import { LinkCheckService } from './link-check.service.js';
 import { inspectLink } from './link-safety.js';
+import { SafeBrowsingService } from './safe-browsing.service.js';
 import { CheckLinkDto, CreateLinkDto, LayoutDto, ReorderLinksDto, TrailerRequestDto, UpdateLinkDto } from './dto/link.dto.js';
 import { Throttle } from '@nestjs/throttler';
 import { PLATFORMS } from './platforms.js';
@@ -18,6 +19,7 @@ export class LinksController {
   constructor(
     private readonly links: LinksService,
     private readonly checks: LinkCheckService,
+    private readonly safeBrowsing: SafeBrowsingService,
   ) {}
 
   @Public()
@@ -42,11 +44,17 @@ export class LinksController {
       if (!verdict.safe) {
         return { exists: false, status: 'SUSPICIOUS', threat: verdict.threat, url: typed, handle: null, displayName: null, avatarUrl: null };
       }
+      if (await this.safeBrowsing.flagged(typed)) {
+        return { exists: false, status: 'SUSPICIOUS', threat: 'SAFE_BROWSING', url: typed, handle: null, displayName: null, avatarUrl: null };
+      }
     }
     const result = await this.checks.check(dto);
     const built = result.url ? inspectLink(result.url) : { safe: true, threat: null };
     if (!built.safe) {
       return { ...result, exists: false, status: 'SUSPICIOUS', threat: built.threat };
+    }
+    if (result.url && !typed && (await this.safeBrowsing.flagged(result.url))) {
+      return { ...result, exists: false, status: 'SUSPICIOUS', threat: 'SAFE_BROWSING' };
     }
     return { ...result, threat: null };
   }

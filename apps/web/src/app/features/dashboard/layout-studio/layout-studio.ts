@@ -13,7 +13,7 @@ import {
 import { PAGE_PRESETS } from '../../../core/layout/page-presets';
 import { TITLE_PRESETS } from '../../../core/layout/title-presets';
 import { handlePrefix, inputFromLink, linkFromInput, wantsHandle } from '../../../core/platforms/handle-url';
-import { PLATFORM_LIST, platformMeta } from '../../../core/platforms/platforms';
+import { PLATFORM_LIST, isVerifiable, platformMeta } from '../../../core/platforms/platforms';
 import { BrandTitle } from '../../../shared/brand-title/brand-title';
 import { ImagePicker } from '../../../shared/image-picker/image-picker';
 import { LiquidRange } from '../../../shared/liquid-range/liquid-range';
@@ -406,6 +406,7 @@ export class LayoutStudio {
   }
 
   slotReady(slot: MediaSlot): boolean {
+    if (slot.platform && !isVerifiable(slot.platform)) return Boolean(this.linkText(slot).trim());
     const state = this.checks()[slot.id];
     if (state) return state === 'ok';
     return Boolean(slot.url);
@@ -461,6 +462,10 @@ export class LayoutStudio {
     if (pending) clearTimeout(pending);
     const value = text.trim();
     if (!value) {
+      this.setCheck(id, 'idle');
+      return;
+    }
+    if (!isVerifiable(platform)) {
       this.setCheck(id, 'idle');
       return;
     }
