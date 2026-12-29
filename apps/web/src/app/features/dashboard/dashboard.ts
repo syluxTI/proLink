@@ -30,6 +30,7 @@ import { Texture } from '../../shared/texture/texture';
 import { TopNav } from '../../shared/top-nav/top-nav';
 import { LinkEditor, type LinkEditorResult } from './link-editor/link-editor';
 import { LayoutStudio } from './layout-studio/layout-studio';
+import { SlotsSheet } from './slots-sheet/slots-sheet';
 import { ModelPicker } from './model-picker/model-picker';
 import { VisualGuide } from './visual-guide/visual-guide';
 import { AccentPicker } from './accent-picker/accent-picker';
@@ -62,8 +63,6 @@ const DOCK_ORDER: DockKey[] = ['telas', 'analises', 'galeria'];
 type CanvasLayer = 'texto' | 'imagem' | 'icones' | 'fundos';
 
 const COPIED_MS = 1800;
-const STUDIO_SCROLL_OFFSET = 118;
-const SLOTS_REVEAL_MS = 260;
 const PROFILE_SAVE_MS = 600;
 const PROFILE_MIN_GAP_MS = 1500;
 const PROFILE_RETRY_MS = 2500;
@@ -73,7 +72,7 @@ const ANGLE_STYLES: BackgroundStyle[] = ['GRADIENT', 'DUOTONE', 'WAVES', 'OPART'
 @Component({
   selector: 'app-dashboard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, TopNav, Texture, DeviceFrame, BioScreen, PlatformIcon, LinkEditor, CdkDropList, CdkDrag, CdkDragHandle, CountUpDirective, MagneticDirective, TiltDirective, AuroraScene, TrailerSheet, BioBackground, ImagePicker, LiquidRange, LayoutStudio, ModelPicker, VisualGuide, AccentPicker, AccountCard, AvatarOverlays, QuickPeek, ProfileSection, MediaGallery, PremiumGate, InstallPrompt],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, TopNav, Texture, DeviceFrame, BioScreen, PlatformIcon, LinkEditor, CdkDropList, CdkDrag, CdkDragHandle, CountUpDirective, MagneticDirective, TiltDirective, AuroraScene, TrailerSheet, BioBackground, ImagePicker, LiquidRange, LayoutStudio, SlotsSheet, ModelPicker, VisualGuide, AccentPicker, AccountCard, AvatarOverlays, QuickPeek, ProfileSection, MediaGallery, PremiumGate, InstallPrompt],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
@@ -193,9 +192,9 @@ export class Dashboard {
     },
   ];
 
-  readonly canvasIndex = computed(() => Math.max(0, this.canvasLayers.findIndex((item) => item.id === this.canvasLayer())));
-  readonly canvasLifted = computed(() => this.canvasLayer() === 'icones' && this.compact());
-  private layerBeforeSlots: CanvasLayer = 'texto';
+  readonly canvasIndex = computed(() => Math.max(0, this.canvasLayers.findIndex((item) => item.id === this.canvasShown())));
+  readonly slotsOpen = signal(false);
+  readonly canvasShown = computed<CanvasLayer>(() => (this.slotsOpen() ? 'icones' : this.canvasLayer()));
   readonly dock = computed<DockKey>(() => {
     if (this.tab() === 'telas') return 'telas';
     return this.deck() === 'galeria' ? 'galeria' : 'analises';
@@ -823,51 +822,23 @@ export class Dashboard {
   }
 
   pickCanvas(layer: CanvasLayer): void {
-    if (layer === 'icones' && !this.canvasLifted()) this.layerBeforeSlots = this.canvasLayer();
-    this.canvasLayer.set(layer);
+    if (layer === 'icones') this.openSlots();
+    else this.canvasLayer.set(layer);
   }
 
-  closeLifted(): void {
+  openSlots(): void {
+    this.slotsOpen.set(true);
+  }
+
+  closeSlots(): void {
+    this.slotsOpen.set(false);
     this.focusSlot.set(null);
-    this.canvasLayer.set(this.layerBeforeSlots === 'icones' ? 'texto' : this.layerBeforeSlots);
   }
 
   onSlotPick(slot: MediaSlot): void {
     this.focusSlot.set(null);
     this.focusSlot.set(slot.id);
-    if (!this.compact()) {
-      this.setDeck('visual');
-      afterNextRender(() => this.revealSlots(), { injector: this.injector });
-      return;
-    }
-    if (!this.editMode()) this.toggleEdit();
-    this.pickCanvas('icones');
-    if (this.canvasLifted()) return;
-    afterNextRender(() => this.revealStudio(), { injector: this.injector });
-  }
-
-  private revealSlots(): void {
-    const view = this.document.defaultView;
-    if (!view) return;
-    view.setTimeout(() => {
-      const root = this.host.nativeElement;
-      const alvo = root.querySelector<HTMLElement>('.slots-block .slot-card.open') ?? root.querySelector<HTMLElement>('.slots-block');
-      if (!alvo) return;
-      const topo = alvo.getBoundingClientRect().top + view.scrollY - STUDIO_SCROLL_OFFSET;
-      view.scrollTo({ top: Math.max(0, topo), behavior: this.motion.reducedMotion() ? 'auto' : 'smooth' });
-    }, SLOTS_REVEAL_MS);
-  }
-
-  private revealStudio(): void {
-    const view = this.document.defaultView;
-    if (!view) return;
-    view.requestAnimationFrame(() => {
-      const root = this.host.nativeElement;
-      const alvo = root.querySelector<HTMLElement>('.canvas-panel .slot-card.open') ?? root.querySelector<HTMLElement>('.canvas-panel');
-      if (!alvo) return;
-      const topo = alvo.getBoundingClientRect().top + view.scrollY - STUDIO_SCROLL_OFFSET;
-      view.scrollTo({ top: Math.max(0, topo), behavior: this.motion.reducedMotion() ? 'auto' : 'smooth' });
-    });
+    this.openSlots();
   }
 
   onSlotGenerate(slot: MediaSlot): void {

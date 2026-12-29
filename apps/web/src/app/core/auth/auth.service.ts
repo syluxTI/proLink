@@ -10,6 +10,12 @@ export const SKIP_AUTH_REFRESH = new HttpContextToken<boolean>(() => false);
 
 type Status = 'unknown' | 'anonymous' | 'authenticated';
 
+const RETRY_SECONDS = 20;
+
+export function sessionEnded(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && (error.status === 401 || error.status === 403);
+}
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
@@ -76,7 +82,11 @@ export class AuthService {
       })
       .catch((error: unknown) => {
         if (isDevMode()) console.warn('[auth] refresh failed', error instanceof HttpErrorResponse ? `${error.status} ${JSON.stringify(error.error)}` : error);
-        this.clearSession();
+        if (sessionEnded(error) || this.statusSignal() !== 'authenticated') {
+          this.clearSession();
+        } else {
+          this.scheduleRefresh(RETRY_SECONDS);
+        }
         return null;
       })
       .finally(() => {
@@ -130,9 +140,12 @@ export class AuthService {
     this.tokenSignal.set(session.accessToken);
     this.userSignal.set(session.user);
     this.statusSignal.set('authenticated');
+    this.scheduleRefresh(Math.max(10, session.expiresIn - 30));
+  }
+
+  private scheduleRefresh(seconds: number): void {
     if (this.expiryTimer) clearTimeout(this.expiryTimer);
-    const refreshIn = Math.max(10, session.expiresIn - 30) * 1000;
-    this.expiryTimer = setTimeout(() => void this.refresh(), refreshIn);
+    this.expiryTimer = setTimeout(() => void this.refresh(), seconds * 1000);
   }
 
   private clearSession(): void {

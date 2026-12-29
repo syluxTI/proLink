@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -104,7 +105,9 @@ export class AuthController {
       const session = await this.auth.refresh(presented, this.meta(req));
       return this.respond(res, session);
     } catch (error) {
-      this.clearRefreshCookie(res);
+      if (error instanceof UnauthorizedException || error instanceof ForbiddenException) {
+        this.clearRefreshCookie(res);
+      }
       throw error;
     }
   }

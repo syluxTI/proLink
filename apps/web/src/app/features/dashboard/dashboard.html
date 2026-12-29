@@ -297,12 +297,7 @@
               [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
               (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
 
-            <div class="slots-block" #slotsBlock>
-              <app-layout-studio sections="slots" [layout]="layout()" [background]="background()" [accent]="accentColor()"
-                [links]="preview().links" [taken]="pageNetworks()" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
-                [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
-                (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
-            </div>
+            <button type="button" class="btn btn-glass slots-open" (click)="openSlots()">{{ t('layout.slots.title') }}</button>
           </app-premium-gate>
 
           @if (saveError(); as message) {
@@ -370,8 +365,8 @@
           <nav class="canvas-switch" role="radiogroup" [attr.aria-label]="t('layout.panel.title')">
             <span class="canvas-marker" [style.--index]="canvasIndex()" aria-hidden="true"></span>
             @for (layer of canvasLayers; track layer.id) {
-            <button type="button" role="radio" class="canvas-chip" [class.on]="canvasLayer() === layer.id"
-              [attr.aria-checked]="canvasLayer() === layer.id" [attr.aria-label]="t(layer.labelKey)"
+            <button type="button" role="radio" class="canvas-chip" [class.on]="canvasShown() === layer.id"
+              [attr.aria-checked]="canvasShown() === layer.id" [attr.aria-label]="t(layer.labelKey)"
               [attr.title]="t(layer.labelKey)" (click)="pickCanvas(layer.id)">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 @if (layer.text) {
@@ -392,17 +387,8 @@
           </a>
         </div>
 
-        <div class="canvas-stack" [class.lifted]="canvasLifted()">
-        @if (canvasLifted()) {
-        <button type="button" class="lifted-close" (click)="closeLifted()" [attr.aria-label]="t('common.close')"
-          [attr.title]="t('common.close')">
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-          </svg>
-        </button>
-        }
-
-        <section class="canvas-panel card block" [class.liquid-glass]="canvasLifted()" [class.rich]="canvasLifted()">
+        <div class="canvas-stack">
+        <section class="canvas-panel card block">
             @switch (canvasLayer()) {
             @case ('texto') {
             <app-layout-studio sections="title" [layout]="layout()" [background]="background()" [accent]="accentColor()"
@@ -412,12 +398,6 @@
             }
             @case ('imagem') {
             <app-layout-studio sections="hero" [layout]="layout()" [background]="background()" [accent]="accentColor()"
-              [links]="preview().links" [taken]="pageNetworks()" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
-              [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
-              (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
-            }
-            @case ('icones') {
-            <app-layout-studio sections="slots" [layout]="layout()" [background]="background()" [accent]="accentColor()"
               [links]="preview().links" [taken]="pageNetworks()" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
               [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
               (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
@@ -531,6 +511,15 @@
 @if (editorOpen()) {
 <app-link-editor [link]="editingLink()" [preset]="editorPreset()" [busy]="editorBusy()" [error]="editorError()" (save)="handleEditorSave($event)"
   (cancel)="closeEditor()" />
+}
+
+@if (slotsOpen()) {
+<app-slots-sheet (close)="closeSlots()">
+  <app-layout-studio sections="slots" [layout]="layout()" [background]="background()" [accent]="accentColor()"
+    [links]="preview().links" [taken]="pageNetworks()" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
+    [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
+    (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
+</app-slots-sheet>
 }
 
 <app-avatar-overlays [(mode)]="avatarOverlay" [displayName]="displayName()" [avatarUrl]="avatarUrl() || null"

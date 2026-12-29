@@ -272,7 +272,7 @@ export function validateEnv(raw: NodeJS.ProcessEnv): AppEnv {
     databaseUrl: str(raw, 'DATABASE_URL'),
     jwtAccessSecret,
     jwtAccessTtl: int(raw, 'JWT_ACCESS_TTL', 900),
-    refreshTokenTtlDays: int(raw, 'REFRESH_TOKEN_TTL_DAYS', 30),
+    refreshTokenTtlDays: int(raw, 'REFRESH_TOKEN_TTL_DAYS', 10),
     cookieDomain: raw.COOKIE_DOMAIN?.trim() || undefined,
     cookieSecure,
     googleClientId,

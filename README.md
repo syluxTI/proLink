@@ -699,7 +699,7 @@ Ao excluir a própria conta, o usuário tem a atividade, os locais e o tempo de 
 
 ## Segurança
 
-- Access token JWT de curta duração (15 min) em memória no frontend; refresh token opaco de 30 dias em cookie `httpOnly`, `SameSite=Strict`, `Secure`, com rotação e detecção de reuso (a família inteira é revogada se um token antigo for reapresentado). Há uma janela de tolerância de 30 s após cada rotação para não derrubar a sessão quando duas abas ou uma navegação abortada fazem refresh ao mesmo tempo.
+- Access token JWT de curta duração (15 min) em memória no frontend; refresh token opaco válido por 10 dias contados do login (`REFRESH_TOKEN_TTL_DAYS`; a rotação não estende o prazo), em cookie `httpOnly`, `SameSite=Strict`, `Secure`, com rotação e detecção de reuso (a família inteira é revogada se um token antigo for reapresentado). Há uma janela de tolerância de 30 s após cada rotação para não derrubar a sessão quando duas abas ou uma navegação abortada fazem refresh ao mesmo tempo.
 - Nonce por sessão enviado ao Google e conferido no backend.
 - A conciliação de pagamentos é somente leitura na caixa de entrada (escopo `gmail.readonly`), aceita apenas o
   remetente configurado, grava cada mensagem uma única vez e exige valor exato + janela de tempo + nome do pagador.

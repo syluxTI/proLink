@@ -97,7 +97,9 @@ export class TokenService {
     }
 
     const next = randomToken(48);
-    const expiresAt = new Date(Date.now() + this.env.refreshTokenTtlDays * 24 * 60 * 60 * 1000);
+    const expiresAt = new Date(
+      Math.min(existing.expiresAt.getTime(), Date.now() + this.env.refreshTokenTtlDays * 24 * 60 * 60 * 1000),
+    );
     if (withinGrace) {
       await this.prisma.refreshToken.create({
         data: {

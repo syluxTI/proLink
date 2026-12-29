@@ -1,0 +1,138 @@
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  width: 100%;
+  max-width: 100%;
+  height: calc(100% + var(--sheet-bleed, 0px));
+  max-height: calc(100% + var(--sheet-bleed, 0px));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+:host(:popover-open) {
+  display: flex;
+}
+
+:host::backdrop {
+  background: transparent;
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(var(--shadow-rgb), var(--scrim-a));
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  touch-action: none;
+}
+
+.sheet {
+  --lg-blur: 34px;
+  position: relative;
+  width: min(620px, 100%);
+  max-height: calc(min(92svh, 900px) + var(--sheet-bleed, 0px));
+  border-radius: 30px 30px 0 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.top {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 24px 14px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  h2 {
+    font-size: clamp(20px, 3vw, 26px);
+    font-weight: 300;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+    text-align: center;
+  }
+}
+
+.grabber {
+  width: 42px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(var(--fg-rgb), 0.26);
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 14px 6px;
+}
+
+.foot {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: center;
+  padding: 12px 24px calc(16px + var(--sheet-safe-bottom, env(safe-area-inset-bottom, 0px)));
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: var(--text);
+  background: var(--surface-solid);
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    var(--edge-soft),
+    0 10px 26px rgba(var(--shadow-rgb), var(--shadow-a-05, 0.4));
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.2s var(--ease);
+
+  svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  &:active {
+    transform: scale(0.92);
+  }
+}
+
+@media (min-width: 640px) {
+  :host {
+    align-items: center;
+  }
+
+  .sheet {
+    border-radius: 32px;
+    max-height: min(86svh, 860px);
+  }
+
+  .foot {
+    padding-bottom: 18px;
+  }
+}
+
+:host ::ng-deep app-layout-studio .block-head > .label {
+  display: none;
+}
