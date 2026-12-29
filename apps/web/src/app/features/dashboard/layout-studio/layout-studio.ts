@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { Platform, PublicLink, Theme } from '../../../core/api/api.types';
 import type { PageBackground } from '../../../core/api/trailer.types';
 import { I18nService } from '../../../core/i18n/i18n.service';
+import { pullsPage, scrollOffsets } from '../../../core/motion/pull';
 import {
   SLOT_SOURCES,
   type MediaSlot,
@@ -18,20 +19,7 @@ import { LiquidRange } from '../../../shared/liquid-range/liquid-range';
 import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
 import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
 
-export function pullsPage(dx: number, dy: number, offsets: number[]): boolean {
-  if (dy <= 0 || Math.abs(dx) >= Math.abs(dy)) return false;
-  return offsets.every((top) => top <= 0);
-}
-
-function scrollOffsets(target: EventTarget | null, doc: Document): number[] {
-  const offsets = [doc.defaultView?.scrollY ?? 0, doc.scrollingElement?.scrollTop ?? 0];
-  let node = target instanceof Element ? target : null;
-  while (node && node !== doc.documentElement) {
-    if (node.scrollHeight > node.clientHeight + 1) offsets.push(node.scrollTop);
-    node = node.parentElement;
-  }
-  return offsets;
-}
+export { pullsPage };
 
 export type StudioSection = 'all' | 'page' | 'media' | 'hero' | 'title' | 'slots';
 
@@ -180,25 +168,7 @@ export type StudioSection = 'all' | 'page' | 'media' | 'hero' | 'title' | 'slots
             </header>
             <div class="slot-list">
               @for (slot of layout().slots; track slot.id) {
-                <div class="slot-card" [class.open]="openSlot() === slot.id">
-                  <button type="button" class="slot-head" [attr.aria-expanded]="openSlot() === slot.id" (click)="toggleSlot(slot.id)">
-                    <span class="slot-mark">
-                      @if (slot.platform; as platform) {
-                        <app-platform-icon [platform]="platform" [size]="30" [bg]="layout().icons.background" [fill]="layout().icons.fill" [radius]="iconRadius()" />
-                      } @else {
-                        <span class="spark" aria-hidden="true">✦</span>
-                      }
-                    </span>
-                    <span class="slot-text">
-                      <strong>{{ slot.platform ? platformName(slot.platform) : t('layout.slots.unset') }}</strong>
-                      <span class="note soft">{{ t('layout.source.' + slot.source) }}</span>
-                    </span>
-                    <span class="chev" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none"><path d="M6 9.5l6 6 6-6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                    </span>
-                  </button>
-
-                  @if (openSlot() === slot.id) {
+                <div class="slot-card">
                     <div class="slot-body">
                       <p class="label">{{ t('layout.slots.source') }}</p>
                       <div class="chips" role="radiogroup" [attr.aria-label]="t('layout.slots.source')">
@@ -272,13 +242,12 @@ export type StudioSection = 'all' | 'page' | 'media' | 'hero' | 'title' | 'slots
                           [value]="slot.mediaUrl"
                           (valueChange)="patchSlot(slot.id, { mediaUrl: $event })"
                         >
-                          @if (slot.mediaUrl) {
-                            <button type="button" class="btn btn-primary btn-sm slot-done" (click)="closeSlot()">{{ t('common.done') }}</button>
+                          @if (slot.mediaUrl && closable()) {
+                            <button type="button" class="btn btn-primary btn-sm slot-done" (click)="closed.emit()">{{ t('common.done') }}</button>
                           }
                         </app-image-picker>
                       }
                     </div>
-                  }
                 </div>
               }
             </div>
@@ -333,16 +302,11 @@ export class LayoutStudio {
     return this.platforms.filter((platform) => !taken.has(platform.key));
   });
 
-  readonly openSlot = signal<string | null>(null);
   private readonly linkDrafts = signal<Record<string, string>>({});
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
-    effect(() => {
-      const id = this.focusSlot();
-      if (id) this.openSlot.set(id);
-    });
     this.blockPullToRefresh();
   }
 
@@ -405,14 +369,6 @@ export class LayoutStudio {
 
   patchTitle(part: Partial<PageLayout['title']>): void {
     this.layoutChange.emit({ ...this.layout(), title: { ...this.layout().title, ...part } });
-  }
-
-  toggleSlot(id: string): void {
-    this.openSlot.update((current) => (current === id ? null : id));
-  }
-
-  closeSlot(): void {
-    this.openSlot.set(null);
   }
 
   usesHandle(platform: Platform): boolean {

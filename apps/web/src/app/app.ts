@@ -9,6 +9,7 @@ import { ThemeSwitch } from './shared/theme-switch/theme-switch';
 import { AccentSwitch } from './shared/accent-switch/accent-switch';
 import { LocaleSwitch } from './shared/locale-switch/locale-switch';
 import { ConsentBanner } from './shared/consent-banner/consent-banner';
+import { PullRefresh } from './shared/pull-refresh/pull-refresh';
 import { MotionService } from './core/motion/motion';
 import { BrandAccent } from './core/ui/brand-accent';
 import { SeoService } from './core/i18n/seo.service';
@@ -17,7 +18,7 @@ import { LocalizedRoutes } from './core/i18n/localized-routes';
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, Toasts, ThemeSwitch, AccentSwitch, LocaleSwitch, ConsentBanner],
+  imports: [RouterOutlet, Toasts, ThemeSwitch, AccentSwitch, LocaleSwitch, ConsentBanner, PullRefresh],
   template: `
     @if (showChrome()) {
       <app-theme-switch />
@@ -33,6 +34,7 @@ import { LocalizedRoutes } from './core/i18n/localized-routes';
     @if (!bare) {
       <app-consent-banner />
       <app-toasts />
+      <app-pull-refresh />
     }
   `,
 })
