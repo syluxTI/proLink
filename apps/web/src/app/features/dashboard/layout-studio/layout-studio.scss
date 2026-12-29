@@ -380,7 +380,7 @@ app-premium-gate {
     max-width: 100%;
     max-height: 100%;
     object-fit: contain;
-    transform: translate(calc(var(--hero-x, 0) * 1%), calc(var(--hero-y, 0) * 1%)) scale(var(--hero-scale, 1));
+    transform: translate(var(--hero-x, 0%), var(--hero-y, 0%)) scale(var(--hero-scale, 1));
     transform-origin: bottom center;
     filter: drop-shadow(0 16px 30px rgba(0, 0, 0, calc(var(--hero-shadow, 0.4) * 0.9)));
     transition: transform 0.25s var(--ease), filter 0.25s var(--ease);

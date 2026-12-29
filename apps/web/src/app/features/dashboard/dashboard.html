@@ -180,8 +180,8 @@
       <div class="deck-tabs" role="tablist" [attr.aria-label]="t('dashboard.tabs.aria')">
         <span class="deck-marker" [style.--index]="deckIndex()" aria-hidden="true"></span>
         @for (item of decks; track item.key) {
-        <button type="button" role="tab" class="deck-tab" [class.on]="deck() === item.key"
-          [attr.aria-selected]="deck() === item.key" [attr.aria-label]="t(item.labelKey)" (click)="setDeck(item.key)">
+        <button type="button" role="tab" class="deck-tab" [class.on]="deckOn(item.key)"
+          [attr.aria-selected]="deckOn(item.key)" [attr.aria-label]="t(item.labelKey)" (click)="setDeck(item.key)">
           <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path [attr.d]="item.icon" fill="currentColor" />
           </svg>
@@ -297,7 +297,6 @@
               [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
               (backgroundChange)="background.set($event)" (aiChanged)="syncAfterGallery()" />
 
-            <button type="button" class="btn btn-glass slots-open" (click)="openSlots()">{{ t('layout.slots.title') }}</button>
           </app-premium-gate>
 
           @if (saveError(); as message) {

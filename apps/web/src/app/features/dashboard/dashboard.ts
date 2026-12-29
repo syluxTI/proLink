@@ -52,9 +52,9 @@ import { DashboardShellIntent, type DashboardShellHost } from '../../core/ui/das
 import { BrandAccent } from '../../core/ui/brand-accent';
 import { ProfileViewIntent } from '../../core/ui/profile-view.intent';
 
-type DeckKey = 'redes' | 'perfil' | 'galeria' | 'visual';
+type DeckKey = 'redes' | 'perfil' | 'galeria' | 'visual' | 'arte';
 
-const DECK_ORDER: DeckKey[] = ['redes', 'perfil', 'galeria', 'visual'];
+const DECK_ORDER: DeckKey[] = ['redes', 'perfil', 'galeria', 'visual', 'arte'];
 
 type DockKey = 'telas' | 'analises' | 'galeria';
 
@@ -146,6 +146,11 @@ export class Dashboard {
       key: 'visual',
       labelKey: 'dashboard.tabs.visual',
       icon: 'M12 3a9 9 0 000 18 2.4 2.4 0 002.4-2.4c0-.63-.24-1.2-.63-1.62a2.4 2.4 0 011.77-4.02H17A4 4 0 0021 9c0-3.31-4.03-6-9-6zm-4.8 9a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4zm2.4-3.6a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4zm4.8 0a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4zm3.6 2.4a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4z',
+    },
+    {
+      key: 'arte',
+      labelKey: 'layout.slots.title',
+      icon: 'M4.5 7h8A2.5 2.5 0 0115 9.5v9a2.5 2.5 0 01-2.5 2.5h-8A2.5 2.5 0 012 18.5v-9A2.5 2.5 0 014.5 7zM18 2l1.3 3.2L22.5 6.5l-3.2 1.3L18 11l-1.3-3.2L13.5 6.5l3.2-1.3L18 2z',
     },
   ];
 
@@ -737,7 +742,16 @@ export class Dashboard {
     this.activeModel.set(model.id);
   }
 
+  deckOn(key: DeckKey): boolean {
+    if (key === 'arte') return this.slotsOpen();
+    return this.deck() === key && !this.slotsOpen();
+  }
+
   setDeck(next: DeckKey): void {
+    if (next === 'arte') {
+      this.openSlots();
+      return;
+    }
     const current = this.deck();
     if (next === current) return;
     const body = this.host.nativeElement.querySelector<HTMLElement>('.deck-body');
