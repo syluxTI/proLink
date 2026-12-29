@@ -6,6 +6,7 @@ import { CurrentUser, type AuthenticatedUser } from '../common/decorators/curren
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TokenService } from '../auth/token.service.js';
 import { BillingService } from '../billing/billing.service.js';
+import { AdultConsentDto } from './dto/adult-consent.dto.js';
 import { RecordLocationDto } from './dto/record-location.dto.js';
 import { UserLocationsService } from './user-locations.service.js';
 
@@ -30,6 +31,7 @@ export class UsersController {
         name: true,
         avatarUrl: true,
         role: true,
+        adult: true,
         createdAt: true,
         identities: { select: { provider: true, createdAt: true } },
         profile: { select: { username: true } },
@@ -46,6 +48,19 @@ export class UsersController {
       username: profile?.username ?? null,
       subscription: overview.subscription,
     };
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('adult')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Guarda a declaração de maioridade que libera as redes com conteúdo adulto' })
+  async setAdult(@CurrentUser() current: AuthenticatedUser, @Body() dto: AdultConsentDto) {
+    const updated = await this.prisma.user.update({
+      where: { id: current.id },
+      data: { adult: dto.adult, adultAt: dto.adult ? new Date() : null },
+      select: { adult: true, adultAt: true },
+    });
+    return { adult: updated.adult, adultAt: updated.adultAt?.toISOString() ?? null };
   }
 
   @Throttle({ default: { limit: 12, ttl: 60_000 } })

@@ -17,6 +17,23 @@ export type Platform =
   | 'DRIBBBLE'
   | 'MEDIUM'
   | 'SUBSTACK'
+  | 'ODYSEE'
+  | 'BLUESKY'
+  | 'SNAPCHAT'
+  | 'REDDIT'
+  | 'QUORA'
+  | 'VIBER'
+  | 'BAIDU_TIEBA'
+  | 'LINE'
+  | 'AMEBA'
+  | 'ONLYFANS'
+  | 'PRIVACY'
+  | 'FANSLY'
+  | 'LOYALFANS'
+  | 'FANVUE'
+  | 'PORNHUB'
+  | 'XVIDEOS'
+  | 'XHAMSTER'
   | 'EMAIL'
   | 'WEBSITE'
   | 'CUSTOM';
@@ -34,6 +51,7 @@ export interface SessionUser {
   role: 'USER' | 'ADMIN';
   hasProfile: boolean;
   username: string | null;
+  adult?: boolean;
 }
 
 export interface SessionResponse {

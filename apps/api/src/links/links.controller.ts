@@ -5,6 +5,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, type AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
 import { LinksService } from './links.service.js';
 import { LinkCheckService } from './link-check.service.js';
+import { inspectLink } from './link-safety.js';
 import { CheckLinkDto, CreateLinkDto, LayoutDto, ReorderLinksDto, TrailerRequestDto, UpdateLinkDto } from './dto/link.dto.js';
 import { Throttle } from '@nestjs/throttler';
 import { PLATFORMS } from './platforms.js';
@@ -34,8 +35,20 @@ export class LinksController {
   @ApiOperation({ summary: 'Diz se o perfil informado existe mesmo, sem criar link' })
   @Post('check')
   @HttpCode(HttpStatus.OK)
-  check(@Body() dto: CheckLinkDto) {
-    return this.checks.check(dto);
+  async check(@Body() dto: CheckLinkDto) {
+    const typed = dto.url?.trim();
+    if (typed) {
+      const verdict = inspectLink(typed);
+      if (!verdict.safe) {
+        return { exists: false, status: 'SUSPICIOUS', threat: verdict.threat, url: typed, handle: null, displayName: null, avatarUrl: null };
+      }
+    }
+    const result = await this.checks.check(dto);
+    const built = result.url ? inspectLink(result.url) : { safe: true, threat: null };
+    if (!built.safe) {
+      return { ...result, exists: false, status: 'SUSPICIOUS', threat: built.threat };
+    }
+    return { ...result, threat: null };
   }
 
   @UseGuards(PremiumGuard)

@@ -25,6 +25,7 @@ export interface SessionUser {
   role: 'USER' | 'ADMIN';
   hasProfile: boolean;
   username: string | null;
+  adult: boolean;
 }
 
 @Injectable()
@@ -125,6 +126,7 @@ export class AuthService {
         role: user.role,
         hasProfile: user.profile !== null,
         username: user.profile?.username ?? null,
+        adult: user.adult,
       },
       meta,
     );
@@ -149,6 +151,7 @@ export class AuthService {
       role: user.role,
       hasProfile: user.profile !== null,
       username: user.profile?.username ?? null,
+      adult: user.adult,
     };
     const accessToken = await this.tokens.signAccessToken(this.toAuthenticated(sessionUser));
     return { accessToken, expiresIn: this.tokens.accessTtlSeconds, refresh, user: sessionUser };

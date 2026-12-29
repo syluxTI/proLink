@@ -190,6 +190,23 @@ enum Platform {
   DRIBBBLE
   MEDIUM
   SUBSTACK
+  ODYSEE
+  BLUESKY
+  SNAPCHAT
+  REDDIT
+  QUORA
+  VIBER
+  BAIDU_TIEBA
+  LINE
+  AMEBA
+  ONLYFANS
+  PRIVACY
+  FANSLY
+  LOYALFANS
+  FANVUE
+  PORNHUB
+  XVIDEOS
+  XHAMSTER
   EMAIL
   WEBSITE
   CUSTOM
@@ -207,6 +224,8 @@ model User {
   trafficCreditCents Int              @default(0)
   trafficHeldCents   Int              @default(0)
   aiGenerationsUsed  Int              @default(0)
+  adult              Boolean          @default(false)
+  adultAt            DateTime?
   locations          Json             @default("[]")
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt

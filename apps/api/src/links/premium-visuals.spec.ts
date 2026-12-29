@@ -40,6 +40,7 @@ describe('LinksService.update com o teste expirado', () => {
       { fetchPreview: vi.fn().mockResolvedValue(null) } as never,
       { claudeEnabled: false } as never,
       { save: vi.fn(), saveFromLink: vi.fn() } as never,
+      { check: vi.fn(async () => ({ status: 'FOUND', exists: true })) } as never,
       { assertCanAddLink: vi.fn(), assertActive: vi.fn() } as never,
       entitlements as never,
       { queue: vi.fn() } as never,

@@ -6,12 +6,17 @@ import { MotionService } from '../../../core/motion/motion';
 import { ScrollLockService } from '../../../core/motion/scroll-lock';
 import { FormsModule } from '@angular/forms';
 import type { CreateLinkPayload, Link, Platform } from '../../../core/api/api.types';
+import { ApiErrorService } from '../../../core/api/api-errors';
 import { LINK_CHECK_DELAY_MS, LinksService, linkCheckState, type LinkCheckState } from '../../../core/api/links.service';
+import { UsersService } from '../../../core/api/users.service';
+import { AuthService } from '../../../core/auth/auth.service';
+import { ToastService } from '../../../shared/toast/toast';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { PlatformTextService } from '../../../core/platforms/platform-text';
 import { PLATFORM_LIST, platformMeta, type PlatformMeta } from '../../../core/platforms/platforms';
 import { MAX_VIDEO_SECONDS } from '../../../core/api/uploads.service';
 import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
+import { AdultGate } from '../adult-gate/adult-gate';
 import { ImagePicker } from '../../../shared/image-picker/image-picker';
 import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
 
@@ -46,7 +51,7 @@ export interface LinkEditorResult {
 @Component({
   selector: 'app-link-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, PlatformIcon, ImagePicker, PremiumGate],
+  imports: [FormsModule, AdultGate, PlatformIcon, ImagePicker, PremiumGate],
   host: {
     popover: 'manual',
     '(keydown.escape)': 'closeTop()',
@@ -68,8 +73,24 @@ export interface LinkEditorResult {
             <h2>{{ t('linkEditor.chooseTitle') }}</h2>
           </div>
           <div class="platform-grid">
-            @for (item of platforms; track item.key) {
+            @for (item of openPlatforms; track item.key) {
               <button type="button" class="platform" (click)="choose(item.key)">
+                <app-platform-icon [platform]="item.key" [size]="52" />
+                <span>{{ platformText.name(item) }}</span>
+              </button>
+            }
+          </div>
+
+          <div class="adult-head">
+            <span class="adult-badge" aria-hidden="true">{{ t('adult.badge') }}</span>
+            <div>
+              <p class="adult-title">{{ t('adult.section') }}</p>
+              <span class="hint">{{ t('adult.sectionHint') }}</span>
+            </div>
+          </div>
+          <div class="platform-grid adult-grid">
+            @for (item of adultPlatforms; track item.key) {
+              <button type="button" class="platform adult" (click)="choose(item.key)">
                 <app-platform-icon [platform]="item.key" [size]="52" />
                 <span>{{ platformText.name(item) }}</span>
               </button>
@@ -77,6 +98,15 @@ export interface LinkEditorResult {
           </div>
         </div>
       </div>
+    }
+
+    @if (adultAsk(); as pending) {
+      <app-adult-gate
+        [platformName]="platformText.name(metaOf(pending))"
+        [busy]="adultBusy()"
+        (confirm)="acceptAdult()"
+        (deny)="refuseAdult()"
+      />
     }
 
     @if (platform(); as current) {
@@ -102,28 +132,31 @@ export interface LinkEditorResult {
             @if (meta().acceptsHandle) {
               <div class="field">
                 <label for="le-handle">{{ handleLabel() }}</label>
-                <div class="prefixed" [class.checked]="check() === 'ok'" [class.missing]="check() === 'bad'">
-                  @if (meta().prefix) {
+                <div class="prefixed" [class.checked]="check() === 'ok'" [class.missing]="check() === 'bad'" [class.suspect]="check() === 'suspicious'">
+                  @if (meta().prefix && !fullUrlMode()) {
                     <span class="prefix">{{ meta().prefix }}</span>
                   }
-                  <input id="le-handle" name="handle" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" [attr.aria-invalid]="check() === 'bad' ? 'true' : null" [ngModel]="handle()" (ngModelChange)="setHandle($event)" [placeholder]="platformText.handlePlaceholder(meta())" />
+                  <input id="le-handle" name="handle" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" [attr.aria-invalid]="check() === 'bad' || check() === 'suspicious' ? 'true' : null" [ngModel]="handle()" (ngModelChange)="setHandle($event)" [placeholder]="platformText.handlePlaceholder(meta())" />
                   @if (check() === 'ok') {
                     <span class="seal" role="img" [attr.aria-label]="t('layout.slots.checkOk')">✅</span>
                   }
                 </div>
                 @switch (check()) {
                   @case ('checking') {
-                    <span class="hint" aria-live="polite">{{ t('layout.slots.checking') }}</span>
+                    <span class="hint" aria-live="polite">{{ t('linkEditor.checking') }}</span>
                   }
                   @case ('bad') {
-                    <span class="hint missing-note" role="alert">{{ t('layout.slots.checkMissing') }}</span>
+                    <span class="hint missing-note" role="alert">{{ t('linkEditor.checkMissing') }}</span>
                   }
                   @case ('blocked') {
-                    <span class="hint">{{ t('layout.slots.checkBlocked') }}</span>
+                    <span class="hint missing-note" role="alert">{{ t('linkEditor.checkBlocked') }}</span>
+                  }
+                  @case ('suspicious') {
+                    <span class="suspect-note" role="alert">{{ t('linkEditor.checkSuspect') }}</span>
                   }
                   @default {
                     @if (platform() !== 'EMAIL') {
-                      <span class="hint">{{ t('linkEditor.handleHint') }}</span>
+                      <span class="hint">{{ t('linkEditor.needCheck') }}</span>
                     }
                   }
                 }
@@ -131,21 +164,24 @@ export interface LinkEditorResult {
             } @else {
               <div class="field">
                 <label for="le-url">{{ t('linkEditor.url') }}</label>
-                <div class="prefixed" [class.checked]="check() === 'ok'" [class.missing]="check() === 'bad'">
-                  <input id="le-url" name="url" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" [attr.aria-invalid]="check() === 'bad' ? 'true' : null" [ngModel]="url()" (ngModelChange)="setUrl($event)" [placeholder]="platformText.urlPlaceholder(meta())" />
+                <div class="prefixed" [class.checked]="check() === 'ok'" [class.missing]="check() === 'bad'" [class.suspect]="check() === 'suspicious'">
+                  <input id="le-url" name="url" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" [attr.aria-invalid]="check() === 'bad' || check() === 'suspicious' ? 'true' : null" [ngModel]="url()" (ngModelChange)="setUrl($event)" [placeholder]="meta().example" />
                   @if (check() === 'ok') {
                     <span class="seal" role="img" [attr.aria-label]="t('layout.slots.checkOk')">✅</span>
                   }
                 </div>
                 @switch (check()) {
                   @case ('checking') {
-                    <span class="hint" aria-live="polite">{{ t('layout.slots.checking') }}</span>
+                    <span class="hint" aria-live="polite">{{ t('linkEditor.checking') }}</span>
                   }
                   @case ('bad') {
-                    <span class="hint missing-note" role="alert">{{ t('layout.slots.checkMissing') }}</span>
+                    <span class="hint missing-note" role="alert">{{ t('linkEditor.checkMissing') }}</span>
                   }
-                  @case ('blocked') {
-                    <span class="hint">{{ t('layout.slots.checkBlocked') }}</span>
+                  @case ('suspicious') {
+                    <span class="suspect-note" role="alert">{{ t('linkEditor.checkSuspect') }}</span>
+                  }
+                  @default {
+                    <span class="hint">{{ t('linkEditor.fullUrlOnly', { example: meta().example }) }}</span>
                   }
                 }
               </div>
@@ -207,6 +243,10 @@ export class LinkEditor {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly linksApi = inject(LinksService);
+  private readonly users = inject(UsersService);
+  private readonly auth = inject(AuthService);
+  private readonly toast = inject(ToastService);
+  private readonly errors = inject(ApiErrorService);
   private readonly motion = inject(MotionService);
   private readonly scrollLock = inject(ScrollLockService);
   readonly platformText = inject(PlatformTextService);
@@ -215,10 +255,20 @@ export class LinkEditor {
   readonly maxVideoSeconds = MAX_VIDEO_SECONDS;
 
   readonly platforms = PLATFORM_LIST;
+  readonly openPlatforms = PLATFORM_LIST.filter((item) => !item.adult);
+  readonly adultPlatforms = PLATFORM_LIST.filter((item) => item.adult === true);
   readonly platform = signal<Platform | null>(null);
   readonly handle = signal('');
   readonly url = signal('');
   readonly check = signal<LinkCheckState>('idle');
+  readonly savedHandle = signal('');
+  readonly savedUrl = signal('');
+  readonly adultAsk = signal<Platform | null>(null);
+  readonly adultBusy = signal(false);
+  private readonly adultOk = signal(false);
+  private readonly adultBoot = afterNextRender(() => {
+    if (this.auth.user()?.adult === true) this.adultOk.set(true);
+  });
   readonly label = signal('');
   readonly cover = signal<string | null>(null);
   readonly coverMuted = signal(true);
@@ -231,12 +281,33 @@ export class LinkEditor {
     if (platform === 'EMAIL') return this.t('linkEditor.handle.email');
     return this.t('linkEditor.handle.user');
   });
-  readonly canSubmit = computed(() => {
+  readonly typedUrl = computed(() => {
+    const text = (this.meta().acceptsHandle ? this.handle() : this.url()).trim();
+    if (!text) return null;
+    if (/^https?:\/\//i.test(text)) return text;
+    if (/^[a-z0-9-]+(\.[a-z0-9-]+)+\/.+/i.test(text)) return `https://${text}`;
+    return null;
+  });
+
+  readonly fullUrlMode = computed(() => !this.meta().acceptsHandle || this.typedUrl() !== null);
+
+  readonly filled = computed(() => {
     const platform = this.platform();
     if (!platform) return false;
     if (platform === 'EMAIL') return this.handle().trim().length > 3;
     if (this.meta().acceptsHandle) return this.handle().trim().length > 0 || this.url().trim().length > 0;
     return this.url().trim().length > 0;
+  });
+
+  readonly dirty = computed(() => this.handle().trim() !== this.savedHandle() || this.url().trim() !== this.savedUrl());
+
+  readonly canSubmit = computed(() => {
+    if (!this.filled()) return false;
+    if (!this.dirty()) return true;
+    const state = this.check();
+    if (state === 'suspicious' || state === 'bad' || state === 'checking') return false;
+    if (this.fullUrlMode()) return state !== 'idle' || this.platform() === 'EMAIL';
+    return state === 'ok';
   });
 
   private fechando = false;
@@ -271,7 +342,8 @@ export class LinkEditor {
 
   private async runCheck(platform: Platform, value: string): Promise<void> {
     this.checkTimer = null;
-    const payload = this.meta().acceptsHandle ? { handle: value } : { url: value };
+    const typed = this.typedUrl();
+    const payload = typed ? { url: typed } : { handle: value };
     try {
       const result = await this.linksApi.check(platform, payload);
       if (this.checkValue() !== value) return;
@@ -482,6 +554,8 @@ export class LinkEditor {
       this.platform.set(existing.platform);
       this.handle.set(handle);
       this.url.set(handle ? '' : existing.url);
+      this.savedHandle.set(handle);
+      this.savedUrl.set(handle ? '' : existing.url);
       this.label.set(existing.label ?? '');
       this.cover.set(existing.coverUrl ?? null);
       this.coverMuted.set(existing.coverMuted ?? true);
@@ -491,8 +565,43 @@ export class LinkEditor {
     if (preset) this.platform.set(preset);
   }
 
+  metaOf(platform: Platform): PlatformMeta {
+    return platformMeta(platform);
+  }
+
   choose(platform: Platform): void {
     if (this.drag.swallowedClick()) return;
+    if (platformMeta(platform).adult && !this.adultOk()) {
+      this.adultAsk.set(platform);
+      return;
+    }
+    this.open(platform);
+  }
+
+  async acceptAdult(): Promise<void> {
+    const pending = this.adultAsk();
+    if (!pending || this.adultBusy()) return;
+    this.adultBusy.set(true);
+    try {
+      await this.users.setAdult(true);
+      this.auth.patchUser({ adult: true });
+      this.adultOk.set(true);
+      this.adultAsk.set(null);
+      this.open(pending);
+    } catch (error) {
+      this.toast.error(this.errors.message(error, 'adult.error'));
+    } finally {
+      this.adultBusy.set(false);
+    }
+  }
+
+  refuseAdult(): void {
+    if (this.adultBusy()) return;
+    this.adultAsk.set(null);
+    this.toast.show(this.t('adult.denied'));
+  }
+
+  private open(platform: Platform): void {
     this.platform.set(platform);
     this.handle.set('');
     this.url.set('');
@@ -516,8 +625,10 @@ export class LinkEditor {
     const handle = this.handle().trim();
     const url = this.url().trim();
     const label = this.label().trim();
-    if (handle) payload.handle = handle;
-    if (url && platform !== 'EMAIL' && (!this.meta().acceptsHandle || !handle)) payload.url = url;
+    const typed = this.typedUrl();
+    if (typed && platform !== 'EMAIL') payload.url = typed;
+    else if (handle) payload.handle = handle;
+    if (!payload.url && url && platform !== 'EMAIL' && (!this.meta().acceptsHandle || !handle)) payload.url = url;
     if (label) payload.label = label;
     payload.coverUrl = this.cover();
     payload.coverType = this.cover() && /\.(mp4|webm|mov)(\?|#|$)/i.test(this.cover()!) ? 'VIDEO' : 'IMAGE';

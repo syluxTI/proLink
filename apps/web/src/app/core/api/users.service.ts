@@ -9,6 +9,11 @@ export interface RecordLocationPayload {
   accuracy?: number;
 }
 
+export interface AdultConsent {
+  adult: boolean;
+  adultAt: string | null;
+}
+
 export interface LocationHistory {
   count: number;
   latest: { latitude: number; longitude: number; accuracy: number | null; recordedAt: string };
@@ -21,5 +26,9 @@ export class UsersService {
 
   recordLocation(payload: RecordLocationPayload): Promise<LocationHistory> {
     return firstValueFrom(this.http.post<LocationHistory>(`${this.base}/locations`, payload));
+  }
+
+  setAdult(adult: boolean): Promise<AdultConsent> {
+    return firstValueFrom(this.http.post<AdultConsent>(`${this.base}/adult`, { adult }));
   }
 }

@@ -4,13 +4,14 @@ import { firstValueFrom } from 'rxjs';
 import { API_URL } from './api.config';
 import type { CreateLinkPayload, LayoutItem, Link, Platform, UpdateLinkPayload } from './api.types';
 
-export type LinkCheckStatus = 'FOUND' | 'NOT_FOUND' | 'UNREACHABLE';
+export type LinkCheckStatus = 'FOUND' | 'NOT_FOUND' | 'UNREACHABLE' | 'SUSPICIOUS';
 
-export type LinkCheckState = 'idle' | 'checking' | 'ok' | 'bad' | 'blocked';
+export type LinkCheckState = 'idle' | 'checking' | 'ok' | 'bad' | 'blocked' | 'suspicious';
 
 export const LINK_CHECK_DELAY_MS = 650;
 
 export function linkCheckState(status: LinkCheckStatus, exists: boolean): LinkCheckState {
+  if (status === 'SUSPICIOUS') return 'suspicious';
   if (exists) return 'ok';
   return status === 'UNREACHABLE' ? 'blocked' : 'bad';
 }
@@ -18,6 +19,7 @@ export function linkCheckState(status: LinkCheckStatus, exists: boolean): LinkCh
 export interface LinkCheck {
   exists: boolean;
   status: LinkCheckStatus;
+  threat: string | null;
   url: string | null;
   handle: string | null;
   displayName: string | null;

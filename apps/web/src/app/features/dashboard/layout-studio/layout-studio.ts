@@ -199,7 +199,7 @@ export type SlotCheck = LinkCheckState;
                         </div>
                         <div class="field">
                           <label [attr.for]="'slot-link-' + slot.id">{{ t(linkLabel(chosen)) }}</label>
-                          <div class="prefixed" [class.checked]="checkOf(slot) === 'ok'" [class.missing]="checkOf(slot) === 'bad'">
+                          <div class="prefixed" [class.checked]="checkOf(slot) === 'ok'" [class.missing]="checkOf(slot) === 'bad'" [class.suspect]="checkOf(slot) === 'suspicious'">
                             @if (prefixFor(chosen); as prefix) {
                               <span class="prefix">{{ prefix }}</span>
                             }
@@ -227,7 +227,10 @@ export type SlotCheck = LinkCheckState;
                               <span class="note missing-note" role="alert">{{ t('layout.slots.checkMissing') }}</span>
                             }
                             @case ('blocked') {
-                              <span class="note soft">{{ t('layout.slots.checkBlocked') }}</span>
+                              <span class="note missing-note">{{ t('linkEditor.checkBlocked') }}</span>
+                            }
+                            @case ('suspicious') {
+                              <span class="note suspect-note" role="alert">{{ t('linkEditor.checkSuspect') }}</span>
                             }
                             @default {
                               <span class="note soft">{{ t('layout.slots.linkHint') }}</span>
@@ -327,7 +330,7 @@ export class LayoutStudio {
   readonly platforms = PLATFORM_LIST;
   readonly freePlatforms = computed(() => {
     const taken = new Set(this.taken());
-    return this.platforms.filter((platform) => !taken.has(platform.key));
+    return this.platforms.filter((platform) => !taken.has(platform.key) && platform.adult !== true);
   });
 
   private readonly linkDrafts = signal<Record<string, string>>({});
@@ -404,7 +407,7 @@ export class LayoutStudio {
 
   slotReady(slot: MediaSlot): boolean {
     const state = this.checks()[slot.id];
-    if (state) return state === 'ok' || state === 'blocked';
+    if (state) return state === 'ok';
     return Boolean(slot.url);
   }
 
