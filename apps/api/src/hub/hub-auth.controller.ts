@@ -50,7 +50,6 @@ export class HubAuthController {
   }
 
   @HubOpen()
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('auth/login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Checks e-mail and password and opens the second-step challenge' })
