@@ -54,7 +54,14 @@ interface Chip {
     }
 
     <div class="rail">
-      <div class="scroller" #scroller role="group" (scroll)="onScroll()">
+      <div
+        class="scroller"
+        #scroller
+        role="group"
+        [class.melt-head]="!atStart()"
+        [class.melt-tail]="!atEnd()"
+        (scroll)="onScroll()"
+      >
         @for (option of options(); track option) {
           <button
             type="button"
