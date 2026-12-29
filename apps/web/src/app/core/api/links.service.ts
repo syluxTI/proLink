@@ -2,7 +2,27 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_URL } from './api.config';
-import type { CreateLinkPayload, LayoutItem, Link, UpdateLinkPayload } from './api.types';
+import type { CreateLinkPayload, LayoutItem, Link, Platform, UpdateLinkPayload } from './api.types';
+
+export type LinkCheckStatus = 'FOUND' | 'NOT_FOUND' | 'UNREACHABLE';
+
+export type LinkCheckState = 'idle' | 'checking' | 'ok' | 'bad' | 'blocked';
+
+export const LINK_CHECK_DELAY_MS = 650;
+
+export function linkCheckState(status: LinkCheckStatus, exists: boolean): LinkCheckState {
+  if (exists) return 'ok';
+  return status === 'UNREACHABLE' ? 'blocked' : 'bad';
+}
+
+export interface LinkCheck {
+  exists: boolean;
+  status: LinkCheckStatus;
+  url: string | null;
+  handle: string | null;
+  displayName: string | null;
+  avatarUrl: string | null;
+}
 
 @Injectable({ providedIn: 'root' })
 export class LinksService {
@@ -43,6 +63,10 @@ export class LinksService {
 
   refreshPreview(id: string): Promise<Link> {
     return firstValueFrom(this.http.post<Link>(`${this.base}/${id}/preview`, {}));
+  }
+
+  check(platform: Platform, input: { handle?: string; url?: string }): Promise<LinkCheck> {
+    return firstValueFrom(this.http.post<LinkCheck>(`${this.base}/check`, { platform, ...input }));
   }
 
   capabilities(): Promise<{ claude: boolean }> {

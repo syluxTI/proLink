@@ -1,0 +1,202 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.picked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 9px;
+}
+
+.picked-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  font-size: 10px;
+  line-height: 1.1;
+  padding: 5px 5px 5px 9px;
+  border-radius: var(--radius-pill);
+  color: var(--text-2);
+  background: var(--glass-6);
+  box-shadow: 0 0 0 1px var(--line), var(--edge-soft);
+  transform-origin: 50% 90%;
+  animation: kp-chip-in 340ms var(--ease) both;
+}
+
+.picked-chip.out {
+  pointer-events: none;
+  animation: kp-chip-out 220ms var(--ease) both;
+}
+
+.picked-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: rgba(var(--fg-rgb), 0.08);
+  color: var(--text-3);
+  cursor: pointer;
+  transition: color 0.25s var(--ease), background 0.25s var(--ease), transform 0.25s var(--ease);
+
+  svg {
+    width: 9px;
+    height: 9px;
+  }
+
+  &:hover:not(:disabled) {
+    color: var(--text);
+    background: rgba(var(--fg-rgb), 0.16);
+    transform: scale(1.08);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+}
+
+.rail {
+  position: relative;
+  min-width: 0;
+}
+
+.scroller {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 7px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 2px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding: 2px;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.pill {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.1;
+  padding: 8px 13px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  color: var(--text-2);
+  background: rgba(var(--fg-rgb), 0.05);
+  box-shadow: var(--edge-soft);
+  cursor: pointer;
+  transition: color 0.3s var(--ease), background 0.3s var(--ease), border-color 0.3s var(--ease), transform 0.3s var(--ease),
+    opacity 0.3s var(--ease);
+
+  &:hover:not(:disabled):not(.on) {
+    color: var(--text);
+    background: rgba(var(--fg-rgb), 0.09);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  &.on {
+    color: var(--accent-contrast);
+    background: var(--text);
+    border-color: var(--text);
+  }
+
+  &.numb {
+    opacity: 0.38;
+    cursor: not-allowed;
+  }
+}
+
+:host(.numbed) .pill {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.fade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 46px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.32s var(--ease);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.fade.on {
+  opacity: 1;
+}
+
+.fade.tail {
+  right: 0;
+  background: linear-gradient(90deg, rgba(var(--bg-rgb), 0) 0%, rgba(var(--bg-rgb), 0.92) 82%);
+  mask-image: linear-gradient(90deg, rgba(var(--fg-rgb), 0) 0%, rgba(var(--fg-rgb), 1) 68%);
+  -webkit-mask-image: linear-gradient(90deg, rgba(var(--fg-rgb), 0) 0%, rgba(var(--fg-rgb), 1) 68%);
+}
+
+.fade.head {
+  left: 0;
+  background: linear-gradient(270deg, rgba(var(--bg-rgb), 0) 0%, rgba(var(--bg-rgb), 0.92) 82%);
+  mask-image: linear-gradient(270deg, rgba(var(--fg-rgb), 0) 0%, rgba(var(--fg-rgb), 1) 68%);
+  -webkit-mask-image: linear-gradient(270deg, rgba(var(--fg-rgb), 0) 0%, rgba(var(--fg-rgb), 1) 68%);
+}
+
+:host(.still) .picked-chip,
+:host(.still) .picked-chip.out {
+  animation: none;
+}
+
+:host(.still) .pill,
+:host(.still) .kill,
+:host(.still) .fade {
+  transition: none;
+}
+
+@keyframes kp-chip-in {
+  0% {
+    opacity: 0;
+    transform: translateY(7px) scale(0.84);
+  }
+  62% {
+    opacity: 1;
+    transform: translateY(-1.5px) scale(1.05);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes kp-chip-out {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.9);
+  }
+}

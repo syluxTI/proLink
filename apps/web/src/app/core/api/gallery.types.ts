@@ -1,4 +1,9 @@
+import type { Platform } from './api.types';
+import type { TrailerScript } from './trailer.types';
+
 export type MediaKind = 'IMAGE' | 'VIDEO';
+
+export type GalleryTab = MediaKind | 'TRAILER';
 
 export type MediaSource = 'UPLOAD' | 'AI';
 
@@ -34,6 +39,27 @@ export interface GalleryItem {
 
 export interface GalleryPage {
   items: GalleryItem[];
+  nextCursor: string | null;
+}
+
+export interface TrailerAsset {
+  id: string;
+  linkId: string | null;
+  platform: Platform;
+  label: string | null;
+  handle: string | null;
+  url: string | null;
+  source: 'claude' | 'local';
+  model: string | null;
+  notes: string | null;
+  script: TrailerScript;
+  createdAt: string;
+  linkExists: boolean;
+  attached: boolean;
+}
+
+export interface TrailerAssetPage {
+  items: TrailerAsset[];
   nextCursor: string | null;
 }
 

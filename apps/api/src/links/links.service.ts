@@ -5,10 +5,12 @@ import { resolveLink } from './platforms.js';
 import type { CreateLinkDto, LayoutDto, ReorderLinksDto, TrailerRequestDto, UpdateLinkDto } from './dto/link.dto.js';
 import { PreviewService, type LinkPreview } from '../trailers/preview.service.js';
 import { TrailerService } from '../trailers/trailer.service.js';
+import { TrailerLibraryService } from '../trailers/trailer-library.service.js';
 import { Prisma as PrismaNs, type Prisma } from '../generated/prisma/client.js';
 import { BillingService } from '../billing/billing.service.js';
 import { EntitlementsService } from '../billing/entitlements.service.js';
 import { SocialCoverService } from '../social/social-cover.service.js';
+import { SocialProfileService } from '../social/social-profile.service.js';
 
 const MAX_LINKS = 50;
 
@@ -40,9 +42,11 @@ export class LinksService {
     private readonly prisma: PrismaService,
     private readonly previews: PreviewService,
     private readonly trailers: TrailerService,
+    private readonly trailerLibrary: TrailerLibraryService,
     private readonly billing: BillingService,
     private readonly entitlements: EntitlementsService,
     private readonly covers: SocialCoverService,
+    private readonly social: SocialProfileService,
   ) {}
 
   get claudeEnabled(): boolean {
@@ -168,7 +172,12 @@ export class LinksService {
     if (!profile) throw new NotFoundException('Create your profile before adding links');
     const link = await this.prisma.link.findFirst({ where: { id: linkId, profileId: profile.id } });
     if (!link) throw new NotFoundException('Link not found');
-    const pageText = link.url.startsWith('http') ? await this.previews.fetchPageText(link.url) : null;
+    const [pageText, social] = await Promise.all([
+      link.url.startsWith('http') ? this.previews.fetchPageText(link.url) : Promise.resolve(null),
+      link.url.startsWith('http')
+        ? this.social.fetch(link.platform, link.url, link.handle).catch(() => null)
+        : Promise.resolve(null),
+    ]);
     let preview = (link.preview as unknown as LinkPreview | null) ?? null;
     if (!preview && link.url.startsWith('http')) {
       preview = await this.previews.fetchPreview(link.url);
@@ -196,6 +205,7 @@ export class LinksService {
         pageText,
         notes: dto.notes ?? null,
         mode: dto.mode ?? 'standard',
+        social,
         avatarUrl: profile.avatarUrl ?? null,
         coverUrl: link.coverUrl ?? null,
         autoCoverUrl: link.autoCoverUrl ?? null,
@@ -204,6 +214,13 @@ export class LinksService {
         where: { linkId: link.id },
         data: { status: 'READY', source: result.source, model: result.model, script: result.script as unknown as Prisma.InputJsonValue, error: null },
       });
+      await this.trailerLibrary
+        .save(
+          userId,
+          { id: link.id, platform: link.platform, label: link.label, handle: link.handle, url: link.url },
+          { source: result.source, model: result.model, notes: dto.notes ?? null, script: result.script },
+        )
+        .catch(() => null);
     } catch (error) {
       await this.prisma.linkTrailer.update({ where: { linkId: link.id }, data: { status: 'FAILED', error: (error as Error).message.slice(0, 300) } });
       throw new BadRequestException('Não foi possível gerar o trailer agora.');
@@ -215,6 +232,7 @@ export class LinksService {
     const profile = await this.requireProfile(userId);
     const link = await this.prisma.link.findFirst({ where: { id: linkId, profileId: profile.id }, select: { id: true } });
     if (!link) throw new NotFoundException('Link not found');
+    await this.trailerLibrary.saveFromLink(userId, link.id).catch(() => null);
     await this.prisma.linkTrailer.deleteMany({ where: { linkId: link.id } });
     return this.prisma.link.findUniqueOrThrow({ where: { id: link.id }, select: linkSelect });
   }

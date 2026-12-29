@@ -80,7 +80,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 14px calc(16px + var(--sheet-safe-bottom, env(safe-area-inset-bottom, 0px)));
+  padding: 0 14px var(--sheet-floor);
 }
 
 @media (min-width: 640px) {

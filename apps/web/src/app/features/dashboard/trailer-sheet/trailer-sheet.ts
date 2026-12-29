@@ -12,12 +12,11 @@ import { platformMeta } from '../../../core/platforms/platforms';
 import { MiniScreen } from '../../../shared/mini-screen/mini-screen';
 import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
 import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
-import { ProcessingVeil } from '../../../shared/processing-veil/processing-veil';
 
 @Component({
   selector: 'app-trailer-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, MiniScreen, PlatformIcon, PremiumGate, ProcessingVeil],
+  imports: [FormsModule, MiniScreen, PlatformIcon, PremiumGate],
   host: {
     popover: 'manual',
     '(keydown.escape)': 'dismiss()',
@@ -49,9 +48,6 @@ import { ProcessingVeil } from '../../../shared/processing-veil/processing-veil'
           <div class="stage">
             <div class="preview" [class.wide]="true">
               <app-mini-screen [link]="previewLink()" [playing]="true" [interactive]="true" [filtering]="busy()" />
-              @if (busy()) {
-                <app-processing-veil />
-              }
             </div>
           </div>
 

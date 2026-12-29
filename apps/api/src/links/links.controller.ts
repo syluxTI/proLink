@@ -1,10 +1,11 @@
 import { UseGuards } from '@nestjs/common';
 import { PremiumGuard, RequiresPremium } from '../common/guards/premium.guard.js';
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, type AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
 import { LinksService } from './links.service.js';
-import { CreateLinkDto, LayoutDto, ReorderLinksDto, TrailerRequestDto, UpdateLinkDto } from './dto/link.dto.js';
+import { LinkCheckService } from './link-check.service.js';
+import { CheckLinkDto, CreateLinkDto, LayoutDto, ReorderLinksDto, TrailerRequestDto, UpdateLinkDto } from './dto/link.dto.js';
 import { Throttle } from '@nestjs/throttler';
 import { PLATFORMS } from './platforms.js';
 import { Public } from '../common/decorators/public.decorator.js';
@@ -13,7 +14,10 @@ import { Public } from '../common/decorators/public.decorator.js';
 @ApiBearerAuth()
 @Controller('me/links')
 export class LinksController {
-  constructor(private readonly links: LinksService) {}
+  constructor(
+    private readonly links: LinksService,
+    private readonly checks: LinkCheckService,
+  ) {}
 
   @Public()
   @Get('platforms')
@@ -24,6 +28,14 @@ export class LinksController {
   @Get('capabilities')
   capabilities() {
     return { claude: this.links.claudeEnabled };
+  }
+
+  @Throttle({ default: { limit: 40, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Diz se o perfil informado existe mesmo, sem criar link' })
+  @Post('check')
+  @HttpCode(HttpStatus.OK)
+  check(@Body() dto: CheckLinkDto) {
+    return this.checks.check(dto);
   }
 
   @UseGuards(PremiumGuard)

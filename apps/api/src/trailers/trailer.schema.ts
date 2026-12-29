@@ -1,8 +1,20 @@
 import { z } from 'zod';
+import { FILM_MAX_DURATION_MS, TrailerFilmSchema, fallbackFilm, sanitizeFilm } from './film.schema.js';
 
 export const TRAILER_MOODS = ['bold', 'calm', 'playful', 'elegant', 'tech', 'warm', 'hype'] as const;
 export const SCENE_KINDS = ['title', 'statement', 'list', 'stat', 'quote', 'cta'] as const;
 export const MEDIA_FITS = ['cover', 'contain'] as const;
+export const TRAILER_TYPEFACES = [
+  'geometric',
+  'grotesk',
+  'editorial',
+  'serif',
+  'mono',
+  'rounded',
+  'condensed',
+  'handwritten',
+  'luxury',
+] as const;
 
 export const TrailerSceneSchema = z.object({
   kind: z.enum(SCENE_KINDS),
@@ -18,16 +30,41 @@ export const TrailerSceneSchema = z.object({
 
 export const TrailerScriptSchema = z.object({
   mood: z.enum(TRAILER_MOODS),
+  typeface: z.enum(TRAILER_TYPEFACES).optional(),
   palette: z.array(z.string()),
   headline: z.string(),
   tagline: z.string(),
   scenes: z.array(TrailerSceneSchema),
   hashtags: z.array(z.string()),
+  film: TrailerFilmSchema.nullable().optional(),
 });
 
 export type TrailerScript = z.infer<typeof TrailerScriptSchema>;
 export type TrailerScene = z.infer<typeof TrailerSceneSchema>;
 export type TrailerMediaFit = (typeof MEDIA_FITS)[number];
+export type TrailerMood = (typeof TRAILER_MOODS)[number];
+export type TrailerTypeface = (typeof TRAILER_TYPEFACES)[number];
+
+export const DEFAULT_TRAILER_TYPEFACE: TrailerTypeface = 'grotesk';
+
+export const TYPEFACE_BY_MOOD: Record<TrailerMood, TrailerTypeface> = {
+  hype: 'condensed',
+  bold: 'geometric',
+  tech: 'mono',
+  elegant: 'serif',
+  calm: 'grotesk',
+  warm: 'rounded',
+  playful: 'rounded',
+};
+
+export function isTrailerTypeface(value: unknown): value is TrailerTypeface {
+  return typeof value === 'string' && (TRAILER_TYPEFACES as readonly string[]).includes(value);
+}
+
+export function resolveTypeface(value: unknown, mood: TrailerMood): TrailerTypeface {
+  if (isTrailerTypeface(value)) return value;
+  return TYPEFACE_BY_MOOD[mood] ?? DEFAULT_TRAILER_TYPEFACE;
+}
 
 export const MEDIA_URL_MAX_LENGTH = 2048;
 
@@ -161,10 +198,32 @@ export function normalizeTrailerDuration(input: TrailerScript, options: TrailerD
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
+export type TrailerFilmPolicy = 'require' | 'strip';
+
+function resolveFilm(input: TrailerScript, scenes: TrailerScene[], policy: TrailerFilmPolicy) {
+  if (policy !== 'require') return null;
+  const candidate = input.film;
+  if (candidate && Array.isArray(candidate.beats) && candidate.beats.length > 0) {
+    return sanitizeFilm(candidate, FILM_MAX_DURATION_MS);
+  }
+  const closing = [...scenes].reverse().find((scene) => scene.kind === 'cta');
+  return fallbackFilm({
+    name: input.headline,
+    niche: input.tagline,
+    closing: closing?.text ?? null,
+    closingSub: closing?.sub ?? null,
+  });
+}
+
 export function sanitizeTrailer(
   input: TrailerScript,
   fallbackPalette: string[],
-  options: { maxScenes?: number; minDuration?: number; allowedMedia?: readonly string[] } & TrailerDurationOptions = {},
+  options: {
+    maxScenes?: number;
+    minDuration?: number;
+    allowedMedia?: readonly string[];
+    film?: TrailerFilmPolicy;
+  } & TrailerDurationOptions = {},
 ): TrailerScript {
   const maxScenes = options.maxScenes ?? 7;
   const minDuration = options.minDuration ?? 1800;
@@ -211,11 +270,13 @@ export function sanitizeTrailer(
   return normalizeTrailerDuration(
     {
       mood: input.mood,
+      typeface: resolveTypeface(input.typeface, input.mood),
       palette: palette.length >= 2 ? palette : fallbackPalette,
       headline: clamp(input.headline, 40),
       tagline: clamp(input.tagline, 80),
       scenes,
       hashtags: input.hashtags.slice(0, 5).map((h) => clamp(h.replace(/^#/, ''), 24)).filter(Boolean),
+      film: resolveFilm(input, scenes, options.film ?? 'strip'),
     },
     { target: options.target, minSceneMs: options.minSceneMs },
   );

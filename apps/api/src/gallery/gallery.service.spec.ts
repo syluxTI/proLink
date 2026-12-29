@@ -37,6 +37,7 @@ describe('GalleryService', () => {
     user: { updateMany: ReturnType<typeof vi.fn> };
     link: { updateMany: ReturnType<typeof vi.fn> };
     linkTrailer: { findMany: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
+    trailerAsset: { findMany: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
     $transaction: ReturnType<typeof vi.fn>;
   };
   let storage: {
@@ -61,6 +62,7 @@ describe('GalleryService', () => {
       user: { updateMany: vi.fn(async () => ({ count: 0 })) },
       link: { updateMany: vi.fn(async () => ({ count: 0 })) },
       linkTrailer: { findMany: vi.fn(async () => []), update: vi.fn(async () => ({})) },
+      trailerAsset: { findMany: vi.fn(async () => []), update: vi.fn(async () => ({})) },
       $transaction: vi.fn(async (run: (tx: unknown) => Promise<unknown>) => run(prisma)),
     };
     storage = {

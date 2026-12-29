@@ -99,7 +99,8 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --sheet-bleed: 0px;
-  --sheet-safe-bottom: calc(var(--safe-bottom) + var(--sheet-bleed));
+  --sheet-gap-bottom: 8px;
+  --sheet-floor: calc(var(--sheet-gap-bottom) + var(--sheet-bleed));
   color-scheme: var(--scheme);
 }
 

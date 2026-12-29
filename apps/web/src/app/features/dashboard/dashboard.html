@@ -207,7 +207,7 @@
 
         @if (deck() === 'galeria') {
         <section class="card block">
-          <app-media-gallery (unlinked)="syncAfterGallery()" />
+          <app-media-gallery (unlinked)="syncAfterGallery()" (applied)="syncAfterGallery()" />
         </section>
         }
 
@@ -295,7 +295,7 @@
             <app-layout-studio sections="page" [layout]="layout()" [background]="background()" [accent]="accentColor()"
               [links]="preview().links" [taken]="pageNetworks()" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
               [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
-              (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
+              (backgroundChange)="background.set($event)" (aiChanged)="syncAfterGallery()" />
 
             <button type="button" class="btn btn-glass slots-open" (click)="openSlots()">{{ t('layout.slots.title') }}</button>
           </app-premium-gate>
@@ -394,13 +394,13 @@
             <app-layout-studio sections="title" [layout]="layout()" [background]="background()" [accent]="accentColor()"
               [links]="preview().links" [taken]="pageNetworks()" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
               [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
-              (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
+              (backgroundChange)="background.set($event)" (aiChanged)="syncAfterGallery()" />
             }
             @case ('imagem') {
             <app-layout-studio sections="hero" [layout]="layout()" [background]="background()" [accent]="accentColor()"
               [links]="preview().links" [taken]="pageNetworks()" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
               [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
-              (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
+              (backgroundChange)="background.set($event)" (aiChanged)="syncAfterGallery()" />
             }
             @case ('fundos') {
             <app-premium-gate capability="VISUAL_EDITING">
@@ -518,7 +518,7 @@
   <app-layout-studio sections="slots" [closable]="true" (closed)="slotsSheet.dismiss()" [layout]="layout()" [background]="background()" [accent]="accentColor()"
     [links]="preview().links" [taken]="pageNetworks()" [displayName]="displayName()" [focusSlot]="focusSlot()" [theme]="theme()"
     [activeModel]="activeModel()" (themeChange)="theme.set($event)" (layoutChange)="layout.set($event)"
-    (backgroundChange)="background.set($event)" (generate)="onSlotGenerate($event)" />
+    (backgroundChange)="background.set($event)" (aiChanged)="syncAfterGallery()" />
 </app-slots-sheet>
 }
 

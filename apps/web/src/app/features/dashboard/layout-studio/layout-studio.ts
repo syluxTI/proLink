@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { Platform, PublicLink, Theme } from '../../../core/api/api.types';
+import { LINK_CHECK_DELAY_MS, LinksService, linkCheckState, type LinkCheckState } from '../../../core/api/links.service';
 import type { PageBackground } from '../../../core/api/trailer.types';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { pullsPage, scrollOffsets } from '../../../core/motion/pull';
@@ -18,15 +19,18 @@ import { ImagePicker } from '../../../shared/image-picker/image-picker';
 import { LiquidRange } from '../../../shared/liquid-range/liquid-range';
 import { PlatformIcon } from '../../../shared/platform-icon/platform-icon';
 import { PremiumGate } from '../../../shared/premium-gate/premium-gate';
+import { SlotAi } from '../slot-ai/slot-ai';
 
 export { pullsPage };
 
 export type StudioSection = 'all' | 'page' | 'media' | 'hero' | 'title' | 'slots';
 
+export type SlotCheck = LinkCheckState;
+
 @Component({
   selector: 'app-layout-studio',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, BrandTitle, ImagePicker, LiquidRange, PlatformIcon, PremiumGate],
+  imports: [FormsModule, BrandTitle, ImagePicker, LiquidRange, PlatformIcon, PremiumGate, SlotAi],
   template: `
     <section class="studio">
       <app-premium-gate capability="VISUAL_EDITING">
@@ -195,7 +199,7 @@ export type StudioSection = 'all' | 'page' | 'media' | 'hero' | 'title' | 'slots
                         </div>
                         <div class="field">
                           <label [attr.for]="'slot-link-' + slot.id">{{ t(linkLabel(chosen)) }}</label>
-                          <div class="prefixed">
+                          <div class="prefixed" [class.checked]="checkOf(slot) === 'ok'" [class.missing]="checkOf(slot) === 'bad'">
                             @if (prefixFor(chosen); as prefix) {
                               <span class="prefix">{{ prefix }}</span>
                             }
@@ -206,12 +210,29 @@ export type StudioSection = 'all' | 'page' | 'media' | 'hero' | 'title' | 'slots
                               autocomplete="off"
                               autocapitalize="none"
                               spellcheck="false"
+                              [attr.aria-invalid]="checkOf(slot) === 'bad' ? 'true' : null"
                               [placeholder]="linkPlaceholder(chosen)"
                               [ngModel]="linkText(slot)"
                               (ngModelChange)="setLink(slot, $event)"
                             />
+                            @if (checkOf(slot) === 'ok') {
+                              <span class="seal" role="img" [attr.aria-label]="t('layout.slots.checkOk')">✅</span>
+                            }
                           </div>
-                          <span class="note soft">{{ t('layout.slots.linkHint') }}</span>
+                          @switch (checkOf(slot)) {
+                            @case ('checking') {
+                              <span class="note soft" aria-live="polite">{{ t('layout.slots.checking') }}</span>
+                            }
+                            @case ('bad') {
+                              <span class="note missing-note" role="alert">{{ t('layout.slots.checkMissing') }}</span>
+                            }
+                            @case ('blocked') {
+                              <span class="note soft">{{ t('layout.slots.checkBlocked') }}</span>
+                            }
+                            @default {
+                              <span class="note soft">{{ t('layout.slots.linkHint') }}</span>
+                            }
+                          }
                         </div>
                       } @else {
                         <div class="net-grid">
@@ -231,8 +252,15 @@ export type StudioSection = 'all' | 'page' | 'media' | 'hero' | 'title' | 'slots
 
                       @if (slot.source === 'AI') {
                         <p class="note soft">{{ t('layout.slots.aiHint') }}</p>
-                        @if (!slot.platform || !hasTrailer(slot.platform)) {
-                          <button type="button" class="btn btn-glass btn-sm" [disabled]="!slot.platform" (click)="generate.emit(slot)">{{ t('layout.slots.generate') }}</button>
+                        @if (slot.platform; as chosen) {
+                          <app-slot-ai
+                            [platform]="chosen"
+                            [handle]="linkText(slot)"
+                            [url]="slot.url"
+                            [verified]="slotReady(slot)"
+                            [link]="linkFor(chosen)"
+                            (changed)="aiChanged.emit()"
+                          />
                         }
                       } @else {
                         <app-image-picker
@@ -287,7 +315,7 @@ export class LayoutStudio {
   readonly layoutChange = output<PageLayout>();
   readonly backgroundChange = output<PageBackground>();
   readonly closable = input(false);
-  readonly generate = output<MediaSlot>();
+  readonly aiChanged = output<void>();
   readonly closed = output<void>();
 
   readonly i18n = inject(I18nService);
@@ -303,11 +331,18 @@ export class LayoutStudio {
   });
 
   private readonly linkDrafts = signal<Record<string, string>>({});
+  private readonly checks = signal<Record<string, SlotCheck>>({});
+  private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly linksApi = inject(LinksService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
     this.blockPullToRefresh();
+    this.destroyRef.onDestroy(() => {
+      for (const timer of this.timers.values()) clearTimeout(timer);
+      this.timers.clear();
+    });
   }
 
   readonly activeLabel = computed(() => this.models.find((model) => model.id === this.activeModel())?.label ?? null);
@@ -359,6 +394,20 @@ export class LayoutStudio {
     return this.links().some((link) => link.platform === platform && link.trailer);
   }
 
+  linkFor(platform: Platform): PublicLink | null {
+    return this.links().find((link) => link.platform === platform) ?? null;
+  }
+
+  checkOf(slot: MediaSlot): SlotCheck {
+    return this.checks()[slot.id] ?? 'idle';
+  }
+
+  slotReady(slot: MediaSlot): boolean {
+    const state = this.checks()[slot.id];
+    if (state) return state === 'ok' || state === 'blocked';
+    return Boolean(slot.url);
+  }
+
   patchBackground(part: Partial<PageBackground>): void {
     this.backgroundChange.emit({ ...this.background(), ...part });
   }
@@ -401,6 +450,39 @@ export class LayoutStudio {
     this.linkDrafts.update((drafts) => ({ ...drafts, [slot.id]: text }));
     const url = linkFromInput(slot.platform, text);
     if (url !== slot.url) this.patchSlot(slot.id, { url });
+    this.scheduleCheck(slot.id, slot.platform, text);
+  }
+
+  private scheduleCheck(id: string, platform: Platform, text: string): void {
+    const pending = this.timers.get(id);
+    if (pending) clearTimeout(pending);
+    const value = text.trim();
+    if (!value) {
+      this.setCheck(id, 'idle');
+      return;
+    }
+    this.setCheck(id, 'checking');
+    this.timers.set(
+      id,
+      setTimeout(() => void this.runCheck(id, platform, value), LINK_CHECK_DELAY_MS),
+    );
+  }
+
+  private async runCheck(id: string, platform: Platform, value: string): Promise<void> {
+    this.timers.delete(id);
+    const payload = wantsHandle(platform) ? { handle: value } : { url: linkFromInput(platform, value) ?? value };
+    try {
+      const result = await this.linksApi.check(platform, payload);
+      if ((this.linkDrafts()[id] ?? '').trim() !== value) return;
+      this.setCheck(id, linkCheckState(result.status, result.exists));
+    } catch {
+      if ((this.linkDrafts()[id] ?? '').trim() !== value) return;
+      this.setCheck(id, 'blocked');
+    }
+  }
+
+  private setCheck(id: string, state: SlotCheck): void {
+    this.checks.update((current) => ({ ...current, [id]: state }));
   }
 
   pickNetwork(id: string, platform: Platform): void {
@@ -416,6 +498,13 @@ export class LayoutStudio {
   private dropDraft(id: string): void {
     this.linkDrafts.update((drafts) => {
       const { [id]: _gone, ...rest } = drafts;
+      return rest;
+    });
+    const pending = this.timers.get(id);
+    if (pending) clearTimeout(pending);
+    this.timers.delete(id);
+    this.checks.update((current) => {
+      const { [id]: _done, ...rest } = current;
       return rest;
     });
   }

@@ -214,6 +214,14 @@ export class GalleryService {
       await tx.linkTrailer.update({ where: { id: trailer.id }, data: { script: script as Prisma.InputJsonValue } });
       cleared.add('TRAILER');
     }
+
+    const saved = await tx.trailerAsset.findMany({ where: { userId }, select: { id: true, script: true } });
+    for (const asset of saved) {
+      const script = scriptWithout(asset.script, key);
+      if (!script) continue;
+      await tx.trailerAsset.update({ where: { id: asset.id }, data: { script: script as Prisma.InputJsonValue } });
+      cleared.add('TRAILER');
+    }
     return [...cleared];
   }
 

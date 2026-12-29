@@ -24,6 +24,21 @@ export class GalleryQueryDto {
   limit?: number;
 }
 
+export class TrailerQueryDto {
+  @ApiPropertyOptional({ description: 'Id do último item da página anterior' })
+  @IsOptional()
+  @IsUUID()
+  cursor?: string;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 60, default: 24 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(60)
+  limit?: number;
+}
+
 export interface GalleryItemDto {
   id: string;
   kind: MediaKind;

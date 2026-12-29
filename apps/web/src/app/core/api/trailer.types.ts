@@ -1,8 +1,11 @@
+import type { TrailerFilm } from './film.types';
+
 export type TileSize = 'S' | 'W' | 'T' | 'L';
 export type TrailerMood = 'bold' | 'calm' | 'playful' | 'elegant' | 'tech' | 'warm' | 'hype';
 export type TrailerMode = 'standard' | 'hype';
 export type SceneKind = 'title' | 'statement' | 'list' | 'stat' | 'quote' | 'cta';
 export type MediaFit = 'cover' | 'contain';
+export type TrailerTypeface = 'geometric' | 'grotesk' | 'editorial' | 'serif' | 'mono' | 'rounded' | 'condensed' | 'handwritten' | 'luxury';
 
 export interface TrailerScene {
   kind: SceneKind;
@@ -23,6 +26,39 @@ export interface TrailerScript {
   tagline: string;
   scenes: TrailerScene[];
   hashtags: string[];
+  typeface?: TrailerTypeface | null;
+  film?: TrailerFilm | null;
+}
+
+export const TRAILER_TYPEFACES: readonly TrailerTypeface[] = [
+  'geometric',
+  'grotesk',
+  'editorial',
+  'serif',
+  'mono',
+  'rounded',
+  'condensed',
+  'handwritten',
+  'luxury',
+];
+
+export const TRAILER_TYPEFACE_FALLBACK: Record<TrailerMood, TrailerTypeface> = {
+  hype: 'condensed',
+  bold: 'geometric',
+  tech: 'mono',
+  elegant: 'serif',
+  calm: 'grotesk',
+  warm: 'rounded',
+  playful: 'rounded',
+};
+
+export function isTrailerTypeface(value: unknown): value is TrailerTypeface {
+  return typeof value === 'string' && (TRAILER_TYPEFACES as readonly string[]).includes(value);
+}
+
+export function resolveTrailerTypeface(script: Pick<TrailerScript, 'mood' | 'typeface'>): TrailerTypeface {
+  if (isTrailerTypeface(script.typeface)) return script.typeface;
+  return TRAILER_TYPEFACE_FALLBACK[script.mood] ?? 'grotesk';
 }
 
 export interface LinkPreview {

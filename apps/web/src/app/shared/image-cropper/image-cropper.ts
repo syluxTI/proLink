@@ -4,7 +4,7 @@ import { smartCutout } from '../../core/media/grabcut';
 import { MotionService } from '../../core/motion/motion';
 import { ScrollLockService } from '../../core/motion/scroll-lock';
 import { LiquidRange } from '../liquid-range/liquid-range';
-import { PixelWave } from '../motion/pixel-wave';
+import { GeminiFilter } from '../motion/gemini-filter';
 
 const MAX_OUTPUT = 1600;
 const MAX_ZOOM = 4;
@@ -13,7 +13,7 @@ const MIN_MELT_MS = 1200;
 @Component({
   selector: 'app-image-cropper',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LiquidRange, PixelWave],
+  imports: [LiquidRange, GeminiFilter],
   host: { popover: 'manual', '(window:keydown.escape)': 'cancel.emit()' },
   template: `
     <div class="scrim" (click)="cancel.emit()"></div>
@@ -49,7 +49,7 @@ const MIN_MELT_MS = 1200;
         <span class="frame" aria-hidden="true"></span>
 
         @if (filtering()) {
-          <app-pixel-wave (done)="finishFilter()" />
+          <app-gemini-filter (done)="finishFilter()" />
         }
 
         @if (working()) {

@@ -841,13 +841,6 @@ export class Dashboard {
     this.openSlots();
   }
 
-  onSlotGenerate(slot: MediaSlot): void {
-    if (!slot.platform) return;
-    const link = this.links().find((item) => item.platform === slot.platform);
-    if (link) this.openTrailer(link);
-    else this.openEditor(null, slot.platform);
-  }
-
   closeTrailer(): void {
     this.trailerLink.set(null);
     this.trailerError.set(null);

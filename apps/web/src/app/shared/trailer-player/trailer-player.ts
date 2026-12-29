@@ -1,11 +1,17 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { animate, spring, stagger, utils } from 'animejs';
 import type { Platform } from '../../core/api/api.types';
-import type { MediaFit, TrailerScene, TrailerScript } from '../../core/api/trailer.types';
+import type { TrailerFilm as TrailerFilmPlan } from '../../core/api/film.types';
+import type { MediaFit, TrailerScene, TrailerScript, TrailerTypeface } from '../../core/api/trailer.types';
+import { resolveTrailerTypeface } from '../../core/api/trailer.types';
 import { MotionService } from '../../core/motion/motion';
 import { platformMeta } from '../../core/platforms/platforms';
-import { PixelWave } from '../motion/pixel-wave';
+import type { FilmAudioEngine } from '../film-audio/film-audio.engine';
+import { FilmAudioService } from '../film-audio/film-audio.service';
+import { GeminiFilter } from '../motion/gemini-filter';
 import { PlatformIcon } from '../platform-icon/platform-icon';
+import { SoundToggle } from '../sound-toggle/sound-toggle';
+import { TrailerFilm } from '../trailer-film/trailer-film';
 import { I18nService } from '../../core/i18n/i18n.service';
 
 const WAVE_MIN_GAP_MS = 400;
@@ -13,15 +19,32 @@ const WAVE_MIN_GAP_MS = 400;
 @Component({
   selector: 'app-trailer-player',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PlatformIcon, PixelWave],
+  imports: [PlatformIcon, GeminiFilter, TrailerFilm, SoundToggle],
   host: {
     '[style.--c1]': 'palette()[0]',
     '[style.--c2]': 'palette()[1]',
     '[style.--c3]': 'palette()[2]',
-    '[class]': "'mood-' + script().mood",
+    '[class]': "'mood-' + script().mood + ' face-' + typeface()",
   },
   template: `
-    <div class="bg" aria-hidden="true"></div>
+    @if (filmPlan(); as plan) {
+      <app-trailer-film [film]="plan" [palette]="palette()" [playing]="playing()" [priority]="filmPriority()" [typeface]="typeface()" />
+      @if (showSound()) {
+        <app-sound-toggle class="sound" [muted]="soundMuted()" [busy]="soundBusy()" [compact]="compactSound()" (toggled)="toggleSound()" />
+      }
+    } @else {
+    <div class="bg" aria-hidden="true">
+      <span class="band b1"></span>
+      <span class="band b2"></span>
+      <span class="band b3"></span>
+    </div>
+    <div class="ink" aria-hidden="true">
+      <svg viewBox="0 0 120 60" preserveAspectRatio="none" focusable="false">
+        <g class="flow f1"><path d="M-30 17 C 2 7, 26 29, 56 19 S 110 5, 150 15" /></g>
+        <g class="flow f2"><path d="M-30 33 C 6 25, 32 45, 62 35 S 116 21, 150 31" /></g>
+        <g class="flow f3"><path d="M-30 48 C 10 41, 36 58, 68 47 S 120 37, 150 45" /></g>
+      </svg>
+    </div>
     <div class="glow" aria-hidden="true"></div>
     <div class="scene" [attr.data-kind]="scene().kind">
       @if (scene().media; as media) {
@@ -86,9 +109,10 @@ const WAVE_MIN_GAP_MS = 400;
         <button type="button" class="zone next" [attr.aria-label]="t('trailer.nextScene')" (click)="next()"></button>
       </div>
     }
+    }
     @if (waving()) {
       @for (cycle of waveCycles(); track cycle) {
-        <app-pixel-wave [duration]="1700" (done)="onWaveDone()" />
+        <app-gemini-filter [duration]="1700" (done)="onWaveDone()" />
       }
     }
   `,
@@ -103,12 +127,24 @@ export class TrailerPlayer {
 
   private readonly i18n = inject(I18nService);
   readonly t = this.i18n.t;
+  private readonly audio = inject(FilmAudioService);
 
   readonly index = signal(0);
-  readonly navigable = computed(() => this.interactive() && this.script().scenes.length > 1);
+  readonly filmPlan = computed<TrailerFilmPlan | null>(() => {
+    const script = this.script();
+    if (script.mood === 'hype') return null;
+    return script.film ?? null;
+  });
+  readonly filmPriority = computed(() => (this.interactive() ? 3 : 1));
+  readonly soundMuted = computed(() => this.audio.muted());
+  readonly soundBusy = signal(false);
+  readonly compactSound = computed(() => this.motion.compact());
+  readonly showSound = computed(() => !!this.filmPlan() && this.audio.supported && (this.interactive() || this.playing()));
+  readonly navigable = computed(() => !this.filmPlan() && this.interactive() && this.script().scenes.length > 1);
   private readonly waveCycle = signal(0);
   readonly waveCycles = computed(() => [this.waveCycle()]);
   readonly waving = computed(() => this.filtering() && !this.motion.reducedMotion());
+  readonly typeface = computed<TrailerTypeface>(() => resolveTrailerTypeface(this.script()));
   readonly scene = computed<TrailerScene>(() => this.script().scenes[this.index()] ?? this.script().scenes[0]!);
   readonly mediaFit = computed<MediaFit>(() => this.scene().mediaFit ?? 'cover');
   readonly chars = computed(() => Array.from(this.scene().text));
@@ -134,6 +170,9 @@ export class TrailerPlayer {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly motion = inject(MotionService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly filmView = viewChild(TrailerFilm);
+  private engine: FilmAudioEngine | null = null;
+  private enginePlan: TrailerFilmPlan | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private visible = true;
   private destroyed = false;
@@ -150,6 +189,7 @@ export class TrailerPlayer {
         if (visible) this.enter();
         else this.freeze();
         this.schedule();
+        this.syncAudio();
       },
       { rootMargin: '150px' },
     );
@@ -160,6 +200,9 @@ export class TrailerPlayer {
       if (this.timer) clearTimeout(this.timer);
       this.timer = null;
       this.freeze();
+      this.engine?.dispose();
+      this.engine = null;
+      this.enginePlan = null;
     });
 
     afterRenderEffect(() => {
@@ -174,6 +217,18 @@ export class TrailerPlayer {
     });
 
     afterRenderEffect(() => {
+      const plan = this.filmPlan();
+      this.palette();
+      untracked(() => this.ensureEngine(plan));
+    });
+
+    afterRenderEffect(() => {
+      this.playing();
+      this.filmPlan();
+      untracked(() => this.syncAudio());
+    });
+
+    afterRenderEffect(() => {
       const active = this.waving();
       untracked(() => {
         if (active) return;
@@ -184,14 +239,58 @@ export class TrailerPlayer {
   }
 
   private freeze(): void {
+    if (this.filmPlan()) return;
     const root = this.host.nativeElement;
     utils.remove([root, ...Array.from(root.querySelectorAll('*'))]);
+  }
+
+  private ensureEngine(plan: TrailerFilmPlan | null): void {
+    if (this.destroyed) return;
+    if (!plan || !this.audio.supported) {
+      if (this.engine) {
+        this.engine.dispose();
+        this.engine = null;
+        this.enginePlan = null;
+      }
+      return;
+    }
+    if (this.engine && this.enginePlan === plan) return;
+    this.engine?.dispose();
+    this.audio.setMuted(true);
+    this.engine = this.audio.create(plan.audio, plan.durationMs, this.palette());
+    this.enginePlan = plan;
+    this.engine.setMuted(true);
+    this.syncAudio();
+  }
+
+  private syncAudio(): void {
+    const engine = this.engine;
+    if (!engine) return;
+    if (this.destroyed || !this.playing() || !this.visible) {
+      engine.stop();
+      return;
+    }
+    engine.seek(this.filmView()?.timeMs() ?? 0);
+    void Promise.resolve(engine.start()).catch(() => undefined);
+  }
+
+  toggleSound(): void {
+    this.audio.toggleMuted();
+    const engine = this.engine;
+    if (!engine) return;
+    const muted = this.audio.muted();
+    engine.setMuted(muted);
+    if (muted) return;
+    this.soundBusy.set(true);
+    void Promise.resolve(engine.start())
+      .catch(() => undefined)
+      .finally(() => this.soundBusy.set(false));
   }
 
   private schedule(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    if (this.destroyed) return;
+    if (this.destroyed || this.filmPlan()) return;
     if (!this.playing() || !this.visible || this.motion.reducedMotion()) return;
     const duration = this.scene().durationMs;
     this.timer = setTimeout(() => this.next(), duration);
@@ -229,7 +328,7 @@ export class TrailerPlayer {
   private step(delta: number): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    if (this.destroyed) return;
+    if (this.destroyed || this.filmPlan()) return;
     const total = this.script().scenes.length;
     const sceneEl = this.host.nativeElement.querySelector<HTMLElement>('.scene');
     const advance = () => {
@@ -245,25 +344,40 @@ export class TrailerPlayer {
   }
 
   private enter(): void {
-    if (this.destroyed) return;
+    if (this.destroyed || this.filmPlan()) return;
     const root = this.host.nativeElement;
     const sceneEl = root.querySelector<HTMLElement>('.scene');
     if (!sceneEl) return;
     const media = sceneEl.querySelector<HTMLElement>('.media');
     const mediaImg = sceneEl.querySelector<HTMLElement>('.media img');
     if (media) media.style.display = '';
+    const bands = root.querySelectorAll<HTMLElement>('.band');
+    const ink = root.querySelector<HTMLElement>('.ink');
+    const bg = root.querySelector<HTMLElement>('.bg');
+    const styles = getComputedStyle(root);
+    const bandOp = Number.parseFloat(styles.getPropertyValue('--band-op')) || 0.62;
+    const inkOp = Number.parseFloat(styles.getPropertyValue('--ink-op')) || 0.5;
     if (this.motion.reducedMotion()) {
       utils.set(sceneEl, { opacity: 1, translateY: 0, scale: 1 });
       if (media) utils.set(media, { opacity: 1 });
       if (mediaImg) utils.set(mediaImg, { scale: 1, translateX: '0%', translateY: '0%' });
+      if (bg) utils.set(bg, { opacity: 1, scale: 1, translateX: '0%' });
+      if (ink) utils.set(ink, { opacity: inkOp, translateX: '0%', scale: 1 });
+      if (bands.length) utils.set(bands, { opacity: bandOp });
       return;
     }
     utils.set(sceneEl, { opacity: 1, translateY: 0, scale: 1 });
     const kind = this.scene().kind;
-    const bg = root.querySelector('.bg');
-    if (bg) animate(bg, { rotate: `+=${35 + this.index() * 7}`, duration: this.scene().durationMs + 400, ease: 'inOutSine' });
+    const dir = this.index() % 2 ? -1 : 1;
+    const flowMs = this.scene().durationMs + 900;
+    if (bg) animate(bg, { scale: [1.03, 1.09], translateX: [`${dir * -1.8}%`, `${dir * 1.8}%`], duration: flowMs, ease: 'inOutSine' });
+    if (bands.length) animate(bands, { opacity: [0, bandOp], duration: 900, delay: stagger(130), ease: 'outQuad' });
+    if (ink) {
+      animate(ink, { opacity: [0, inkOp], duration: 1100, ease: 'outQuad' });
+      animate(ink, { translateX: [`${dir * 5}%`, `${dir * -5}%`], scale: [1.02, 1.08], duration: flowMs + 300, ease: 'inOutSine' });
+    }
     const glow = root.querySelector('.glow');
-    if (glow) animate(glow, { translateX: [`${(this.index() % 2 ? -1 : 1) * 30}%`, `${(this.index() % 2 ? 1 : -1) * 30}%`], scale: [1, 1.25], duration: this.scene().durationMs + 400, ease: 'inOutSine' });
+    if (glow) animate(glow, { translateX: [`${dir * -26}%`, `${dir * 26}%`], scale: [1, 1.22], duration: this.scene().durationMs + 400, ease: 'inOutSine' });
 
     if (media) animate(media, { opacity: [0, 1], duration: 760, ease: 'outQuad' });
     if (mediaImg) {

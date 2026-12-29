@@ -1,0 +1,183 @@
+:host {
+  position: relative;
+  display: inline-flex;
+  line-height: 0;
+}
+
+.toggle {
+  --size: 34px;
+  --glyph: 18px;
+  --lg-blur: 26px;
+  --lg-spec: rgba(255, 255, 255, 0.72);
+  --rx: 50%;
+  --ry: 50%;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  overflow: visible;
+  color: #fff;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transform: translateZ(0);
+  transition:
+    transform 0.26s var(--pe),
+    filter 0.26s var(--ease),
+    opacity 0.26s var(--ease);
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(44px, 100%);
+    height: max(44px, 100%);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  &.compact {
+    --size: 28px;
+    --glyph: 15px;
+  }
+
+  &:hover {
+    filter: brightness(1.14) saturate(1.06);
+  }
+
+  &:active {
+    transform: scale(0.93);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow:
+      inset 0 1px 0 var(--lg-spec),
+      0 0 0 2px rgba(var(--shadow-rgb), 0.7),
+      0 0 0 4px rgba(255, 255, 255, 0.92);
+  }
+
+  &.busy {
+    cursor: progress;
+    animation: st-breathe 1.3s ease-in-out infinite;
+  }
+}
+
+.flux {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.drop {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 78%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: inherit;
+  opacity: 0;
+  background: radial-gradient(circle at 42% 38%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.4) 44%, rgba(255, 255, 255, 0) 72%);
+  filter: blur(1.5px);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.ripple {
+  position: absolute;
+  top: var(--ry);
+  left: var(--rx);
+  width: 165%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: inherit;
+  opacity: 0;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0) 48%, rgba(255, 255, 255, 0.62) 68%, rgba(255, 255, 255, 0.06) 82%, rgba(255, 255, 255, 0) 92%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  transform: scale(0);
+}
+
+.glyph {
+  position: relative;
+  z-index: 1;
+  width: var(--glyph);
+  height: var(--glyph);
+  overflow: visible;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 5px rgba(0, 0, 0, 0.3));
+  pointer-events: none;
+}
+
+.cone {
+  transform-box: fill-box;
+  transform-origin: 72% 50%;
+}
+
+.wave {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+}
+
+.slash {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+
+@keyframes st-breathe {
+  0%,
+  100% {
+    opacity: 0.52;
+    filter: saturate(0.72);
+  }
+  50% {
+    opacity: 0.94;
+    filter: saturate(1.08);
+  }
+}
+
+:host-context(:root[data-theme='light']) .toggle {
+  --lg-spec: rgba(255, 255, 255, 0.95);
+}
+
+:host-context(:root[data-theme='light']) .drop,
+:host-context(:root[data-theme='light']) .ripple {
+  mix-blend-mode: overlay;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle {
+    transition: none;
+
+    &.busy {
+      animation: none;
+      opacity: 0.6;
+    }
+
+    &:active {
+      transform: none;
+    }
+  }
+
+  .drop,
+  .ripple {
+    display: none;
+  }
+}

@@ -117,7 +117,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  padding: 10px 22px calc(22px + var(--sheet-safe-bottom, env(safe-area-inset-bottom, 0px)));
+  padding: 10px 22px var(--sheet-floor);
   display: flex;
   flex-direction: column;
   gap: 20px;

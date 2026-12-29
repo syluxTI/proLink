@@ -39,9 +39,11 @@ describe('LinksService.update com o teste expirado', () => {
       prisma as never,
       { fetchPreview: vi.fn().mockResolvedValue(null) } as never,
       { claudeEnabled: false } as never,
+      { save: vi.fn(), saveFromLink: vi.fn() } as never,
       { assertCanAddLink: vi.fn(), assertActive: vi.fn() } as never,
       entitlements as never,
       { queue: vi.fn() } as never,
+      { fetch: vi.fn().mockResolvedValue(null) } as never,
     );
   });
 

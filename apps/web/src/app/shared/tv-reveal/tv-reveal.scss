@@ -1,0 +1,71 @@
+:host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.frame {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-l);
+  background: #0b0b0d;
+  overflow: hidden;
+  box-shadow: var(--edge-soft), var(--shadow-m);
+  transform: scaleY(0.014);
+  transform-origin: 50% 50%;
+  will-change: transform;
+  backface-visibility: hidden;
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: block;
+  opacity: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.screen > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: inherit;
+  background: radial-gradient(130% 70% at 50% 50%, rgba(var(--fg-rgb), 0.92) 0%, rgba(var(--fg-rgb), 0.28) 42%, rgba(var(--fg-rgb), 0) 76%);
+}
+
+.beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: var(--radius-pill);
+  pointer-events: none;
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  background: linear-gradient(90deg, rgba(var(--fg-rgb), 0.2) 0%, rgba(var(--fg-rgb), 0.96) 20%, rgba(var(--fg-rgb), 0.96) 80%, rgba(var(--fg-rgb), 0.2) 100%);
+  box-shadow: 0 0 14px rgba(var(--fg-rgb), 0.55), 0 0 38px rgba(var(--fg-rgb), 0.28);
+}
+
+@media (max-width: 420px) {
+  .frame {
+    border-radius: 18px;
+  }
+}

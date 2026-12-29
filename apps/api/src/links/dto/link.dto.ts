@@ -2,6 +2,7 @@ import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEnum, IsIn, IsOptiona
 import { Transform, Type } from 'class-transformer';
 import { CoverType, Platform, TileSize } from '../../generated/prisma/enums.js';
 import { MEDIA_URL_MESSAGE, MEDIA_URL_PATTERN } from '../../storage/media-url.js';
+import { PLATFORMS } from '../platforms.js';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const emptyToNull = ({ value }: { value: unknown }) => (typeof value === 'string' && value.trim() === '' ? null : trim({ value }));
@@ -93,6 +94,23 @@ export class UpdateLinkDto {
   @IsOptional()
   @IsBoolean()
   coverMuted?: boolean;
+}
+
+export class CheckLinkDto {
+  @IsIn(Object.keys(PLATFORMS))
+  platform!: Platform;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(300)
+  handle?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(300)
+  url?: string;
 }
 
 export class LayoutItemDto {

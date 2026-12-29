@@ -2,6 +2,10 @@
   --c1: #0066ff;
   --c2: #5e5ce6;
   --c3: #ff2d55;
+  --flow: 19s;
+  --sat: 1.08;
+  --band-op: 0.62;
+  --ink-op: 0.5;
   position: relative;
   display: block;
   width: 100%;
@@ -10,23 +14,172 @@
   color: #fff;
   container-type: size;
   isolation: isolate;
-  font-family: var(--font);
+  font-family: var(--t-face, var(--font));
 }
 
 .bg {
   position: absolute;
-  inset: -60%;
-  z-index: -2;
-  background: conic-gradient(from 180deg at 50% 50%, var(--c1), var(--c2), var(--c3), var(--c1));
-  filter: saturate(1.1) blur(0.5px);
+  inset: -14%;
+  z-index: -3;
+  overflow: hidden;
+  filter: saturate(var(--sat));
+  transform-origin: 50% 50%;
+  background:
+    linear-gradient(
+      118deg,
+      color-mix(in srgb, var(--c1) 88%, #05070c) 0%,
+      color-mix(in srgb, var(--c2) 64%, var(--c1)) 46%,
+      color-mix(in srgb, var(--c3) 52%, var(--c1)) 100%
+    ),
+    var(--c1);
   will-change: transform;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -25%;
+    background: repeating-linear-gradient(
+      104deg,
+      color-mix(in srgb, var(--c3) 24%, transparent) 0 5%,
+      transparent 5% 12%,
+      color-mix(in srgb, var(--c2) 20%, transparent) 12% 17%,
+      transparent 17% 27%
+    );
+    opacity: 0.5;
+    mix-blend-mode: soft-light;
+  }
+}
+
+.band {
+  position: absolute;
+  left: -45%;
+  right: -45%;
+  height: 48%;
+  border-radius: 50% 50% 46% 54% / 60% 40% 58% 42%;
+  opacity: var(--band-op);
+  mix-blend-mode: screen;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  animation: band-flow var(--flow) ease-in-out infinite alternate;
+
+  &.b1 {
+    top: -12%;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in srgb, var(--c1) 82%, #fff) 32%,
+      color-mix(in srgb, var(--c2) 76%, transparent) 68%,
+      transparent 100%
+    );
+    filter: blur(9px);
+  }
+
+  &.b2 {
+    top: 24%;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in srgb, var(--c2) 80%, transparent) 28%,
+      color-mix(in srgb, var(--c1) 70%, #fff) 60%,
+      transparent 100%
+    );
+    filter: blur(15px);
+    animation-duration: calc(var(--flow) * 1.42);
+    animation-direction: alternate-reverse;
+  }
+
+  &.b3 {
+    bottom: -14%;
+    height: 54%;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in srgb, var(--c3) 72%, transparent) 36%,
+      color-mix(in srgb, var(--c1) 66%, transparent) 74%,
+      transparent 100%
+    );
+    filter: blur(21px);
+    animation-duration: calc(var(--flow) * 1.86);
+  }
+}
+
+.ink {
+  position: absolute;
+  inset: -12%;
+  z-index: -2;
+  overflow: hidden;
+  opacity: var(--ink-op);
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+
+  svg {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .flow {
+    transform-origin: 50% 50%;
+    animation: ink-drift calc(var(--flow) * 0.78) ease-in-out infinite alternate;
+    will-change: transform;
+  }
+
+  .f2 {
+    animation-duration: calc(var(--flow) * 1.12);
+    animation-direction: alternate-reverse;
+  }
+
+  .f3 {
+    animation-duration: calc(var(--flow) * 1.54);
+  }
+
+  path {
+    fill: none;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+    stroke-width: 1.6;
+  }
+
+  .f1 path {
+    stroke: color-mix(in srgb, #fff 62%, var(--c1));
+  }
+
+  .f2 path {
+    stroke: color-mix(in srgb, #fff 34%, var(--c2));
+    stroke-width: 2.4;
+  }
+
+  .f3 path {
+    stroke: color-mix(in srgb, #fff 22%, var(--c3));
+    stroke-width: 3.2;
+  }
+}
+
+@keyframes band-flow {
+  from {
+    transform: translate3d(-11%, -2%, 0) scaleY(0.92) skewY(-1.6deg);
+  }
+  to {
+    transform: translate3d(11%, 2%, 0) scaleY(1.16) skewY(2deg);
+  }
+}
+
+@keyframes ink-drift {
+  from {
+    transform: translate3d(-7%, 1.5%, 0) scaleY(0.88);
+  }
+  to {
+    transform: translate3d(7%, -1.5%, 0) scaleY(1.14);
+  }
 }
 
 .glow {
   position: absolute;
-  inset: 20% -10%;
+  inset: 12% -14%;
   z-index: -1;
-  background: radial-gradient(50% 60% at 50% 50%, rgba(255, 255, 255, 0.35), transparent 70%);
+  background: radial-gradient(54% 62% at 50% 48%, rgba(255, 255, 255, 0.32), transparent 72%);
   mix-blend-mode: soft-light;
   will-change: transform;
 }
@@ -36,7 +189,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0%, rgba(0, 0, 0, 0.3) 100%);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.14) 0%, rgba(0, 0, 0, 0.22) 46%, rgba(0, 0, 0, 0.48) 100%);
 }
 
 .scene {
@@ -318,7 +471,7 @@
   }
 }
 
-app-pixel-wave {
+app-gemini-filter {
   position: absolute;
   inset: 0;
   z-index: 5;
@@ -332,8 +485,11 @@ app-pixel-wave {
   }
 }
 
-:host(.mood-calm) .bg {
-  filter: saturate(0.75) brightness(0.95);
+:host(.mood-calm) {
+  --sat: 0.8;
+  --band-op: 0.5;
+  --ink-op: 0.36;
+  --flow: 26s;
 }
 
 :host(.mood-bold) .t-title,
@@ -341,6 +497,11 @@ app-pixel-wave {
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: -0.01em;
+}
+
+:host(.mood-elegant) {
+  --flow: 28s;
+  --band-op: 0.48;
 }
 
 :host(.mood-elegant) .t-title,
@@ -351,16 +512,18 @@ app-pixel-wave {
 
 :host(.mood-tech) .t-label,
 :host(.mood-tech) .t-sub {
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
   text-transform: none;
 }
 
-:host(.mood-playful) .bg {
-  filter: saturate(1.35);
+:host(.mood-playful) {
+  --sat: 1.35;
+  --band-op: 0.7;
+  --flow: 14s;
 }
 
-:host(.mood-warm) .bg {
-  filter: saturate(1.05) sepia(0.15);
+:host(.mood-warm) {
+  --sat: 1.12;
+  --ink-op: 0.44;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -387,6 +550,24 @@ app-pixel-wave {
   .media.contain img {
     padding: 4cqw 4cqw 8cqh;
   }
+  .band {
+    height: 62%;
+
+    &.b1 {
+      filter: blur(6px);
+    }
+
+    &.b2 {
+      filter: blur(9px);
+    }
+
+    &.b3 {
+      filter: blur(12px);
+    }
+  }
+  .ink {
+    opacity: calc(var(--ink-op) * 0.8);
+  }
 }
 
 :host(.mood-calm) .media,
@@ -399,9 +580,13 @@ app-pixel-wave {
 }
 
 :host(.mood-hype) {
-  .bg {
-    filter: saturate(1.6) contrast(1.1);
-    animation: hype-spin 6s linear infinite;
+  --flow: 8.5s;
+  --sat: 1.55;
+  --band-op: 0.78;
+  --ink-op: 0.66;
+
+  .bg::before {
+    opacity: 0.68;
   }
   .glow {
     opacity: 0.9;
@@ -441,12 +626,6 @@ app-pixel-wave {
   }
 }
 
-@keyframes hype-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @keyframes hype-pop {
   from {
     transform: scale(1) rotate(-6deg);
@@ -457,8 +636,166 @@ app-pixel-wave {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :host(.mood-hype) .bg,
+  .band,
+  .ink .flow,
   :host(.mood-hype) .t-emoji {
     animation: none;
+  }
+}
+
+:host(.face-geometric) {
+  --t-face: 'Space Grotesk', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+}
+
+:host(.face-grotesk) {
+  --t-face: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+:host(.face-editorial) {
+  --t-face: 'Fraunces', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+}
+
+:host(.face-serif) {
+  --t-face: 'Fraunces', Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+}
+
+:host(.face-mono) {
+  --t-face: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, 'Courier New', monospace;
+}
+
+:host(.face-rounded) {
+  --t-face: 'Nunito', ui-rounded, 'SF Pro Rounded', 'Segoe UI', system-ui, Arial, sans-serif;
+}
+
+:host(.face-condensed) {
+  --t-face: 'Oswald', 'Archivo Narrow', 'Arial Narrow', 'Segoe UI', system-ui, sans-serif;
+}
+
+:host(.face-handwritten) {
+  --t-face: 'Caveat', 'Segoe Script', 'Bradley Hand', 'Apple Chancery', cursive;
+}
+
+:host(.face-luxury) {
+  --t-face: 'Fraunces', 'Didot', 'Bodoni 72', Georgia, serif;
+}
+
+:host(.face-geometric) .scene .t-title,
+:host(.face-geometric) .scene .t-statement {
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+:host(.face-editorial) .scene .t-title,
+:host(.face-editorial) .scene .t-statement {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+
+:host(.face-editorial) .scene .t-quote,
+:host(.face-serif) .scene .t-quote {
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+:host(.face-serif) .scene .t-title,
+:host(.face-serif) .scene .t-statement {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+:host(.face-mono) .scene .t-title,
+:host(.face-mono) .scene .t-statement {
+  font-weight: 600;
+  letter-spacing: -0.045em;
+}
+
+:host(.face-mono) .scene .t-label,
+:host(.face-mono) .scene .t-sub {
+  letter-spacing: 0.02em;
+}
+
+:host(.face-rounded) .scene .t-title,
+:host(.face-rounded) .scene .t-statement {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+
+:host(.face-condensed) .scene .t-title,
+:host(.face-condensed) .scene .t-statement {
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  text-transform: uppercase;
+}
+
+:host(.face-condensed) .scene .t-value {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+:host(.face-handwritten) .scene .t-title,
+:host(.face-handwritten) .scene .t-statement,
+:host(.face-handwritten) .scene .t-quote {
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.08;
+}
+
+:host(.face-handwritten) .scene .t-title {
+  font-size: clamp(16px, min(14cqw, 30cqh), 42px);
+}
+
+:host(.face-handwritten) .scene .t-list li,
+:host(.face-handwritten) .scene .t-cta {
+  font-weight: 700;
+  text-transform: none;
+}
+
+:host(.face-luxury) .scene .t-title,
+:host(.face-luxury) .scene .t-statement {
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+:host(.face-luxury) .scene .t-label,
+:host(.face-luxury) .scene .t-sub {
+  letter-spacing: 0.16em;
+  font-weight: 400;
+}
+
+:host(.face-luxury) .scene .t-cta {
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+:host(.face-mono) .scene .t-label {
+  text-transform: uppercase;
+}
+
+app-trailer-film {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+}
+
+.sound {
+  position: absolute;
+  top: clamp(6px, 4cqh, 14px);
+  right: clamp(6px, 4cqh, 14px);
+  z-index: 6;
+  pointer-events: auto;
+}
+
+@container (max-height: 110px) {
+  .sound {
+    top: 4px;
+    right: 4px;
+    transform: scale(0.84);
+    transform-origin: 100% 0;
   }
 }

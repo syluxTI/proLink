@@ -133,7 +133,7 @@ function phosphor(r: number, g: number, b: number): HTMLCanvasElement {
 }
 
 @Component({
-  selector: 'app-pixel-wave',
+  selector: 'app-gemini-filter',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<canvas #canvas [class.out]="fading()"></canvas>`,
   styles: `
@@ -147,7 +147,7 @@ function phosphor(r: number, g: number, b: number): HTMLCanvasElement {
       pointer-events: none;
       backdrop-filter: blur(1.5px) saturate(120%);
       -webkit-backdrop-filter: blur(1.5px) saturate(120%);
-      animation: pixel-wave-in 0.26s ease both;
+      animation: gemini-filter-in 0.26s ease both;
     }
     canvas {
       display: block;
@@ -160,7 +160,7 @@ function phosphor(r: number, g: number, b: number): HTMLCanvasElement {
     canvas.out {
       opacity: 0;
     }
-    @keyframes pixel-wave-in {
+    @keyframes gemini-filter-in {
       from {
         opacity: 0;
       }
@@ -175,7 +175,7 @@ function phosphor(r: number, g: number, b: number): HTMLCanvasElement {
     }
   `,
 })
-export class PixelWave {
+export class GeminiFilter {
   readonly duration = input(1700);
   readonly done = output<void>();
 

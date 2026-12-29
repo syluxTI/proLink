@@ -231,6 +231,7 @@ model User {
   creditEntries      CreditEntry[]
   campaigns          Campaign[]
   mediaAssets        MediaAsset[]
+  trailerAssets      TrailerAsset[]
   generations        GenerationJob[]
   profileInsights    ProfileInsight[]
   reviewedCampaigns  Campaign[]       @relation("CampaignReviewer")
@@ -354,6 +355,7 @@ model Link {
   clicks           Int              @default(0)
   events           LinkClick[]
   trailer          LinkTrailer?
+  trailerAssets    TrailerAsset[]
   renders          CreativeRender[]
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
@@ -401,6 +403,26 @@ model LinkTrailer {
   error     String?
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
+}
+
+model TrailerAsset {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  linkId    String?  @db.Uuid
+  link      Link?    @relation(fields: [linkId], references: [id], onDelete: SetNull)
+  platform  Platform
+  label     String?
+  handle    String?
+  url       String?
+  source    String   @default("local")
+  model     String?
+  notes     String?
+  script    Json
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([linkId])
 }
 
 model LinkClick {

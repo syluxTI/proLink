@@ -13,6 +13,9 @@ export interface LinkPreview {
 const MAX_BYTES = 512 * 1024;
 const TIMEOUT_MS = 6000;
 const MAX_REDIRECTS = 3;
+const MAX_BINARY_BYTES = 2 * 1024 * 1024;
+const BINARY_TIMEOUT_MS = 8000;
+const DEFAULT_USER_AGENT = 'Mozilla/5.0 (compatible; LoopGateBot/1.0; +https://loopgate.app)';
 
 function isPrivateAddress(address: string): boolean {
   if (isIP(address) === 4) {
@@ -33,6 +36,21 @@ export function decodeEntities(value: string): string {
     .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
     .replace(/&#x([0-9a-f]+);/gi, (_, code: string) => String.fromCodePoint(parseInt(code, 16)))
     .trim();
+}
+
+async function readCapped(response: Response, limit: number): Promise<Buffer | null> {
+  const reader = response.body?.getReader();
+  if (!reader) return null;
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  while (received < limit) {
+    const { done, value } = await reader.read();
+    if (done || !value) break;
+    chunks.push(value);
+    received += value.byteLength;
+  }
+  await reader.cancel().catch(() => undefined);
+  return Buffer.concat(chunks);
 }
 
 export function metaContent(html: string, keys: string[]): string | null {
@@ -119,8 +137,11 @@ export class PreviewService {
     return this.fetchText(rawUrl, { accept: 'text/html,application/xhtml+xml', expect: ['html'] });
   }
 
-  async fetchText(rawUrl: string, options: { accept: string; expect: string[]; userAgent?: string; maxBytes?: number; timeoutMs?: number }): Promise<string | null> {
-    const limit = options.maxBytes ?? MAX_BYTES;
+  private async follow<T>(
+    rawUrl: string,
+    options: { accept: string; userAgent?: string; headers?: Record<string, string>; timeoutMs?: number },
+    consume: (response: Response) => Promise<T | null>,
+  ): Promise<T | null> {
     const timeout = options.timeoutMs ?? TIMEOUT_MS;
     let current = new URL(rawUrl);
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
@@ -132,9 +153,10 @@ export class PreviewService {
           redirect: 'manual',
           signal: controller.signal,
           headers: {
-            'user-agent': options.userAgent ?? 'Mozilla/5.0 (compatible; LoopGateBot/1.0; +https://loopgate.app)',
+            'user-agent': options.userAgent ?? DEFAULT_USER_AGENT,
             accept: options.accept,
             'accept-language': 'pt-BR,pt;q=0.9,en;q=0.8',
+            ...options.headers,
           },
         });
         if (response.status >= 300 && response.status < 400) {
@@ -144,24 +166,48 @@ export class PreviewService {
           continue;
         }
         if (!response.ok) return null;
-        const type = response.headers.get('content-type') ?? '';
-        if (!options.expect.some((fragment) => type.includes(fragment))) return null;
-        const reader = response.body?.getReader();
-        if (!reader) return null;
-        const chunks: Uint8Array[] = [];
-        let received = 0;
-        while (received < limit) {
-          const { done, value } = await reader.read();
-          if (done || !value) break;
-          chunks.push(value);
-          received += value.byteLength;
-        }
-        await reader.cancel().catch(() => undefined);
-        return new TextDecoder('utf-8', { fatal: false }).decode(Buffer.concat(chunks));
+        return await consume(response);
       } finally {
         clearTimeout(timer);
       }
     }
     return null;
+  }
+
+  async fetchText(
+    rawUrl: string,
+    options: { accept: string; expect: string[]; userAgent?: string; maxBytes?: number; timeoutMs?: number; headers?: Record<string, string> },
+  ): Promise<string | null> {
+    const limit = options.maxBytes ?? MAX_BYTES;
+    return this.follow(rawUrl, options, async (response) => {
+      const type = response.headers.get('content-type') ?? '';
+      if (!options.expect.some((fragment) => type.includes(fragment))) return null;
+      const bytes = await readCapped(response, limit);
+      if (!bytes) return null;
+      return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+    });
+  }
+
+  async fetchBinary(
+    rawUrl: string,
+    options?: { maxBytes?: number; timeoutMs?: number; accept?: string },
+  ): Promise<{ bytes: Buffer; contentType: string } | null> {
+    if (!rawUrl.startsWith('http')) return null;
+    const limit = options?.maxBytes ?? MAX_BINARY_BYTES;
+    try {
+      return await this.follow(
+        rawUrl,
+        { accept: options?.accept ?? 'image/*', timeoutMs: options?.timeoutMs ?? BINARY_TIMEOUT_MS },
+        async (response) => {
+          const bytes = await readCapped(response, limit);
+          if (!bytes || bytes.byteLength === 0) return null;
+          const contentType = (response.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+          return { bytes, contentType };
+        },
+      );
+    } catch (error) {
+      this.logger.debug(`Binary fetch failed for ${rawUrl}: ${(error as Error).message}`);
+      return null;
+    }
   }
 }

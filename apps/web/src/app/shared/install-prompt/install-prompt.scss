@@ -343,7 +343,7 @@ h2 {
   .card {
     width: 100%;
     max-height: calc(92dvh + var(--sheet-bleed, 0px));
-    padding: 6px 20px calc(22px + var(--sheet-safe-bottom, env(safe-area-inset-bottom, 0px)));
+    padding: 6px 20px var(--sheet-floor);
     border-radius: 34px 34px 0 0;
     opacity: 1;
     transform: translateY(100%);

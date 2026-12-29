@@ -5,15 +5,20 @@ import { GalleryService } from '../../../core/api/gallery.service';
 import {
   isActiveGeneration,
   type GalleryItem,
+  type GalleryTab,
   type GalleryUsage,
   type GenerationRequest,
   type GenerationStatus,
   type GenerationUsage,
   type MediaKind,
   type MediaSource,
+  type TrailerAsset,
 } from '../../../core/api/gallery.types';
 import { I18nService } from '../../../core/i18n/i18n.service';
+import { PlatformTextService } from '../../../core/platforms/platform-text';
+import { platformMeta } from '../../../core/platforms/platforms';
 import { ToastService } from '../../../shared/toast/toast';
+import { TrailerPlayer } from '../../../shared/trailer-player/trailer-player';
 import { MediaViewer } from './media-viewer';
 
 const POLL_MS = 8_000;
@@ -41,7 +46,7 @@ function mergeItems(current: readonly GalleryItem[], fresh: readonly GalleryItem
 @Component({
   selector: 'app-media-gallery',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MediaViewer],
+  imports: [MediaViewer, TrailerPlayer],
   template: `
     <div class="head">
       <div class="head-text">
@@ -67,6 +72,15 @@ function mergeItems(current: readonly GalleryItem[], fresh: readonly GalleryItem
           (click)="setKind('VIDEO')"
         >
           {{ t('gallery.kind.videos') }}
+        </button>
+        <button
+          type="button"
+          role="radio"
+          [attr.aria-checked]="kind() === 'TRAILER'"
+          [class.active]="kind() === 'TRAILER'"
+          (click)="setKind('TRAILER')"
+        >
+          {{ t('gallery.kind.trailers') }}
         </button>
       </div>
     </div>
@@ -104,18 +118,78 @@ function mergeItems(current: readonly GalleryItem[], fresh: readonly GalleryItem
         <p>{{ message }}</p>
         <button type="button" class="btn btn-secondary btn-sm" (click)="reload()">{{ t('gallery.retry') }}</button>
       </div>
-    } @else if (cards().length === 0) {
+    } @else if (empty()) {
       <div class="empty">
         <span class="glyph" aria-hidden="true">
-          @if (kind() === 'VIDEO') {
+          @if (kind() === 'TRAILER') {
+            <svg viewBox="0 0 24 24" fill="none"><path d="M4 6.5A2.5 2.5 0 016.5 4h11A2.5 2.5 0 0120 6.5v11a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 17.5v-11z" stroke="currentColor" stroke-width="1.5" /><path d="M10.2 9.3l4.6 2.7-4.6 2.7V9.3z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg>
+          } @else if (kind() === 'VIDEO') {
             <svg viewBox="0 0 24 24" fill="none"><path d="M4 7.5A2.5 2.5 0 016.5 5h7A2.5 2.5 0 0116 7.5v9A2.5 2.5 0 0113.5 19h-7A2.5 2.5 0 014 16.5v-9zm12 3.1l3.3-2.2a1 1 0 011.7.8v5.6a1 1 0 01-1.7.8L16 13.4v-2.8z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg>
           } @else {
             <svg viewBox="0 0 24 24" fill="none"><path d="M4 6.5A2.5 2.5 0 016.5 4h11A2.5 2.5 0 0120 6.5v11a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 17.5v-11zm0 9.1l4.3-4a1.4 1.4 0 011.9 0l3.2 3 2-1.8a1.4 1.4 0 011.9 0L20 15.1" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /><circle cx="9.2" cy="9.2" r="1.4" stroke="currentColor" stroke-width="1.5" /></svg>
           }
         </span>
-        <strong>{{ t(kind() === 'VIDEO' ? 'gallery.empty.videos.title' : 'gallery.empty.photos.title') }}</strong>
-        <p>{{ t(kind() === 'VIDEO' ? 'gallery.empty.videos.text' : 'gallery.empty.photos.text') }}</p>
+        <strong>{{ t('gallery.empty.' + emptyKey() + '.title') }}</strong>
+        <p>{{ t('gallery.empty.' + emptyKey() + '.text') }}</p>
       </div>
+    } @else if (kind() === 'TRAILER') {
+      <ul class="grid">
+        @for (trailer of trailers(); track trailer.id) {
+          <li class="tile trailer" [class.on]="trailer.attached">
+            <button
+              type="button"
+              class="screen"
+              [attr.aria-label]="t(playingId() === trailer.id ? 'gallery.trailer.pause' : 'gallery.trailer.play')"
+              (click)="togglePlay(trailer.id)"
+            >
+              <app-trailer-player [script]="trailer.script" [platform]="trailer.platform" [playing]="playingId() === trailer.id" />
+              @if (playingId() !== trailer.id) {
+                <span class="play" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 7.2l8 4.8-8 4.8V7.2z" /></svg>
+                </span>
+              }
+            </button>
+
+            <div class="meta">
+              <span class="tag ai">{{ trailerName(trailer) }}</span>
+              <time class="micro soft" [attr.datetime]="trailer.createdAt">{{ i18n.formatDate(trailer.createdAt, 'short') }}</time>
+            </div>
+
+            <span class="state micro" [class.in-use]="trailer.attached">{{ trailerPlace(trailer) }}</span>
+
+            <div class="row-actions">
+              <button
+                type="button"
+                class="icon-btn"
+                [disabled]="!trailer.linkExists || trailer.attached || busyId() !== null"
+                [attr.aria-label]="t('gallery.trailer.apply')"
+                [title]="t('gallery.trailer.apply')"
+                (click)="applyTrailer(trailer)"
+              >
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 20v-10m0 0l-3.6 3.6M12 10l3.6 3.6M5 5.5h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </button>
+              <button
+                type="button"
+                class="icon-btn danger"
+                [disabled]="busyId() !== null"
+                [attr.aria-label]="t('gallery.trailer.delete')"
+                [title]="t('gallery.trailer.delete')"
+                (click)="removeTrailer(trailer)"
+              >
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3m-7 3v8m4-8v8M6 7l1 13h10l1-13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+
+      @if (cursor()) {
+        <div class="more">
+          <button type="button" class="btn btn-secondary btn-sm" [disabled]="loadingMore()" (click)="loadMore()">
+            {{ loadingMore() ? t('common.loading') : t('gallery.loadMore') }}
+          </button>
+        </div>
+      }
     } @else {
       <ul class="grid">
         @for (card of cards(); track card.key) {
@@ -231,13 +305,17 @@ export class MediaGallery {
   private readonly document = inject(DOCUMENT);
 
   readonly i18n = inject(I18nService);
+  readonly platformText = inject(PlatformTextService);
   readonly t = this.i18n.t;
   readonly skeletons = SKELETONS;
 
   readonly unlinked = output<GalleryUsage[]>();
+  readonly applied = output<void>();
 
-  readonly kind = signal<MediaKind>('IMAGE');
+  readonly kind = signal<GalleryTab>('IMAGE');
   readonly items = signal<GalleryItem[]>([]);
+  readonly trailers = signal<TrailerAsset[]>([]);
+  readonly playingId = signal<string | null>(null);
   readonly generations = signal<GenerationRequest[]>([]);
   readonly usage = signal<GenerationUsage | null>(null);
   readonly cursor = signal<string | null>(null);
@@ -253,6 +331,7 @@ export class MediaGallery {
 
   private readonly placeholders = computed<GalleryCard[]>(() => {
     const wanted = this.kind();
+    if (wanted === 'TRAILER') return [];
     const known = new Set<string>();
     for (const item of this.items()) {
       known.add(item.id);
@@ -287,6 +366,13 @@ export class MediaGallery {
   readonly processingCount = computed(
     () => this.placeholders().length + this.items().filter((item) => isActiveGeneration(item.status)).length,
   );
+
+  readonly empty = computed(() => (this.kind() === 'TRAILER' ? this.trailers().length === 0 : this.cards().length === 0));
+
+  readonly emptyKey = computed(() => {
+    if (this.kind() === 'TRAILER') return 'trailers';
+    return this.kind() === 'VIDEO' ? 'videos' : 'photos';
+  });
 
   readonly working = computed(() => this.processingCount() > 0 || this.generations().some((request) => isActiveGeneration(request.status)));
 
@@ -330,10 +416,11 @@ export class MediaGallery {
     return isActiveGeneration(status);
   }
 
-  setKind(kind: MediaKind): void {
+  setKind(kind: GalleryTab): void {
     if (this.kind() === kind) return;
     this.kind.set(kind);
     this.viewing.set(null);
+    this.playingId.set(null);
     void this.reload();
   }
 
@@ -341,11 +428,18 @@ export class MediaGallery {
     this.loading.set(true);
     this.error.set(null);
     try {
-      const page = await this.api.list(this.kind());
-      this.items.set(page.items);
-      this.cursor.set(page.nextCursor);
+      if (this.kind() === 'TRAILER') {
+        const page = await this.api.trailers();
+        this.trailers.set(page.items);
+        this.cursor.set(page.nextCursor);
+      } else {
+        const page = await this.api.list(this.mediaKind());
+        this.items.set(page.items);
+        this.cursor.set(page.nextCursor);
+      }
     } catch (error) {
-      this.items.set([]);
+      if (this.kind() === 'TRAILER') this.trailers.set([]);
+      else this.items.set([]);
       this.cursor.set(null);
       this.error.set(this.errors.message(error, 'gallery.error'));
     } finally {
@@ -359,15 +453,74 @@ export class MediaGallery {
     if (!cursor || this.loadingMore()) return;
     this.loadingMore.set(true);
     try {
-      const page = await this.api.list(this.kind(), cursor);
-      const seen = new Set(this.items().map((item) => item.id));
-      this.items.update((list) => [...list, ...page.items.filter((item) => !seen.has(item.id))]);
-      this.cursor.set(page.nextCursor);
+      if (this.kind() === 'TRAILER') {
+        const page = await this.api.trailers(cursor);
+        const seen = new Set(this.trailers().map((item) => item.id));
+        this.trailers.update((list) => [...list, ...page.items.filter((item) => !seen.has(item.id))]);
+        this.cursor.set(page.nextCursor);
+      } else {
+        const page = await this.api.list(this.mediaKind(), cursor);
+        const seen = new Set(this.items().map((item) => item.id));
+        this.items.update((list) => [...list, ...page.items.filter((item) => !seen.has(item.id))]);
+        this.cursor.set(page.nextCursor);
+      }
     } catch (error) {
       this.toast.error(this.errors.message(error, 'gallery.error'));
     } finally {
       this.loadingMore.set(false);
     }
+  }
+
+  trailerName(trailer: TrailerAsset): string {
+    return trailer.label || trailer.handle || this.platformText.name(platformMeta(trailer.platform));
+  }
+
+  trailerPlace(trailer: TrailerAsset): string {
+    if (trailer.attached) return this.t('gallery.trailer.onLink');
+    if (!trailer.linkExists) return this.t('gallery.trailer.orphan');
+    return this.t('gallery.trailer.saved');
+  }
+
+  togglePlay(id: string): void {
+    this.playingId.update((current) => (current === id ? null : id));
+  }
+
+  async applyTrailer(trailer: TrailerAsset): Promise<void> {
+    if (this.busyId() !== null || trailer.attached || !trailer.linkExists) return;
+    this.busyId.set(trailer.id);
+    try {
+      await this.api.applyTrailer(trailer.id);
+      this.trailers.update((list) =>
+        list.map((item) => ({ ...item, attached: item.id === trailer.id ? true : item.linkId === trailer.linkId ? false : item.attached })),
+      );
+      this.toast.success(this.t('gallery.trailer.applied'));
+      this.applied.emit();
+    } catch (error) {
+      this.toast.error(this.errors.message(error, 'gallery.trailer.applyError'));
+    } finally {
+      this.busyId.set(null);
+    }
+  }
+
+  async removeTrailer(trailer: TrailerAsset): Promise<void> {
+    if (this.busyId() !== null) return;
+    const view = this.document.defaultView;
+    if (!view?.confirm(this.t('gallery.trailer.confirmDelete'))) return;
+    this.busyId.set(trailer.id);
+    try {
+      await this.api.removeTrailer(trailer.id);
+      if (this.playingId() === trailer.id) this.playingId.set(null);
+      this.trailers.update((list) => list.filter((item) => item.id !== trailer.id));
+      this.toast.show(this.t('gallery.trailer.deleted'));
+    } catch (error) {
+      this.toast.error(this.errors.message(error, 'gallery.deleteError'));
+    } finally {
+      this.busyId.set(null);
+    }
+  }
+
+  private mediaKind(): MediaKind {
+    return this.kind() === 'VIDEO' ? 'VIDEO' : 'IMAGE';
   }
 
   open(item: GalleryItem | null): void {
@@ -454,8 +607,12 @@ export class MediaGallery {
   }
 
   private async poll(): Promise<void> {
+    if (this.kind() === 'TRAILER') {
+      await this.refreshGenerations();
+      return;
+    }
     try {
-      const [page, feed] = await Promise.all([this.api.list(this.kind()), this.api.generations()]);
+      const [page, feed] = await Promise.all([this.api.list(this.mediaKind()), this.api.generations()]);
       const empty = this.items().length === 0;
       this.items.update((list) => mergeItems(list, page.items));
       if (empty) this.cursor.set(page.nextCursor);

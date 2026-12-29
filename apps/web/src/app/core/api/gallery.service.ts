@@ -13,6 +13,8 @@ import {
   type GenerationUsage,
   type MediaKind,
   type MediaSource,
+  type TrailerAsset,
+  type TrailerAssetPage,
 } from './gallery.types';
 
 interface RawGalleryItem {
@@ -35,6 +37,8 @@ interface RawGalleryItem {
 }
 
 type RawGalleryPage = RawGalleryItem[] | { items?: RawGalleryItem[]; data?: RawGalleryItem[]; nextCursor?: string | null; cursor?: string | null };
+
+type RawTrailerPage = TrailerAsset[] | { items?: TrailerAsset[]; nextCursor?: string | null };
 
 interface RawGeneration {
   id: string;
@@ -148,6 +152,28 @@ export class GalleryService {
     const raw = Array.isArray(payload) ? payload : (payload.items ?? payload.data ?? []);
     const nextCursor = Array.isArray(payload) ? null : (payload.nextCursor ?? payload.cursor ?? null);
     return { items: raw.map(toItem), nextCursor };
+  }
+
+  async generationUsage(): Promise<GenerationUsage | null> {
+    const raw = await firstValueFrom(this.http.get<RawUsage | null>(`${this.base}/generations/usage`));
+    return toUsage(raw, []);
+  }
+
+  async trailers(cursor: string | null = null): Promise<TrailerAssetPage> {
+    let params = new HttpParams();
+    if (cursor) params = params.set('cursor', cursor);
+    const payload = await firstValueFrom(this.http.get<RawTrailerPage>(`${this.base}/gallery/trailers`, { params }));
+    const raw = Array.isArray(payload) ? payload : (payload.items ?? []);
+    const nextCursor = Array.isArray(payload) ? null : (payload.nextCursor ?? null);
+    return { items: raw.filter((item) => item.script !== null) as TrailerAsset[], nextCursor };
+  }
+
+  async applyTrailer(id: string): Promise<void> {
+    await firstValueFrom(this.http.post<unknown>(`${this.base}/gallery/trailers/${encodeURIComponent(id)}/apply`, null));
+  }
+
+  async removeTrailer(id: string): Promise<void> {
+    await firstValueFrom(this.http.delete<unknown>(`${this.base}/gallery/trailers/${encodeURIComponent(id)}`));
   }
 
   async generations(): Promise<GenerationFeed> {

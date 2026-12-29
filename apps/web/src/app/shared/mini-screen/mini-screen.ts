@@ -1,13 +1,16 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, inject, input, signal, untracked } from '@angular/core';
 import type { PublicLink } from '../../core/api/api.types';
 import { brandLine, platformMeta } from '../../core/platforms/platforms';
+import { GeminiFilter } from '../motion/gemini-filter';
 import { PlatformIcon } from '../platform-icon/platform-icon';
 import { TrailerPlayer } from '../trailer-player/trailer-player';
+
+const FILTER_MIN_GAP_MS = 400;
 
 @Component({
   selector: 'app-mini-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PlatformIcon, TrailerPlayer],
+  imports: [GeminiFilter, PlatformIcon, TrailerPlayer],
   host: {
     '[class]': "'size-' + link().tileSize",
     '[style.--brand]': 'meta().color',
@@ -34,6 +37,11 @@ import { TrailerPlayer } from '../trailer-player/trailer-player';
             }
           </div>
         </div>
+        @if (filtering()) {
+          @for (cycle of filterCycles(); track cycle) {
+            <app-gemini-filter (done)="onFilterPassDone()" />
+          }
+        }
       }
     </div>
   `,
@@ -58,6 +66,13 @@ import { TrailerPlayer } from '../trailer-player/trailer-player';
       flex: 1;
       min-height: 0;
       position: relative;
+    }
+    .body > app-gemini-filter {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      z-index: 5;
     }
     .static {
       position: absolute;
@@ -132,6 +147,12 @@ export class MiniScreen {
   readonly interactive = input(false);
   readonly filtering = input(false);
 
+  private readonly filterCycle = signal(0);
+  private filterPassAt = Number.NEGATIVE_INFINITY;
+  private filterStalled = false;
+  private destroyed = false;
+  readonly filterCycles = computed(() => [this.filterCycle()]);
+
   readonly meta = computed(() => platformMeta(this.link().platform));
   readonly line = computed(() => brandLine(this.meta().color));
   readonly cover = computed(() => this.link().coverUrl || this.link().autoCoverUrl || this.link().preview?.image || null);
@@ -144,6 +165,16 @@ export class MiniScreen {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+    });
+    afterRenderEffect(() => {
+      if (this.filtering()) return;
+      untracked(() => {
+        this.filterPassAt = Number.NEGATIVE_INFINITY;
+        this.filterStalled = false;
+      });
+    });
     afterRenderEffect(() => {
       const playing = this.playing();
       const muted = this.link().coverMuted ?? true;
@@ -168,6 +199,21 @@ export class MiniScreen {
     if (this.link().label && preview?.title) return preview.title.slice(0, 70);
     return preview?.description?.slice(0, 80) ?? null;
   });
+
+  onFilterPassDone(): void {
+    if (this.destroyed || this.filterStalled || !this.filtering()) return;
+    const now = performance.now();
+    const gap = now - this.filterPassAt;
+    this.filterPassAt = now;
+    if (gap < FILTER_MIN_GAP_MS) {
+      this.filterStalled = true;
+      return;
+    }
+    queueMicrotask(() => {
+      if (this.destroyed || this.filterStalled || !this.filtering()) return;
+      this.filterCycle.update((n) => n + 1);
+    });
+  }
 
   hideImage(event: Event): void {
     (event.target as HTMLElement).style.display = 'none';
